@@ -118,7 +118,14 @@ select.field{flex:0 1 auto}
 .c3{bottom:12px;left:12px;border-width:0 0 2px 2px}.c4{bottom:12px;right:12px;border-width:0 2px 2px 0}
 .stagelbl{position:absolute;left:0;right:0;bottom:18px;text-align:center;font-family:var(--hud);font-size:11px;letter-spacing:.3em;color:var(--muted);pointer-events:none}
 .stagelbl b{color:var(--cyan)}
-.livebtn{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;border:1px solid var(--cyan);background:rgba(4,16,31,.78);color:var(--fg);border-radius:999px;padding:11px 22px;font-family:var(--hud);font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;box-shadow:0 0 28px rgba(92,208,255,.35);white-space:nowrap;z-index:2}
+.stagebtns{position:absolute;left:12px;right:12px;bottom:44px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;z-index:2;pointer-events:none}
+.stagebtns button{pointer-events:auto}
+.livebtn{display:flex;align-items:center;gap:10px;border:1px solid var(--cyan);background:rgba(4,16,31,.78);color:var(--fg);border-radius:999px;padding:11px 22px;font-family:var(--hud);font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;box-shadow:0 0 28px rgba(92,208,255,.35);white-space:nowrap}
+.livebtn.listen{border-color:var(--violet);box-shadow:0 0 28px rgba(167,139,255,.3)}
+.livebtn.listen svg{width:16px;height:16px;color:var(--violet)}
+.livebtn.listen.on{border-color:var(--rose)}
+.livebtn.listen.on svg{color:var(--rose)}
+@media (max-width:480px){.voice{gap:6px}.wave{display:none}.vstatus{flex:1;max-width:none}.livebtn{padding:10px 14px;font-size:11px;letter-spacing:.1em}}
 .livebtn i{width:10px;height:10px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
 .livebtn:hover{background:rgba(92,208,255,.16)}
 .livebtn.on{border-color:var(--rose);box-shadow:0 0 28px rgba(255,107,139,.35)}
@@ -132,14 +139,14 @@ select.field{flex:0 1 auto}
 .heard{position:absolute;left:24px;right:24px;top:44px;text-align:center;font-size:15px;color:var(--fg);text-shadow:0 0 12px rgba(0,0,0,.8);pointer-events:none;min-height:1.5em}
 
 /* voice bar */
-.voice{display:flex;align-items:center;gap:10px;padding:8px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);box-shadow:0 0 24px rgba(92,208,255,.08)}
+.voice{min-width:0;overflow:hidden;display:flex;align-items:center;gap:10px;padding:8px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);box-shadow:0 0 24px rgba(92,208,255,.08)}
 .mic{width:46px;height:46px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--cyan);color:#04101f;flex:none;box-shadow:0 0 18px rgba(92,208,255,.5)}
 .mic svg{width:20px;height:20px}
 .mic.live{background:var(--mint);box-shadow:0 0 26px var(--mint);animation:ring 1.4s ease-out infinite}
 @keyframes ring{0%{box-shadow:0 0 0 0 rgba(92,242,196,.55)}100%{box-shadow:0 0 0 16px rgba(92,242,196,0)}}
 .wave{flex:1;min-width:0;display:flex;align-items:center;gap:3px;height:30px;overflow:hidden}
-.wave i{flex:1;max-width:4px;min-width:2px;border-radius:2px;background:var(--cyan);opacity:.75;height:3px;transition:height .08s}
-.vstatus{font-family:var(--hud);font-size:11px;letter-spacing:.12em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42%}
+.wave i{flex:1;max-width:4px;min-width:0;border-radius:2px;background:var(--cyan);opacity:.75;height:3px;transition:height .08s}
+.vstatus{min-width:0;flex:0 1 auto;font-family:var(--hud);font-size:11px;letter-spacing:.12em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42%}
 .power{width:38px;height:38px;border-radius:50%;border:1px solid var(--line2);background:transparent;display:grid;place-items:center;color:var(--rose);flex:none}
 .power svg{width:16px;height:16px}
 
@@ -278,6 +285,8 @@ pre{margin:.4em 0 .6em;padding:10px 12px;border-radius:8px;background:rgba(0,0,0
                 <select class="field" id="voiceSel"><option value="buttery">Buttery</option><option value="airy">Airy</option><option value="glassy">Glassy</option><option value="rounded">Rounded</option></select></label>
               <label class="toggle" for="rateSel">Speed
                 <select class="field" id="rateSel"><option value="0.9">Slow</option><option value="1">Normal</option><option value="1.15">Fast</option></select></label>
+              <label class="toggle" for="speedSel">Answer speed
+                <select class="field" id="speedSel"><option value="fast">Fast (instant)</option><option value="deep">Deep (smarter, slower)</option></select></label>
               <div class="row"><button class="btn hot" type="button" id="testVoice">Test voice</button><button class="btn" type="button" id="permBtn">Fix voice permissions</button></div>
               <span class="hint" id="voiceInfo"></span>
               <button class="btn" type="button" id="resetAsk">Delete all data</button>
@@ -311,7 +320,10 @@ pre{margin:.4em 0 .6em;padding:10px 12px;border-radius:8px;background:rgba(0,0,0
         <div class="stagetop"><span id="stState">CORE · IDLE</span><span id="stChar">FRIENDLY</span></div>
         <div class="heard" id="heard"></div>
         <span class="livetag" id="liveTag" hidden>LIVE</span>
-        <button class="livebtn" id="liveBtn" type="button"><i></i><span id="liveTxt">Start live voice chat</span></button>
+        <div class="stagebtns">
+          <button class="livebtn" id="liveBtn" type="button"><i></i><span id="liveTxt">Start live voice chat</span></button>
+          <button class="livebtn listen" id="listenBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span id="listenTxt">Listen to Farha</span></button>
+        </div>
         <div class="stagelbl"><b>FARHA</b> · <span id="stHint">TAP THE CORE TO TALK</span></div>
       </div>
 
@@ -428,11 +440,12 @@ const pad = n => String(n).padStart(2,"0");
 const ymd = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const today = () => ymd(new Date());
 const daysAgo = n => { const d = new Date(); d.setDate(d.getDate()-n); return ymd(d); };
+const tier = () => (S && S.speed === "deep") ? "default" : "quick";
 const uid = () => Math.random().toString(36).slice(2,10);
 const hm = () => { const d = new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); };
 
 const blank = () => ({goal:"",facts:[],day:{date:"",tasks:[]},milestones:[],chat:[],log:[],review:null,
-  voice:true,voiceName:"buttery",rate:1,character:"friendly",skills:AREAS.slice()});
+  voice:true,voiceName:"buttery",rate:1,speed:"fast",character:"friendly",skills:AREAS.slice()});
 let S = blank();
 let mode = "advice", sample = null, tts = null, dict = null, docRef = null, busy = false;
 let coreState = "idle", energy = 0;
@@ -520,7 +533,7 @@ function renderSystems(){
   $("charSub").textContent = CHARS[S.character][0];
   $("stChar").textContent = CHARS[S.character][0].toUpperCase();
   $("spk").setAttribute("aria-pressed", String(!!S.voice)); $("spk").style.color = S.voice ? "var(--cyan)" : "var(--dim)"; $("spkWaves").style.display = S.voice ? "" : "none"; $("spkX").style.display = S.voice ? "none" : ""; $("spkX").hidden = false;
-  $("autoSpeak").checked = !!S.voice; $("voiceSel").value = S.voiceName; $("rateSel").value = String(S.rate);
+  $("autoSpeak").checked = !!S.voice; $("voiceSel").value = S.voiceName; $("rateSel").value = String(S.rate); $("speedSel").value = S.speed === "deep" ? "deep" : "fast";
   $("setSub").textContent = (S.voice ? "Voice on" : "Voice off") + " · English";
 }
 function renderTasks(){
@@ -557,7 +570,7 @@ function msgNode(m){
   if (m.saved && m.saved.length) n.append(el("span",{class:"saved",text:"◆ Remembered: "+m.saved.join("; ")}));
   if (ai && m.text) n.append(el("div",{class:"acts"},
     el("button",{type:"button",text:"Copy",onclick:e=>{ const b=e.target; navigator.clipboard?.writeText(m.text).then(()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1200);}).catch(()=>{const r=document.createRange();r.selectNodeContents(t);const s=getSelection();s.removeAllRanges();s.addRange(r);}); }}),
-    canSpeak() ? el("button",{type:"button",text:"Play",onclick:()=>speak(m.text)}) : null));
+    canSpeak() ? el("button",{type:"button",text:"🔊 Listen",onclick:()=>{ unlockSpeech(); speak(m.text, live); }}) : null));
   return n;
 }
 function renderChat(){
@@ -576,6 +589,7 @@ const STATE_TXT = {idle:"Ready", listening:"Farha is listening…", thinking:"Fa
 function setCore(s, hint){
   if (live && s === "idle" && dict && dict.active()) { s = "listening"; ignoreUntil = Date.now() + 900; heardBuf = ""; hint = hint || "LIVE · JUST TALK"; }
   coreState = s;
+  $("listenBtn").classList.toggle("on", s === "speaking"); $("listenTxt").textContent = s === "speaking" ? "Stop voice" : "Listen to Farha";
   $("stState").textContent = "CORE · " + s.toUpperCase();
   $("vstatus").textContent = STATE_TXT[s];
   $("mic").classList.toggle("live", s==="listening");
@@ -612,11 +626,15 @@ async function send(text, spoken){
   const strip = t => t.split(/\n?REMEMBER:/)[0].trim();
   const txt = live.querySelector(".txt");
   try {
-    const {text: out} = await sample(hist, {cache:false, onText:({text})=>{ live.classList.remove("thinking"); rich(strip(text)||"…",txt); energy = Math.min(1, energy+.15); $("log").scrollTop = 1e9; }});
+    const wasLive = !!window.__farhaLive;
+    if (wasLive && !synth) { endLive(); note("Click Start live voice chat to keep talking."); } // Claude's voice can't play while the mic is open
+    const voiceOn = (wasLive && canSpeak()) || (S.voice && canSpeak());
+    const sp = voiceOn ? streamSpeaker(window.__farhaLive && !!synth) : null;
+    const {text: out} = await sample(hist, {cache:false, modelTier: tier(), onText:({text})=>{ live.classList.remove("thinking"); const shown = strip(text); rich(shown||"…",txt); if (sp) sp.push(shown); energy = Math.min(1, energy+.15); $("log").scrollTop = 1e9; }});
     let saved = []; const m = out.match(/REMEMBER:\s*(\[[\s\S]*?\])\s*$/); if (m) { try { saved = addFacts(JSON.parse(m[1])); } catch {} }
     const reply = strip(out) || "(no reply)";
     S.chat.push({role:"ai",text:reply,saved,t:hm()}); trim(); save(); renderChat(); renderSystems();
-    if (live) speakLive(reply); else if (S.voice && canSpeak()) speak(reply); else setCore("idle");
+    if (sp) sp.end(reply); else setCore("idle");
   } catch (e) {
     if (e && e.text) S.chat.push({role:"ai",text:strip(e.text),t:hm()});
     S.chat.push({role:"note",text:errText(e),t:hm()}); trim(); save(); renderChat(); setCore("idle");
@@ -628,7 +646,7 @@ async function planDay(){
   try {
     const r = await sample.json(context() + "\n\nPlan today: exactly 3 small tasks, each 15 to 60 minutes, across different areas from: " + S.skills.join(", ") +
       ". Each must move an open milestone or the 2030 goal forward, fit what you know about them, and not repeat tasks done this week." +
-      '\nReturn JSON only: {"tasks":[{"area":"one of the areas","text":"starts with a verb, max 90 characters","why":"one short line linking it to their goal"}]}', {cache:false});
+      '\nReturn JSON only: {"tasks":[{"area":"one of the areas","text":"starts with a verb, max 90 characters","why":"one short line linking it to their goal"}]}', {cache:false, modelTier: tier()});
     const list = (r && Array.isArray(r.tasks) ? r.tasks : []).slice(0,3).map(x=>({id:uid(),area:AREAS.includes(x.area)?x.area:"Mindset",text:String(x.text||"").slice(0,140),why:String(x.why||"").slice(0,160),done:false}));
     if (!list.length) throw {code:"empty"};
     const keep = S.day.date===today() ? S.day.tasks.filter(x=>x.done) : [];
@@ -643,7 +661,7 @@ async function suggest(){
   const b = $("suggestBtn"); b.disabled = true; b.textContent = "Thinking…"; setCore("thinking");
   try { const y = new Date().getFullYear();
     const r = await sample.json(context() + `\n\nPropose 6 concrete, checkable milestones from ${y} to 2030 that make the 2030 goal real, spread across years and the relevant areas. Skip ones already listed.` +
-      '\nReturn JSON only: {"milestones":[{"year":2027,"area":"one of: ' + AREAS.join(", ") + '","text":"max 90 characters"}]}', {cache:false});
+      '\nReturn JSON only: {"milestones":[{"year":2027,"area":"one of: ' + AREAS.join(", ") + '","text":"max 90 characters"}]}', {cache:false, modelTier: tier()});
     const list = (r && Array.isArray(r.milestones) ? r.milestones : []).slice(0,8);
     for (const m of list) S.milestones.push({id:uid(),year:Math.min(2030,Math.max(y,parseInt(m.year,10)||2030)),area:AREAS.includes(m.area)?m.area:"Mindset",text:String(m.text||"").slice(0,140),done:false});
     save(); renderRoad(); renderStats(); note("Added " + list.length + " suggested milestones to your Road to 2030. Remove any that don't fit.");
@@ -652,7 +670,7 @@ async function suggest(){
 }
 async function review(){
   if (!needAI()) return; const b = $("reviewBtn"); b.disabled = true; b.textContent = "Reviewing…"; setCore("thinking");
-  try { const {text} = await sample(context() + "\n\nWrite their weekly review in plain text, under 150 words, no headings or bold: one line on what went well (specific), one line on what's slipping, '- ' bullets with 3 focus points for next week tied to milestones, and one short line of encouragement.", {cache:false});
+  try { const {text} = await sample(context() + "\n\nWrite their weekly review in plain text, under 150 words, no headings or bold: one line on what went well (specific), one line on what's slipping, '- ' bullets with 3 focus points for next week tied to milestones, and one short line of encouragement.", {cache:false, modelTier: tier()});
     S.review = {date:today(),text:text.trim()}; save(); renderRoad();
     if (S.voice && canSpeak()) speak(S.review.text); else setCore("idle");
   } catch (e) { note(errText(e)); setCore("idle"); }
@@ -710,7 +728,7 @@ async function newProject(cmd, spoken){
   takePending(p);
   P.unshift(p); activeId = p.id; renderProjects(); showProjectsTab();
   try {
-    const r = await sample.json(lite() + `\n\nThey gave you this project command: "${cmd}"\nYou are a senior expert who will fully complete this project for them. Before starting, ask the 3 to 5 clarifying questions whose answers would change the result most (goal, scope, audience, deadline, level, budget, tools, format). Don't ask what you already know from the facts. For each question give 2 to 4 short likely answers.\nReturn JSON only: {"title":"short project name, max 40 characters","questions":[{"q":"question","options":["answer","answer"]}]}` + "\n" + imgNote(p) + refsText(p, 30000), {cache:false, ...(await imgOpt(p))});
+    const r = await sample.json(lite() + `\n\nThey gave you this project command: "${cmd}"\nYou are a senior expert who will fully complete this project for them. Before starting, ask the 3 to 5 clarifying questions whose answers would change the result most (goal, scope, audience, deadline, level, budget, tools, format). Don't ask what you already know from the facts. For each question give 2 to 4 short likely answers.\nReturn JSON only: {"title":"short project name, max 40 characters","questions":[{"q":"question","options":["answer","answer"]}]}` + "\n" + imgNote(p) + refsText(p, 30000), {cache:false, modelTier: tier(), ...(await imgOpt(p))});
     p.title = String(r && r.title || p.title).slice(0,60);
     p.questions = (r && Array.isArray(r.questions) ? r.questions : []).slice(0,5).map(q => ({q: String(q.q||"").slice(0,240), options: (Array.isArray(q.options)?q.options:[]).slice(0,4).map(o=>String(o).slice(0,80)), a: ""}));
     saveP(p); renderProjects();
@@ -725,7 +743,7 @@ async function planAndRun(p){
   if (!needAI() || projBusy) return;
   projBusy = true; projAbort = new AbortController(); p.status = "planning"; saveP(p); renderProjects(); setCore("thinking"); $("vstatus").textContent = "Making the plan…";
   try {
-    const r = await sample.json(lite() + "\n\n" + briefOf(p, 30000) + `\n\nMake the work plan to completely finish this project. 3 to 7 steps in order. Each step must produce a concrete, finished deliverable (a document section, real code, a schedule, a script, a list, numbers, a message). The last step delivers the final ready-to-use result.\nReturn JSON only: {"brief":"2 sentences: what you will deliver","steps":[{"title":"max 60 characters","detail":"one sentence: what this step produces"}]}`, {cache:false, signal: projAbort.signal, ...(await imgOpt(p))});
+    const r = await sample.json(lite() + "\n\n" + briefOf(p, 30000) + `\n\nMake the work plan to completely finish this project. 3 to 7 steps in order. Each step must produce a concrete, finished deliverable (a document section, real code, a schedule, a script, a list, numbers, a message). The last step delivers the final ready-to-use result.\nReturn JSON only: {"brief":"2 sentences: what you will deliver","steps":[{"title":"max 60 characters","detail":"one sentence: what this step produces"}]}`, {cache:false, modelTier: tier(), signal: projAbort.signal, ...(await imgOpt(p))});
     p.brief = String(r && r.brief || "").slice(0,400);
     p.steps = (r && Array.isArray(r.steps) ? r.steps : []).slice(0,8).map(s => ({id: uid(), title: String(s.title||"Step").slice(0,80), detail: String(s.detail||"").slice(0,240), status: "todo", out: ""}));
     if (!p.steps.length) throw {code:"empty_plan"};
@@ -765,7 +783,7 @@ async function runStep(p, i, extra){
     "\nProduce the actual finished deliverable for this step, ready to use: real content, real numbers, real code inside ``` fences. Do not describe what you would do; do it. Plain text, '- ' bullets, short lines ending with ':' as sub-headings. No # headings, no bold.";
   const outEl = () => document.querySelector(`[data-step="${s.id}"] .out`);
   try {
-    const {text} = await sample(prompt, {cache:false, signal: projAbort && projAbort.signal, ...(await imgOpt(p)), onText: ({text}) => { s.out = text; const o = outEl(); if (o) rich(text, o); energy = Math.min(1, energy + .1); }});
+    const {text} = await sample(prompt, {cache:false, modelTier: tier(), signal: projAbort && projAbort.signal, ...(await imgOpt(p)), onText: ({text}) => { s.out = text; const o = outEl(); if (o) rich(text, o); energy = Math.min(1, energy + .1); }});
     s.out = text.slice(0, 15000); s.status = "done"; saveP(p); renderProjects();
   } catch (e) { if (e && e.text) s.out = e.text; s.status = isStop(e) ? "todo" : "error"; saveP(p); renderProjects(); throw e; }
 }
@@ -773,7 +791,7 @@ async function runStep(p, i, extra){
 async function handoff(p){
   $("vstatus").textContent = "Writing the hand-off…";
   const all = p.steps.map(x => `--- ${x.title} ---\n` + x.out.slice(0,2000)).join("\n\n");
-  const {text} = await sample(lite() + "\n\n" + briefOf(p) + "\n\nCOMPLETED WORK:\n" + all + "\n\nWrite the hand-off for them, plain text, under 140 words: 2 lines on what you delivered, the key decisions you made, then 'Next actions:' with 3 '- ' bullets they should do now. No headings or bold.", {cache:false, signal: projAbort && projAbort.signal});
+  const {text} = await sample(lite() + "\n\n" + briefOf(p) + "\n\nCOMPLETED WORK:\n" + all + "\n\nWrite the hand-off for them, plain text, under 140 words: 2 lines on what you delivered, the key decisions you made, then 'Next actions:' with 3 '- ' bullets they should do now. No headings or bold.", {cache:false, modelTier: tier(), signal: projAbort && projAbort.signal});
   p.final = text.trim();
 }
 
@@ -985,9 +1003,9 @@ function speak(text, forcePhone){
   if (tts && !ttsBroken && !forcePhone) { setCore("speaking");
     tts.speak(clean,{voice:S.voiceName,rate:S.rate}).catch(e => { const c = e && e.code;
       if (c === "not_granted") { ttsBroken = true; note("Claude's voice is switched off for this page. Tap Fix voice permissions in Settings to turn it on. Using your computer's voice for now."); speak(clean); }
-      else if (c === "no_gesture") note("Tap Play under the reply to hear it.");
-      else if (c === "busy") note("Farha can't speak while the microphone is listening. Stop listening, then tap Play.");
-      else if (c === "rate_limited") note("Voice is busy right now. Tap Play under the reply in a minute.");
+      else if (c === "no_gesture") note("Click Listen to Farha to hear it.");
+      else if (c === "busy") note("Farha can't speak while the microphone is listening. Stop listening, then click Listen to Farha.");
+      else if (c === "rate_limited") note("Voice is busy right now. Click Listen to Farha in a minute.");
       else if (c === "unavailable" || c === "upstream_error") { ttsBroken = true; note("Claude's voice isn't available here (" + c + "). Using your computer's voice instead."); speak(clean); }
       else if (c && c !== "stopped") note("Voice error: " + c + ".");
     }).finally(()=>{ if (coreState==="speaking") setCore("idle"); }); return; }
@@ -1006,6 +1024,36 @@ function speak(text, forcePhone){
     });
     try { synth.resume(); } catch {}
   } catch { setCore("idle"); }
+}
+// Speaks each finished sentence while the answer is still being written.
+function streamSpeaker(forcePhone){
+  let said = 0, started = false, lastP = null, pending = 0, done = false; const gen = ++speakGen;
+  const useTts = () => tts && !ttsBroken && !forcePhone;
+  const clean = t => t.replace(/```[\s\S]*?(```|$)/g," ").replace(/[*_#>`]/g,"").replace(/^\s*[-•]\s+/gm,"").trim();
+  const finishIfDone = () => { if (done && pending === 0 && gen === speakGen && coreState === "speaking") setCore("idle"); };
+  function out(chunk){
+    chunk = clean(chunk); if (!chunk || gen !== speakGen) return;
+    if (!started) { started = true; setCore("speaking"); }
+    if (useTts()) {
+      pending++;
+      const line = [{text: chunk.slice(0,2000), voice: S.voiceName, rate: S.rate}];
+      lastP = (lastP ? tts.add(line) : tts.speak(line)).catch(e => { const c = e && e.code;
+        if (c === "not_granted" || c === "unavailable" || c === "upstream_error") { ttsBroken = true; if (synth) speak(chunk, true); }
+        else if (c === "busy") note("Farha can't speak while the microphone is listening.");
+      }).finally(() => { pending--; finishIfDone(); });
+    } else if (synth) {
+      if (!phoneVoice) pickVoice();
+      for (const c of chunks(chunk)) { pending++;
+        const u = new SpeechSynthesisUtterance(c); u.rate = S.rate; u.lang = phoneVoice ? phoneVoice.lang : "en-GB"; if (phoneVoice) u.voice = phoneVoice;
+        u.onstart = () => { energy = 1; if (gen === speakGen) setCore("speaking"); }; u.onboundary = () => { energy = 1; };
+        u.onend = u.onerror = () => { pending--; finishIfDone(); };
+        try { synth.speak(u); synth.resume(); } catch { pending--; } }
+    }
+  }
+  return {
+    push(text){ if (gen !== speakGen) return; const rest = text.slice(said); const m = rest.match(/^[\s\S]*?[.!?](?=\s)|^[\s\S]*?\n\s*\n/); if (!m || m[0].trim().length < 12) return; said += m[0].length; out(m[0]); this.push(text); },
+    end(text){ done = true; if (gen === speakGen) { const rest = String(text).slice(said); if (rest.trim()) out(rest); } if (!started) setCore("idle"); else finishIfDone(); }
+  };
 }
 function voiceReport(){
   const out = (tts && !ttsBroken) ? "Claude voice" : synth ? ("phone voice" + (phoneVoice ? " (" + phoneVoice.name + ")" : "")) : "not available here";
@@ -1038,12 +1086,13 @@ function talk(){
     else if (c && c!=="stopped") note("Couldn't start listening (" + c + "). Try again.");
     setCore("idle"); });
 }
-function armSilence(){ clearTimeout(silence); silence = setTimeout(()=>{ if (!heardBuf.trim()) return; if (live) liveTurn(); else finishTurn(); }, live ? 1500 : 1700); }
+function armSilence(){ clearTimeout(silence); silence = setTimeout(()=>{ if (!heardBuf.trim()) return; if (live) liveTurn(); else finishTurn(); }, live ? 900 : 1100); }
 
 /* ---------- live voice chat: keeps listening, answers on each pause, listens again ---------- */
 let live = false, ignoreUntil = 0;
 function deaf(){ return live && (coreState === "thinking" || coreState === "speaking" || Date.now() < ignoreUntil); }
 function renderLive(){
+  window.__farhaLive = live;
   $("liveBtn").classList.toggle("on", live); $("liveTxt").textContent = live ? "End live chat" : "Start live voice chat"; $("liveTag").hidden = !live;
 }
 function startLive(){
@@ -1139,6 +1188,16 @@ for (const s of [$("taskArea"),$("msArea")]) for (const a of AREAS) s.append(el(
 for (let y=new Date().getFullYear(); y<=2030; y++) $("msYear").append(el("option",{value:String(y),text:String(y)})); $("msYear").value = "2030";
 $("mic").addEventListener("click", () => { if (live) { endLive("Live chat ended."); return; } talk(); });
 $("liveBtn").addEventListener("click", startLive);
+$("listenBtn").addEventListener("click", () => {
+  if (coreState === "speaking") { stopSpeaking(); setCore("idle"); return; }
+  unlockSpeech();
+  if (!canSpeak()) { note("No voice is available in this view. Open Farha in Chrome or the Claude desktop app."); return; }
+  const last = [...S.chat].reverse().find(m => m.role === "ai" && m.text);
+  const p = typeof curP === "function" ? curP() : null;
+  const text = last ? last.text : (p && p.final) ? p.final
+    : "Hi, I'm Farha. Ask me anything by typing, or click Start live voice chat and just talk. I'll answer out loud.";
+  speak(text, live);
+});
 cv.addEventListener("click", () => { if (live) { if (coreState === "speaking") { stopSpeaking(); setCore("idle"); } else if (heardBuf.trim()) liveTurn(); return; } talk(); });
 cv.addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" ") { e.preventDefault(); talk(); } });
 $("power").addEventListener("click", () => { if (live) { endLive("Live chat ended."); return; } stopSpeaking(); clearTimeout(silence); heardBuf=""; $("heard").textContent=""; if (dict && dict.active()) dict.stop().catch(()=>{}); setCore("idle"); });
@@ -1167,6 +1226,7 @@ $("factForm").addEventListener("submit", e => { e.preventDefault(); addFacts([$(
 $("autoSpeak").addEventListener("change", e => { S.voice = e.target.checked; if (!S.voice) stopSpeaking(); save(); renderSystems(); });
 $("voiceSel").addEventListener("change", e => { S.voiceName = e.target.value; save(); });
 $("rateSel").addEventListener("change", e => { S.rate = parseFloat(e.target.value)||1; save(); });
+$("speedSel").addEventListener("change", e => { S.speed = e.target.value === "deep" ? "deep" : "fast"; save(); renderSystems(); });
 $("permBtn").addEventListener("click", async () => {
   try { const pm = window.claude && await window.claude.use("permissions"); if (!pm) throw 0; await pm.manage(); ttsBroken = false; $("voiceInfo").textContent = voiceReport(); }
   catch { $("voiceInfo").textContent = "Open the artifact's menu (top right of the page) and choose Permissions, then allow voice and microphone."; } });

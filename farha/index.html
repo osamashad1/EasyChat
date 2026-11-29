@@ -268,6 +268,8 @@ pre{margin:.4em 0 .6em;padding:10px 12px;border-radius:8px;background:rgba(0,0,0
                 <select class="field" id="voiceSel"><option value="buttery">Buttery</option><option value="airy">Airy</option><option value="glassy">Glassy</option><option value="rounded">Rounded</option></select></label>
               <label class="toggle" for="rateSel">Speed
                 <select class="field" id="rateSel"><option value="0.9">Slow</option><option value="1">Normal</option><option value="1.15">Fast</option></select></label>
+              <div class="row"><button class="btn hot" type="button" id="testVoice">Test voice</button></div>
+              <span class="hint" id="voiceInfo"></span>
               <button class="btn" type="button" id="resetAsk">Delete all data</button>
               <div class="row" id="resetConfirm" hidden><span class="hint">Delete goal, tasks, memory and chat?</span><button class="btn" type="button" id="resetYes" style="border-color:var(--rose);color:var(--rose)">Yes, delete</button><button class="btn" type="button" id="resetNo">Cancel</button></div>
             </div>
@@ -937,22 +939,71 @@ async function imgOpt(p){
 }
 
 /* ---------- voice out ---------- */
-const synth = window.speechSynthesis;
+const synth = ("speechSynthesis" in window && window.SpeechSynthesisUtterance) ? window.speechSynthesis : null;
+let synthUnlocked = false, phoneVoice = null, speakGen = 0;
 function canSpeak(){ return !!tts || !!synth; }
+function pickVoice(){
+  if (!synth) return; let vs = []; try { vs = synth.getVoices() || []; } catch {}
+  const en = vs.filter(v => /^en[-_]/i.test(v.lang));
+  const fav = /(Serena|Kate|Stephanie|Martha|Samantha|Karen|Moira|Tessa|Ava|Allison|Susan|Zira|Libby|Sonia|Google UK English Female|Female)/i;
+  phoneVoice = en.find(v => /en[-_]GB/i.test(v.lang) && fav.test(v.name)) || en.find(v => fav.test(v.name)) || en.find(v => /en[-_]GB/i.test(v.lang)) || en[0] || null;
+}
+if (synth) { pickVoice(); try { synth.addEventListener("voiceschanged", pickVoice); } catch {} }
+// iPhone only lets a page speak after speech has been started inside a tap. Do that silently on the first tap.
+function unlockSpeech(){
+  if (!synth || synthUnlocked || tts) return;
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); synthUnlocked = true; } catch {}
+}
+document.addEventListener("pointerdown", unlockSpeech, {capture:true});
+document.addEventListener("keydown", unlockSpeech, {capture:true});
+function chunks(text){
+  const parts = String(text).replace(/```[\s\S]*?```/g," (code shown on screen) ").replace(/[*_#>`]/g,"").match(/[^.!?\n]+[.!?]*|\n+/g) || [];
+  const out = []; let cur = "";
+  for (let p of parts) { p = p.trim(); if (!p) continue; if ((cur + " " + p).length > 220) { if (cur) out.push(cur); cur = p; } else cur = (cur ? cur + " " : "") + p; }
+  if (cur) out.push(cur); return out;
+}
 function speak(text){
   const clean = String(text).slice(0,2000);
   if (tts) { setCore("speaking"); tts.speak(clean,{voice:S.voiceName,rate:S.rate}).catch(()=>{}).finally(()=>{ if (coreState==="speaking") setCore("idle"); }); return; }
-  if (synth) { try { synth.cancel(); const u = new SpeechSynthesisUtterance(clean); u.rate = S.rate; u.lang = "en-GB";
-    u.onstart = ()=>setCore("speaking"); u.onend = u.onerror = ()=>{ if (coreState==="speaking") setCore("idle"); };
-    u.onboundary = ()=>{ energy = 1; }; synth.speak(u); } catch { setCore("idle"); } }
+  if (!synth) return;
+  try {
+    synth.cancel(); const gen = ++speakGen; if (!phoneVoice) pickVoice();
+    const list = chunks(clean); if (!list.length) return;
+    setCore("speaking");
+    list.forEach((c, i) => {
+      const u = new SpeechSynthesisUtterance(c); u.rate = S.rate; u.lang = phoneVoice ? phoneVoice.lang : "en-GB"; if (phoneVoice) u.voice = phoneVoice;
+      u.onstart = () => { if (gen === speakGen) { setCore("speaking"); energy = 1; } };
+      u.onboundary = () => { energy = 1; };
+      if (i === list.length - 1) u.onend = () => { if (gen === speakGen && coreState === "speaking") setCore("idle"); };
+      u.onerror = () => { if (gen === speakGen && coreState === "speaking") setCore("idle"); };
+      synth.speak(u);
+    });
+    try { synth.resume(); } catch {}
+  } catch { setCore("idle"); }
 }
-function stopSpeaking(){ try { tts && tts.stop(); } catch {} try { synth && synth.cancel(); } catch {} }
+function voiceReport(){
+  const out = tts ? "Claude voice" : synth ? ("phone voice" + (phoneVoice ? " (" + phoneVoice.name + ")" : "")) : "not available here";
+  const inp = dict ? "Claude microphone (tap the core)" : "your keyboard's microphone (tap the core, then 🎙 on the keyboard)";
+  return "Voice out: " + out + ". Voice in: " + inp + ".";
+}
+function stopSpeaking(){ speakGen++; try { tts && tts.stop(); } catch {} try { synth && synth.cancel(); } catch {} }
 
 /* ---------- voice in (hands-free turn) ---------- */
-let heardBuf = "", silence = null;
+let heardBuf = "", silence = null, kbLive = false, kbTold = false, kbTimer = null;
+function endKb(sendNow){
+  clearTimeout(kbTimer); const v = $("input").value.trim(); const was = kbLive; kbLive = false;
+  if (sendNow && v) { $("input").value = ""; fit($("input")); send(v, true); }
+  else if (was && coreState === "listening") setCore("idle");
+}
 function talk(){
   if (coreState==="speaking") { stopSpeaking(); setCore("idle"); return; }
-  if (!dict) { $("input").focus(); $("kbHint").hidden = false; note("Voice input isn't available in this app view. Use your keyboard's microphone key in the message box, or open Farha on claude.ai in Chrome or the Claude desktop app."); return; }
+  if (!dict) { // phone: hands-free with the keyboard's own microphone
+    if (kbLive) { endKb(true); return; }
+    kbLive = true; $("input").value = ""; $("input").focus(); $("kbHint").hidden = false;
+    setCore("listening", "TAP 🎙 ON YOUR KEYBOARD AND SPEAK");
+    $("vstatus").textContent = "Tap 🎙 on keyboard…";
+    if (!kbTold) { kbTold = true; note("Voice mode: tap the 🎙 microphone on your keyboard and speak. When you pause, Farha sends it and answers out loud."); }
+    return; }
   if (coreState==="listening") { finishTurn(); return; }
   if (busy) return;
   heardBuf = ""; $("heard").textContent = "";
@@ -1027,7 +1078,9 @@ cv.addEventListener("click", talk);
 cv.addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" ") { e.preventDefault(); talk(); } });
 $("power").addEventListener("click", () => { stopSpeaking(); clearTimeout(silence); heardBuf=""; $("heard").textContent=""; if (dict && dict.active()) dict.stop().catch(()=>{}); setCore("idle"); });
 $("goal").addEventListener("input", e => { S.goal = e.target.value.slice(0,400); save(); });
-$("input").addEventListener("input", e => fit(e.target));
+$("input").addEventListener("input", e => { fit(e.target);
+  if (kbLive) { const v = e.target.value.trim(); $("heard").textContent = v.slice(-160); energy = 1; clearTimeout(kbTimer); if (v) kbTimer = setTimeout(() => endKb(true), 2300); } });
+$("input").addEventListener("blur", () => { if (kbLive) setTimeout(() => { if (kbLive && !$("input").value.trim()) endKb(false); }, 400); });
 $("input").addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } });
 $("form").addEventListener("submit", e => { e.preventDefault(); const v = $("input").value; $("input").value=""; fit($("input")); send(v,false); });
 $("planBtn").addEventListener("click", planDay);
@@ -1049,6 +1102,8 @@ $("factForm").addEventListener("submit", e => { e.preventDefault(); addFacts([$(
 $("autoSpeak").addEventListener("change", e => { S.voice = e.target.checked; if (!S.voice) stopSpeaking(); save(); renderSystems(); });
 $("voiceSel").addEventListener("change", e => { S.voiceName = e.target.value; save(); });
 $("rateSel").addEventListener("change", e => { S.rate = parseFloat(e.target.value)||1; save(); });
+$("testVoice").addEventListener("click", () => { unlockSpeech(); $("voiceInfo").textContent = voiceReport();
+  if (canSpeak()) speak("Hi, I'm Farha. If you can hear me, my voice is working."); else $("voiceInfo").textContent += " Open Farha on a computer in Chrome or the Claude desktop app for full voice."; });
 $("resetAsk").addEventListener("click", () => { $("resetConfirm").hidden = false; });
 $("resetNo").addEventListener("click", () => { $("resetConfirm").hidden = true; });
 $("resetYes").addEventListener("click", () => { S = blank(); save(); $("resetConfirm").hidden = true; renderAll(); });
@@ -1077,7 +1132,7 @@ renderAll(); setCore("idle");
       else if (state==="idle" && coreState==="listening" && !busy) { if (heardBuf.trim() && reason==="viewer_stopped") finishTurn(); else setCore("idle"); }
     });
   }
-  renderChat();
+  renderChat(); $("voiceInfo").textContent = voiceReport();
   if (db && user) {
     try {
       docRef = db.doc("disha/main");

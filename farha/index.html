@@ -268,7 +268,7 @@ pre{margin:.4em 0 .6em;padding:10px 12px;border-radius:8px;background:rgba(0,0,0
                 <select class="field" id="voiceSel"><option value="buttery">Buttery</option><option value="airy">Airy</option><option value="glassy">Glassy</option><option value="rounded">Rounded</option></select></label>
               <label class="toggle" for="rateSel">Speed
                 <select class="field" id="rateSel"><option value="0.9">Slow</option><option value="1">Normal</option><option value="1.15">Fast</option></select></label>
-              <div class="row"><button class="btn hot" type="button" id="testVoice">Test voice</button></div>
+              <div class="row"><button class="btn hot" type="button" id="testVoice">Test voice</button><button class="btn" type="button" id="permBtn">Fix voice permissions</button></div>
               <span class="hint" id="voiceInfo"></span>
               <button class="btn" type="button" id="resetAsk">Delete all data</button>
               <div class="row" id="resetConfirm" hidden><span class="hint">Delete goal, tasks, memory and chat?</span><button class="btn" type="button" id="resetYes" style="border-color:var(--rose);color:var(--rose)">Yes, delete</button><button class="btn" type="button" id="resetNo">Cancel</button></div>
@@ -309,6 +309,9 @@ pre{margin:.4em 0 .6em;padding:10px 12px;border-radius:8px;background:rgba(0,0,0
         </button>
         <div class="wave" id="wave" aria-hidden="true"></div>
         <span class="vstatus" id="vstatus">Ready</span>
+        <button class="power" id="spk" type="button" aria-label="Read replies aloud" aria-pressed="true" title="Read replies aloud" style="color:var(--cyan)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="spkWaves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path id="spkX" d="M17 9l5 6M22 9l-5 6" hidden/></svg>
+        </button>
         <button class="power" id="power" type="button" aria-label="Stop listening and speaking">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v8M6.3 7.5a8 8 0 1 0 11.4 0"/></svg>
         </button>
@@ -424,7 +427,8 @@ let coreState = "idle", energy = 0;
 
 /* ---------- storage ---------- */
 function load(o){ S = Object.assign(blank(), o || {}); if (!S.day || typeof S.day !== "object") S.day = {date:"",tasks:[]};
-  if (!Array.isArray(S.skills)) S.skills = AREAS.slice(); if (!CHARS[S.character]) S.character = "friendly"; }
+  if (!Array.isArray(S.skills)) S.skills = AREAS.slice(); if (!CHARS[S.character]) S.character = "friendly";
+  if (!S.voiceV3) { S.voice = true; S.voiceV3 = 1; } }
 try { const raw = localStorage.getItem("farha.v2") || localStorage.getItem("disha.v1"); if (raw) load(JSON.parse(raw)); } catch {}
 let saving = false, dirty = false, timer = null;
 function save(){
@@ -503,6 +507,7 @@ function renderSystems(){
     ch.append(el("label",{for:id}, r, el("span",{}, el("b",{text:CHARS[k][0]}), el("small",{text:CHARS[k][1]})))); }
   $("charSub").textContent = CHARS[S.character][0];
   $("stChar").textContent = CHARS[S.character][0].toUpperCase();
+  $("spk").setAttribute("aria-pressed", String(!!S.voice)); $("spk").style.color = S.voice ? "var(--cyan)" : "var(--dim)"; $("spkWaves").style.display = S.voice ? "" : "none"; $("spkX").style.display = S.voice ? "none" : ""; $("spkX").hidden = false;
   $("autoSpeak").checked = !!S.voice; $("voiceSel").value = S.voiceName; $("rateSel").value = String(S.rate);
   $("setSub").textContent = (S.voice ? "Voice on" : "Voice off") + " · English";
 }
@@ -940,8 +945,8 @@ async function imgOpt(p){
 
 /* ---------- voice out ---------- */
 const synth = ("speechSynthesis" in window && window.SpeechSynthesisUtterance) ? window.speechSynthesis : null;
-let synthUnlocked = false, phoneVoice = null, speakGen = 0;
-function canSpeak(){ return !!tts || !!synth; }
+let ttsBroken = false, synthUnlocked = false, phoneVoice = null, speakGen = 0;
+function canSpeak(){ return (!!tts && !ttsBroken) || !!synth; }
 function pickVoice(){
   if (!synth) return; let vs = []; try { vs = synth.getVoices() || []; } catch {}
   const en = vs.filter(v => /^en[-_]/i.test(v.lang));
@@ -951,7 +956,7 @@ function pickVoice(){
 if (synth) { pickVoice(); try { synth.addEventListener("voiceschanged", pickVoice); } catch {} }
 // iPhone only lets a page speak after speech has been started inside a tap. Do that silently on the first tap.
 function unlockSpeech(){
-  if (!synth || synthUnlocked || tts) return;
+  if (!synth || synthUnlocked || (tts && !ttsBroken)) return;
   try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); synthUnlocked = true; } catch {}
 }
 document.addEventListener("pointerdown", unlockSpeech, {capture:true});
@@ -964,8 +969,16 @@ function chunks(text){
 }
 function speak(text){
   const clean = String(text).slice(0,2000);
-  if (tts) { setCore("speaking"); tts.speak(clean,{voice:S.voiceName,rate:S.rate}).catch(()=>{}).finally(()=>{ if (coreState==="speaking") setCore("idle"); }); return; }
-  if (!synth) return;
+  if (tts && !ttsBroken) { setCore("speaking");
+    tts.speak(clean,{voice:S.voiceName,rate:S.rate}).catch(e => { const c = e && e.code;
+      if (c === "not_granted") { ttsBroken = true; note("Claude's voice is switched off for this page. Tap Fix voice permissions in Settings to turn it on. Using your computer's voice for now."); speak(clean); }
+      else if (c === "no_gesture") note("Tap Play under the reply to hear it.");
+      else if (c === "busy") note("Farha can't speak while the microphone is listening. Stop listening, then tap Play.");
+      else if (c === "rate_limited") note("Voice is busy right now. Tap Play under the reply in a minute.");
+      else if (c === "unavailable" || c === "upstream_error") { ttsBroken = true; note("Claude's voice isn't available here (" + c + "). Using your computer's voice instead."); speak(clean); }
+      else if (c && c !== "stopped") note("Voice error: " + c + ".");
+    }).finally(()=>{ if (coreState==="speaking") setCore("idle"); }); return; }
+  if (!synth) { note("No voice is available in this view. Open Farha in Chrome or the Claude desktop app."); return; }
   try {
     synth.cancel(); const gen = ++speakGen; if (!phoneVoice) pickVoice();
     const list = chunks(clean); if (!list.length) return;
@@ -982,9 +995,9 @@ function speak(text){
   } catch { setCore("idle"); }
 }
 function voiceReport(){
-  const out = tts ? "Claude voice" : synth ? ("phone voice" + (phoneVoice ? " (" + phoneVoice.name + ")" : "")) : "not available here";
+  const out = (tts && !ttsBroken) ? "Claude voice" : synth ? ("phone voice" + (phoneVoice ? " (" + phoneVoice.name + ")" : "")) : "not available here";
   const inp = dict ? "Claude microphone (tap the core)" : "your keyboard's microphone (tap the core, then 🎙 on the keyboard)";
-  return "Voice out: " + out + ". Voice in: " + inp + ".";
+  return "Replies aloud: " + (S.voice ? "ON" : "OFF") + ". Voice out: " + out + ". Voice in: " + inp + ".";
 }
 function stopSpeaking(){ speakGen++; try { tts && tts.stop(); } catch {} try { synth && synth.cancel(); } catch {} }
 
@@ -1102,7 +1115,11 @@ $("factForm").addEventListener("submit", e => { e.preventDefault(); addFacts([$(
 $("autoSpeak").addEventListener("change", e => { S.voice = e.target.checked; if (!S.voice) stopSpeaking(); save(); renderSystems(); });
 $("voiceSel").addEventListener("change", e => { S.voiceName = e.target.value; save(); });
 $("rateSel").addEventListener("change", e => { S.rate = parseFloat(e.target.value)||1; save(); });
-$("testVoice").addEventListener("click", () => { unlockSpeech(); $("voiceInfo").textContent = voiceReport();
+$("permBtn").addEventListener("click", async () => {
+  try { const pm = window.claude && await window.claude.use("permissions"); if (!pm) throw 0; await pm.manage(); ttsBroken = false; $("voiceInfo").textContent = voiceReport(); }
+  catch { $("voiceInfo").textContent = "Open the artifact's menu (top right of the page) and choose Permissions, then allow voice and microphone."; } });
+$("spk").addEventListener("click", () => { S.voice = !S.voice; if (!S.voice) stopSpeaking(); save(); renderSystems(); if (S.voice) speak("Voice on."); });
+$("testVoice").addEventListener("click", () => { S.voice = true; save(); renderSystems(); unlockSpeech(); $("voiceInfo").textContent = voiceReport();
   if (canSpeak()) speak("Hi, I'm Farha. If you can hear me, my voice is working."); else $("voiceInfo").textContent += " Open Farha on a computer in Chrome or the Claude desktop app for full voice."; });
 $("resetAsk").addEventListener("click", () => { $("resetConfirm").hidden = false; });
 $("resetNo").addEventListener("click", () => { $("resetConfirm").hidden = true; });

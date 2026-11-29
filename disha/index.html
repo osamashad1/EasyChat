@@ -1,0 +1,576 @@
+<title>DISHA</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one command-center column on phones; chat left, plan + road + memory right on wide screens.
+   Colors follow DISHA's own workflow drawing: indigo = DISHA core, teal = life areas. */
+:root{
+  --bg:#f3f3fa; --surface:#ffffff; --sunk:#ebebf5; --fg:#17172e; --muted:#5d5d7a; --line:#d9d9ea;
+  --core:#4338ca; --core-soft:#e5e3fb; --core-fg:#ffffff;
+  --area:#0f766e; --area-soft:#d8f0ec;
+  --good:#15803d; --warn:#b45309; --bad:#b91c1c;
+  --display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:12px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11111d; --surface:#1a1a2b; --sunk:#151524; --fg:#ececf7; --muted:#9b9bb8; --line:#2b2b44;
+  --core:#8a83f2; --core-soft:#2b2760; --core-fg:#0f0e26;
+  --area:#45c2b1; --area-soft:#11383a;
+  --good:#4ade80; --warn:#fbbf24; --bad:#f87171; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11111d; --surface:#1a1a2b; --sunk:#151524; --fg:#ececf7; --muted:#9b9bb8; --line:#2b2b44;
+  --core:#8a83f2; --core-soft:#2b2760; --core-fg:#0f0e26;
+  --area:#45c2b1; --area-soft:#11383a;
+  --good:#4ade80; --warn:#fbbf24; --bad:#f87171; color-scheme:dark}
+
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--fg)}
+body{font:15px/1.55 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--core);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:16px}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px}
+.brand{display:flex;align-items:center;gap:12px}
+.mark{width:44px;height:44px;border-radius:12px;background:var(--core);display:grid;place-items:center}
+.mark svg{width:26px;height:26px}
+.brand h1{font-size:28px;line-height:1}
+.brand p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.stats{display:flex;gap:18px;flex-wrap:wrap}
+.stat{display:grid}
+.stat b{font-family:var(--display);font-size:22px;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.status{font-size:12px;color:var(--muted)}
+
+/* goal band */
+.goal{background:var(--core);color:var(--core-fg);border-radius:var(--r);padding:16px 18px;display:grid;gap:8px}
+.goal label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.goal textarea{width:100%;border:0;background:transparent;color:var(--core-fg);font-family:var(--display);font-size:20px;line-height:1.3;resize:none;padding:0;min-height:1.4em}
+.goal textarea::placeholder{color:var(--core-fg);opacity:.65}
+.goal textarea:focus-visible{outline:2px dashed var(--core-fg);outline-offset:4px}
+.track{height:8px;border-radius:99px;background:color-mix(in srgb,var(--core-fg) 25%,transparent);overflow:hidden}
+.track i{display:block;height:100%;background:var(--core-fg);width:0;transition:width .5s}
+.goal small{opacity:.85;font-size:12px}
+
+.grid{display:grid;gap:16px;align-items:start}
+@media (min-width:960px){.grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
+.col{display:grid;gap:16px;min-width:0}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px;min-width:0}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ph h2{font-size:17px}
+.ph .sub{color:var(--muted);font-size:12px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 14px;font-weight:500;font-size:13px}
+.btn:hover{border-color:var(--core)}
+.btn.primary{background:var(--core);color:var(--core-fg);border-color:var(--core)}
+.btn:disabled{opacity:.55;cursor:progress}
+.icon{width:40px;height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;flex:none}
+.icon svg{width:18px;height:18px}
+.icon.on{background:var(--core);color:var(--core-fg);border-color:var(--core)}
+.empty{color:var(--muted);font-size:14px;margin:0}
+
+/* areas */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:5px 12px;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--area);border-color:var(--area);color:var(--surface)}
+.chip.mode[aria-pressed="true"]{background:var(--core);border-color:var(--core);color:var(--core-fg)}
+.tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--area);background:var(--area-soft);border-radius:6px;padding:1px 7px;white-space:nowrap}
+
+/* chat */
+.log{display:flex;flex-direction:column;gap:10px;max-height:min(58vh,560px);min-height:220px;overflow-y:auto;padding:4px 2px;overscroll-behavior:contain}
+.msg{max-width:88%;padding:10px 13px;border-radius:14px;white-space:normal;overflow-wrap:anywhere}
+.msg p{margin:0 0 .5em}.msg p:last-child{margin:0}
+.msg ul{margin:.2em 0 .5em;padding-left:1.2em}
+.msg.me{align-self:flex-end;background:var(--core);color:var(--core-fg);border-bottom-right-radius:4px}
+.msg.ai{align-self:flex-start;background:var(--sunk);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.note{align-self:center;background:transparent;color:var(--muted);font-size:12px;padding:2px}
+.msg .saved{display:block;margin-top:6px;font-size:12px;color:var(--area)}
+.msg .act{margin-top:6px;display:flex;gap:6px}
+.msg .act button{border:0;background:transparent;color:var(--muted);font-size:12px;padding:0}
+.composer{display:flex;gap:8px;align-items:flex-end}
+.composer textarea{flex:1;min-width:0;border:1px solid var(--line);background:var(--sunk);border-radius:20px;padding:9px 14px;resize:none;max-height:140px;min-height:40px}
+.thinking{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.thinking{animation:none}.track i{transition:none}}
+
+/* tasks */
+.tasks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.task{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
+.task input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--area)}
+.task .t{display:grid;gap:3px;min-width:0}
+.task.done .t span:first-child{text-decoration:line-through;color:var(--muted)}
+.task .why{font-size:12px;color:var(--muted)}
+.x{border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;padding:2px 4px}
+.x:hover{color:var(--bad)}
+
+/* road */
+.road{list-style:none;margin:0;padding:0 0 0 18px;display:grid;gap:8px;position:relative}
+.road::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.ms{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start}
+.ms::before{content:"";position:absolute;left:-18px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--line)}
+.ms.done::before{background:var(--area);border-color:var(--area)}
+.ms input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--area)}
+.ms .yr{font-family:var(--display);font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;color:var(--core)}
+.ms.done .txt{color:var(--muted);text-decoration:line-through}
+.addrow{display:flex;flex-wrap:wrap;gap:6px}
+.addrow input,.addrow select{border:1px solid var(--line);background:var(--sunk);border-radius:8px;padding:7px 10px;min-width:0}
+.addrow input{flex:1 1 160px}
+.review{background:var(--core-soft);border-radius:10px;padding:12px 14px;font-size:14px}
+.review p{margin:0 0 .5em}.review p:last-child{margin:0}
+.review ul{margin:.2em 0 .5em;padding-left:1.2em}
+
+/* memory */
+.facts{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.fact{display:flex;align-items:center;gap:4px;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:4px 4px 4px 10px;font-size:13px;max-width:100%}
+.fact span{overflow-wrap:anywhere}
+.banner{border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px}
+details summary{cursor:pointer;color:var(--muted);font-size:13px}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--core-fg)"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="currentColor"/></svg></div>
+      <div><h1>DISHA</h1><p>Your direction, every day, until 2035</p></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sDays">–</b><span>days to 2035</span></div>
+      <div class="stat"><b id="sStreak">0</b><span>day streak</span></div>
+      <div class="stat"><b id="sWeek">0</b><span>done this week</span></div>
+    </div>
+  </header>
+
+  <section class="goal" aria-label="Your 2035 goal">
+    <label for="goal">My 2035 goal</label>
+    <textarea id="goal" rows="1" placeholder="Tap to write where you want to be in 2035…"></textarea>
+    <div class="track" aria-hidden="true"><i id="goalBar"></i></div>
+    <small id="goalTxt">Add milestones below to track your road.</small>
+  </section>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel" aria-labelledby="chatH">
+        <div class="ph">
+          <h2 id="chatH">Talk to DISHA</h2>
+          <span class="status" id="status">Starting…</span>
+        </div>
+        <div class="chips" id="areaChips" role="group" aria-label="Focus area"></div>
+        <div class="chips" id="modeChips" role="group" aria-label="Reply type"></div>
+        <div class="log" id="log" aria-live="polite"></div>
+        <form class="composer" id="form">
+          <button type="button" class="icon" id="mic" title="Speak" aria-label="Speak instead of typing" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </button>
+          <label for="input" class="sr" hidden>Message</label>
+          <textarea id="input" rows="1" placeholder="Ask, plan, or tell DISHA something to remember…"></textarea>
+          <button type="button" class="icon" id="speak" title="Read replies aloud" aria-label="Read replies aloud" aria-pressed="false" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+          </button>
+          <button type="submit" class="icon on" id="send" aria-label="Send">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel" aria-labelledby="dayH">
+        <div class="ph">
+          <div><h2 id="dayH">Today's 3</h2><div class="sub" id="dayDate"></div></div>
+          <button class="btn primary" id="planBtn">Plan my day</button>
+        </div>
+        <ul class="tasks" id="tasks"></ul>
+        <form class="addrow" id="taskForm">
+          <select id="taskArea" aria-label="Area"></select>
+          <input id="taskText" placeholder="Add your own task" aria-label="Task">
+          <button class="btn" type="submit">Add</button>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="roadH">
+        <div class="ph">
+          <h2 id="roadH">Road to 2035</h2>
+          <div class="chips"><button class="btn" id="suggestBtn">Suggest milestones</button><button class="btn" id="reviewBtn">Weekly review</button></div>
+        </div>
+        <div class="review" id="review" hidden></div>
+        <ul class="road" id="road"></ul>
+        <form class="addrow" id="msForm">
+          <select id="msYear" aria-label="Target year"></select>
+          <select id="msArea" aria-label="Area"></select>
+          <input id="msText" placeholder="New milestone" aria-label="Milestone">
+          <button class="btn" type="submit">Add</button>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="memH">
+        <div class="ph">
+          <h2 id="memH">What DISHA remembers</h2>
+          <span class="sub" id="memCount"></span>
+        </div>
+        <ul class="facts" id="facts"></ul>
+        <form class="addrow" id="factForm">
+          <input id="factText" placeholder="e.g. I study from 6 to 8 pm" aria-label="New fact">
+          <button class="btn" type="submit">Remember</button>
+        </form>
+        <details>
+          <summary>Reset everything</summary>
+          <p class="empty">This deletes your goal, tasks, milestones, memory and chat.</p>
+          <button class="btn" id="resetBtn" type="button">Yes, delete all my DISHA data</button>
+        </details>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+const AREAS = ["Study","Dev projects","Business","Side hustle","Mindset"];
+const MODES = [["advice","Advice"],["plan","Plan"],["script","Script"]];
+const $ = id => document.getElementById(id);
+const today = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate()-n); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const uid = () => Math.random().toString(36).slice(2,10);
+
+const blank = () => ({goal:"", facts:[], day:{date:"", tasks:[]}, milestones:[], chat:[], log:[], review:null, voice:false});
+let S = blank();
+let area = "All", mode = "advice";
+let sample = null, tts = null, dict = null, docRef = null;
+let busy = false;
+
+/* ---------- storage ---------- */
+function load(obj){ S = Object.assign(blank(), obj || {}); if(!S.day || typeof S.day !== "object") S.day = {date:"",tasks:[]}; }
+try { const raw = localStorage.getItem("disha.v1"); if (raw) load(JSON.parse(raw)); } catch {}
+let saving = false, dirty = false, timer = null;
+function save(){
+  try { localStorage.setItem("disha.v1", JSON.stringify(S)); } catch {}
+  if (!docRef) return;
+  dirty = true; clearTimeout(timer); timer = setTimeout(flush, 500);
+}
+async function flush(){
+  if (saving) return; saving = true;
+  while (dirty) {
+    dirty = false;
+    try { await docRef.set(JSON.parse(JSON.stringify(S))); setStatus("Saved to your account"); }
+    catch (e) { setStatus("Saved on this device only"); }
+  }
+  saving = false;
+}
+function setStatus(t){ $("status").textContent = t; }
+
+/* ---------- helpers ---------- */
+function el(tag, attrs, ...kids){
+  const n = document.createElement(tag);
+  for (const k in (attrs||{})) {
+    if (k === "class") n.className = attrs[k];
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), attrs[k]);
+    else if (k === "text") n.textContent = attrs[k];
+    else n.setAttribute(k, attrs[k]);
+  }
+  for (const c of kids) if (c != null) n.append(c);
+  return n;
+}
+// Render plain text with "- " bullets and blank-line paragraphs as safe DOM.
+function richText(text, into){
+  into.textContent = "";
+  const lines = String(text).replace(/\*\*(.+?)\*\*/g,"$1").split("\n");
+  let ul = null, p = null;
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    const b = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
+    if (b) { if (!ul) { ul = el("ul"); into.append(ul); } ul.append(el("li",{text:b[1].replace(/^#+\s*/,"")})); p = null; continue; }
+    ul = null;
+    if (!line.trim()) { p = null; continue; }
+    const t = line.replace(/^#+\s*/,"");
+    if (!p) { p = el("p"); into.append(p); p.textContent = t; } else p.textContent += " " + t;
+  }
+}
+const areaSel = (s, withAll) => { s.textContent=""; for (const a of AREAS) s.append(el("option",{value:a,text:a})); };
+
+/* ---------- context sent with every AI call ---------- */
+function context(){
+  const t = today();
+  const week = S.log.filter(x => x.d >= daysAgo(6));
+  return [
+    "You are DISHA, a warm, direct personal coach and command center for one person. You help across five life areas: " + AREAS.join(", ") + ". You know their long-term goal and push them toward it with small, concrete daily steps.",
+    "Today's date: " + t + ".",
+    "Their 2035 goal: " + (S.goal.trim() || "(not set yet; if it fits, ask them for it)"),
+    "Things you remember about them:\n" + (S.facts.length ? S.facts.map(f => "- " + f.text).join("\n") : "- (nothing yet)"),
+    "Road to 2035 milestones:\n" + (S.milestones.length ? S.milestones.map(m => `- [${m.done?"done":"open"}] ${m.year} ${m.area}: ${m.text}`).join("\n") : "- (none yet)"),
+    "Today's tasks:\n" + (S.day.date === t && S.day.tasks.length ? S.day.tasks.map(x => `- [${x.done?"done":"open"}] ${x.area}: ${x.text}`).join("\n") : "- (not planned yet)"),
+    "Completed in the last 7 days:\n" + (week.length ? week.map(x => `- ${x.d} ${x.area}: ${x.text}`).join("\n") : "- (nothing logged)")
+  ].join("\n\n");
+}
+
+/* ---------- render ---------- */
+function renderStats(){
+  const days = Math.max(0, Math.ceil((new Date(2035,0,1) - new Date()) / 864e5));
+  $("sDays").textContent = days.toLocaleString();
+  const doneDays = new Set(S.log.map(x => x.d));
+  let n = 0, i = doneDays.has(today()) ? 0 : 1;
+  while (doneDays.has(daysAgo(i))) { n++; i++; }
+  $("sStreak").textContent = n;
+  $("sWeek").textContent = S.log.filter(x => x.d >= daysAgo(6)).length;
+  const tot = S.milestones.length, done = S.milestones.filter(m => m.done).length;
+  const pct = tot ? Math.round(done / tot * 100) : 0;
+  $("goalBar").style.width = pct + "%";
+  $("goalTxt").textContent = tot ? `${done} of ${tot} milestones done · ${pct}%` : "Add milestones below to track your road.";
+}
+function renderGoal(){ const g = $("goal"); if (document.activeElement !== g) g.value = S.goal; fit(g); }
+function fit(t){ t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+
+function renderChips(){
+  const ac = $("areaChips"); ac.textContent = "";
+  for (const a of ["All", ...AREAS]) ac.append(el("button",{class:"chip",type:"button","aria-pressed":String(area===a),onclick:()=>{area=a;renderChips();}, text:a}));
+  const mc = $("modeChips"); mc.textContent = "";
+  for (const [k,label] of MODES) mc.append(el("button",{class:"chip mode",type:"button","aria-pressed":String(mode===k),onclick:()=>{mode=k;renderChips();}, text:label}));
+}
+
+function bubble(m){
+  if (m.role === "note") return el("div",{class:"msg note",text:m.text});
+  const b = el("div",{class:"msg " + (m.role === "user" ? "me" : "ai")});
+  const body = el("div"); richText(m.text, body); b.append(body);
+  if (m.saved && m.saved.length) b.append(el("span",{class:"saved",text:"Remembered: " + m.saved.join("; ")}));
+  if (m.role === "ai" && tts) b.append(el("div",{class:"act"}, el("button",{type:"button",text:"Read aloud",onclick:()=>say(m.text)})));
+  return b;
+}
+function renderChat(){
+  const log = $("log"); log.textContent = "";
+  if (!S.chat.length) {
+    log.append(bubble({role:"ai", text: S.goal.trim()
+      ? "Welcome back. Tap Plan my day for three small tasks, or tell me what's on your mind."
+      : "Hi, I'm DISHA. Start by writing your 2035 goal in the purple box above. Then tell me about your studies, the projects you're building, and your business or side hustle ideas. I'll remember the important parts and plan your days around them."}));
+  }
+  for (const m of S.chat) log.append(bubble(m));
+  log.scrollTop = log.scrollHeight;
+}
+
+function renderTasks(){
+  const t = today();
+  $("dayDate").textContent = new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
+  const ul = $("tasks"); ul.textContent = "";
+  const list = S.day.date === t ? S.day.tasks : [];
+  $("planBtn").textContent = list.length ? "Re-plan" : "Plan my day";
+  if (!list.length) { ul.append(el("li",{class:"empty",text:"No tasks yet. Tap Plan my day and DISHA picks 3 small steps from your goal, milestones and memory."})); return; }
+  list.forEach(x => {
+    const id = "task-" + x.id;
+    const cb = el("input",{type:"checkbox",id});
+    cb.checked = !!x.done;
+    cb.addEventListener("change", () => toggleTask(x, cb.checked));
+    const lbl = el("label",{class:"t",for:id}, el("span",{text:x.text}), x.why ? el("span",{class:"why",text:x.why}) : null);
+    ul.append(el("li",{class:"task" + (x.done?" done":"")}, cb, lbl,
+      el("div",{style:"display:grid;justify-items:end;gap:4px"}, el("span",{class:"tag",text:x.area}),
+        el("button",{class:"x",type:"button","aria-label":"Remove task",text:"×",onclick:()=>{S.day.tasks=S.day.tasks.filter(y=>y!==x);S.log=S.log.filter(l=>l.id!==x.id);save();renderAll();}}))));
+  });
+}
+function toggleTask(x, done){
+  x.done = done;
+  S.log = S.log.filter(l => l.id !== x.id);
+  if (done) S.log.push({id:x.id, d:today(), area:x.area, text:x.text});
+  S.log = S.log.filter(l => l.d >= daysAgo(60));
+  save(); renderTasks(); renderStats();
+}
+
+function renderRoad(){
+  const ul = $("road"); ul.textContent = "";
+  if (!S.milestones.length) { ul.append(el("li",{class:"empty",text:"No milestones yet. Add one below, or tap Suggest milestones once your goal is written."})); }
+  [...S.milestones].sort((a,b)=>a.year-b.year).forEach(m => {
+    const id = "ms-" + m.id;
+    const cb = el("input",{type:"checkbox",id}); cb.checked = !!m.done;
+    cb.addEventListener("change",()=>{ m.done = cb.checked; save(); renderRoad(); renderStats(); });
+    ul.append(el("li",{class:"ms" + (m.done?" done":"")}, cb,
+      el("label",{for:id,style:"display:grid;gap:2px;min-width:0"}, el("span",{class:"yr",text:m.year + " · " + m.area}), el("span",{class:"txt",text:m.text})),
+      el("button",{class:"x",type:"button","aria-label":"Remove milestone",text:"×",onclick:()=>{S.milestones=S.milestones.filter(y=>y!==m);save();renderRoad();renderStats();}})));
+  });
+  const r = $("review");
+  if (S.review && S.review.text) { r.hidden = false; r.textContent=""; r.append(el("p",{style:"font-weight:600",text:"Weekly review · " + S.review.date})); const b=el("div"); richText(S.review.text,b); r.append(b); }
+  else r.hidden = true;
+}
+
+function renderFacts(){
+  const ul = $("facts"); ul.textContent = "";
+  $("memCount").textContent = S.facts.length + " facts";
+  if (!S.facts.length) ul.append(el("li",{class:"empty",text:"Nothing yet. DISHA saves important things you mention in chat, or add them here."}));
+  for (const f of S.facts) ul.append(el("li",{class:"fact"}, el("span",{text:f.text}),
+    el("button",{class:"x",type:"button","aria-label":"Forget this",text:"×",onclick:()=>{S.facts=S.facts.filter(y=>y!==f);save();renderFacts();}})));
+}
+function renderVoice(){ const b=$("speak"); b.classList.toggle("on",!!S.voice); b.setAttribute("aria-pressed",String(!!S.voice)); }
+function renderAll(){ renderStats(); renderGoal(); renderChips(); renderChat(); renderTasks(); renderRoad(); renderFacts(); renderVoice(); }
+
+/* ---------- AI ---------- */
+function errText(e){
+  const c = e && e.code;
+  if (c === "not_granted") return "Claude access was declined for this page. Reload the page and allow it to use DISHA's AI.";
+  if (c === "rate_limited") return "Too many requests right now. Wait a minute, then try again.";
+  return "DISHA couldn't answer" + (c ? " (" + c + ")" : "") + ". Try again in a moment.";
+}
+function needAI(){ if (!sample) { note("DISHA's AI works when this page is opened in Claude. Open the link in the Claude app or claude.ai."); return false; } return true; }
+function note(text){ S.chat.push({role:"note",text}); trimChat(); save(); renderChat(); }
+function trimChat(){ if (S.chat.length > 40) S.chat = S.chat.slice(-40); }
+function addFacts(list){
+  const added = [];
+  for (const f of list || []) {
+    const t = String(f || "").trim().slice(0,200);
+    if (!t || S.facts.some(x => x.text.toLowerCase() === t.toLowerCase())) continue;
+    S.facts.push({id:uid(), text:t}); added.push(t);
+  }
+  if (S.facts.length > 80) S.facts = S.facts.slice(-80);
+  return added;
+}
+function say(text){ if (!tts) return; tts.speak(String(text).replace(/REMEMBER:[\s\S]*$/,"").slice(0,2000)).catch(()=>{}); }
+
+const modeHelp = {
+  advice:"Give practical advice and one clear next step.",
+  plan:"Give a short step-by-step plan with realistic time estimates.",
+  script:"Write a ready-to-use script or message (for a pitch, a client message, a video, a call or similar) they can copy and use as-is."
+};
+
+async function send(text){
+  text = text.trim();
+  if (!text || busy) return;
+  if (!needAI()) return;
+  busy = true; $("send").disabled = true;
+  S.chat.push({role:"user", text}); trimChat(); save(); renderChat();
+  const live = {role:"ai", text:"Thinking…"};
+  const node = bubble(live); node.classList.add("thinking"); $("log").append(node); $("log").scrollTop = 1e9;
+
+  const hist = S.chat.filter(m => m.role !== "note").slice(-12).map(m => ({role: m.role === "user" ? "user" : "assistant", content: m.text}));
+  while (hist.length && hist[0].role !== "user") hist.shift();
+  const last = hist[hist.length-1];
+  last.content = context() + "\n\nFocus area: " + (area === "All" ? "whatever fits best" : area) + ". Reply type: " + modeHelp[mode] +
+    "\nWrite plain text: short paragraphs, '- ' bullets when listing. No markdown headings or bold. Keep it under 170 words unless a script needs more." +
+    "\nIf the message below tells you something lasting about them (goal, schedule, skills, deadlines, preferences, projects, clients), end your reply with one final line exactly like: REMEMBER: [\"short fact\", \"another fact\"]. Leave that line out when there is nothing new." +
+    "\n\nTheir message:\n" + text;
+  const strip = t => t.split(/\n?REMEMBER:/)[0].trim();
+  try {
+    const { text: out } = await sample(hist, { cache:false, onText: ({text}) => { node.classList.remove("thinking"); const body = node.firstChild; richText(strip(text) || "…", body); $("log").scrollTop = 1e9; } });
+    let saved = [];
+    const m = out.match(/REMEMBER:\s*(\[[\s\S]*?\])\s*$/);
+    if (m) { try { saved = addFacts(JSON.parse(m[1])); } catch {} }
+    const reply = strip(out) || "(no reply)";
+    S.chat.push({role:"ai", text: reply, saved}); trimChat(); save();
+    renderChat(); renderFacts();
+    if (S.voice) say(reply);
+  } catch (e) {
+    if (e && e.text) { S.chat.push({role:"ai", text: strip(e.text)}); }
+    S.chat.push({role:"note", text: errText(e)}); trimChat(); save(); renderChat();
+  } finally { busy = false; $("send").disabled = false; }
+}
+
+async function planDay(){
+  if (!needAI()) return;
+  const btn = $("planBtn"); btn.disabled = true; btn.textContent = "Planning…";
+  try {
+    const res = await sample.json(context() +
+      "\n\nPlan today: choose exactly 3 small tasks, each doable in 15 to 60 minutes, spread across different areas (" + AREAS.join(", ") + ")" +
+      (area !== "All" ? ", with at least one in " + area : "") +
+      ". Each must move an open milestone or the 2035 goal forward and fit what you know about them. Don't repeat tasks completed this week." +
+      '\nReturn JSON only: {"tasks":[{"area":"one of the five areas","text":"task, max 90 characters, starts with a verb","why":"one short line linking it to their goal"}]}', {cache:false});
+    const list = (res && Array.isArray(res.tasks) ? res.tasks : []).slice(0,3).map(x => ({
+      id: uid(), area: AREAS.includes(x.area) ? x.area : "Mindset", text: String(x.text||"").slice(0,140), why: String(x.why||"").slice(0,160), done:false }));
+    if (!list.length) throw {code:"empty"};
+    const keep = S.day.date === today() ? S.day.tasks.filter(x => x.done) : [];
+    S.day = {date: today(), tasks: [...keep, ...list]};
+    save(); renderTasks();
+    if (S.voice) say("Here's your day. " + list.map((x,i)=>(i+1)+". "+x.text).join(" "));
+  } catch (e) { note(errText(e)); }
+  finally { btn.disabled = false; renderTasks(); }
+}
+
+async function suggestMilestones(){
+  if (!needAI()) return;
+  if (!S.goal.trim()) { note("Write your 2035 goal in the purple box first, then I can map milestones to it."); $("goal").focus(); return; }
+  const btn = $("suggestBtn"); btn.disabled = true; btn.textContent = "Thinking…";
+  try {
+    const y = new Date().getFullYear();
+    const res = await sample.json(context() + `\n\nPropose 6 milestones on the road from ${y} to 2035 that would make the 2035 goal real. Spread them across years ${y} to 2035 and across the areas that matter for this goal. Make each concrete and checkable. Skip anything already listed.` +
+      '\nReturn JSON only: {"milestones":[{"year":2027,"area":"one of: ' + AREAS.join(", ") + '","text":"max 90 characters"}]}', {cache:false});
+    const list = (res && Array.isArray(res.milestones) ? res.milestones : []).slice(0,8);
+    for (const m of list) {
+      const yr = Math.min(2035, Math.max(y, parseInt(m.year,10) || 2035));
+      S.milestones.push({id:uid(), year:yr, area: AREAS.includes(m.area) ? m.area : "Mindset", text:String(m.text||"").slice(0,140), done:false});
+    }
+    save(); renderRoad(); renderStats();
+    note("Added " + list.length + " suggested milestones. Remove any that don't fit.");
+  } catch (e) { note(errText(e)); }
+  finally { btn.disabled = false; btn.textContent = "Suggest milestones"; }
+}
+
+async function weeklyReview(){
+  if (!needAI()) return;
+  const btn = $("reviewBtn"); btn.disabled = true; btn.textContent = "Reviewing…";
+  try {
+    const { text } = await sample(context() + "\n\nWrite their weekly review. Plain text, under 150 words, no headings or bold:\n- one line on what went well (be specific, use the completed list)\n- one line on what's slipping\n- '- ' bullets with 3 focus points for next week tied to their milestones\n- one short line of encouragement.", {cache:false});
+    S.review = {date: today(), text: text.trim()};
+    save(); renderRoad();
+    if (S.voice) say(S.review.text);
+  } catch (e) { note(errText(e)); }
+  finally { btn.disabled = false; btn.textContent = "Weekly review"; }
+}
+
+/* ---------- wiring ---------- */
+areaSel($("taskArea")); areaSel($("msArea"));
+{ const s = $("msYear"); for (let y = new Date().getFullYear(); y <= 2035; y++) s.append(el("option",{value:String(y),text:String(y)})); s.value = "2035"; }
+
+$("goal").addEventListener("input", e => { S.goal = e.target.value.slice(0,400); fit(e.target); save(); });
+$("input").addEventListener("input", e => fit(e.target));
+$("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } });
+$("form").addEventListener("submit", e => { e.preventDefault(); const v = $("input").value; $("input").value = ""; fit($("input")); if (dict) dict.stop().catch(()=>{}); send(v); });
+$("planBtn").addEventListener("click", planDay);
+$("suggestBtn").addEventListener("click", suggestMilestones);
+$("reviewBtn").addEventListener("click", weeklyReview);
+$("taskForm").addEventListener("submit", e => { e.preventDefault(); const t = $("taskText").value.trim(); if (!t) return;
+  if (S.day.date !== today()) S.day = {date: today(), tasks: []};
+  S.day.tasks.push({id:uid(), area:$("taskArea").value, text:t.slice(0,140), why:"", done:false}); $("taskText").value=""; save(); renderTasks(); });
+$("msForm").addEventListener("submit", e => { e.preventDefault(); const t = $("msText").value.trim(); if (!t) return;
+  S.milestones.push({id:uid(), year:parseInt($("msYear").value,10), area:$("msArea").value, text:t.slice(0,140), done:false}); $("msText").value=""; save(); renderRoad(); renderStats(); });
+$("factForm").addEventListener("submit", e => { e.preventDefault(); addFacts([$("factText").value]); $("factText").value=""; save(); renderFacts(); });
+$("resetBtn").addEventListener("click", () => { const v = S.voice; S = blank(); S.voice = v; save(); renderAll(); document.querySelector("details").open = false; });
+$("speak").addEventListener("click", () => { S.voice = !S.voice; if (!S.voice && tts) tts.stop(); save(); renderVoice(); });
+
+let micBase = "";
+$("mic").addEventListener("click", () => {
+  if (!dict) return;
+  if ($("mic").classList.contains("on")) { dict.stop().catch(()=>{}); return; }
+  micBase = $("input").value ? $("input").value.trimEnd() + " " : "";
+  dict.start().catch(e => { if (e && e.code === "not_granted") { $("mic").hidden = true; note("Microphone access was declined. You can keep typing."); } });
+});
+
+renderAll();
+
+/* ---------- capabilities ---------- */
+(async () => {
+  const C = window.claude;
+  if (!C || !C.use) { setStatus("Saved on this device"); $("banner").hidden = false; $("banner").textContent = "Open this page inside Claude (the app or claude.ai) to talk to DISHA's AI and sync your data."; return; }
+  const [s, db, user, t, d] = await Promise.all(["sample","db","user","tts","dictation"].map(n => C.use(n).catch(() => null)));
+  sample = s; tts = t; dict = d;
+  if (!sample) { $("banner").hidden = false; $("banner").textContent = "DISHA's AI isn't available in this view. Open the page in the Claude app or on claude.ai to chat, plan your day and run reviews."; }
+  if (tts) { $("speak").hidden = false; renderChat(); }
+  if (dict) {
+    $("mic").hidden = false;
+    dict.onPartial(({text}) => { $("input").value = micBase + text; fit($("input")); });
+    dict.onFinal(({text}) => { micBase = micBase + text + " "; $("input").value = micBase; fit($("input")); });
+    dict.onState(({state}) => { const on = state === "listening"; $("mic").classList.toggle("on", on); $("mic").setAttribute("aria-label", on ? "Stop listening" : "Speak instead of typing"); });
+  }
+  if (db && user) {
+    try {
+      const id = await user.id();
+      if (id) {
+        docRef = db.doc("data/users/" + id + "/disha");
+        const snap = await Promise.race([docRef.get(), new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 10000))]);
+        if (snap.exists) { const local = JSON.stringify(S); load(snap.data()); try { localStorage.setItem("disha.v1", JSON.stringify(S)); } catch {} if (local !== JSON.stringify(S)) renderAll(); setStatus("Synced to your account"); }
+        else { save(); setStatus("Synced to your account"); }
+        return;
+      }
+    } catch { docRef = null; }
+  }
+  setStatus("Saved on this device");
+})();
+})();
+</script>

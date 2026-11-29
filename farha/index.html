@@ -118,6 +118,16 @@ select.field{flex:0 1 auto}
 .c3{bottom:12px;left:12px;border-width:0 0 2px 2px}.c4{bottom:12px;right:12px;border-width:0 2px 2px 0}
 .stagelbl{position:absolute;left:0;right:0;bottom:18px;text-align:center;font-family:var(--hud);font-size:11px;letter-spacing:.3em;color:var(--muted);pointer-events:none}
 .stagelbl b{color:var(--cyan)}
+.livebtn{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;border:1px solid var(--cyan);background:rgba(4,16,31,.78);color:var(--fg);border-radius:999px;padding:11px 22px;font-family:var(--hud);font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;box-shadow:0 0 28px rgba(92,208,255,.35);white-space:nowrap;z-index:2}
+.livebtn i{width:10px;height:10px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.livebtn:hover{background:rgba(92,208,255,.16)}
+.livebtn.on{border-color:var(--rose);box-shadow:0 0 28px rgba(255,107,139,.35)}
+.livebtn.on i{background:var(--rose);box-shadow:0 0 10px var(--rose);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
+.livetag[hidden]{display:none}
+.livetag{position:absolute;top:15px;left:50%;transform:translateX(-50%);font:600 11px var(--hud);letter-spacing:.3em;color:var(--rose);display:flex;gap:8px;align-items:center}
+.livetag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--rose);box-shadow:0 0 8px var(--rose)}
+@media (prefers-reduced-motion:reduce){.livebtn.on i{animation:none}}
 .stagetop{position:absolute;top:16px;left:46px;right:46px;display:flex;justify-content:space-between;font-family:var(--hud);font-size:10px;letter-spacing:.2em;color:var(--dim);pointer-events:none}
 .heard{position:absolute;left:24px;right:24px;top:44px;text-align:center;font-size:15px;color:var(--fg);text-shadow:0 0 12px rgba(0,0,0,.8);pointer-events:none;min-height:1.5em}
 
@@ -300,6 +310,8 @@ pre{margin:.4em 0 .6em;padding:10px 12px;border-radius:8px;background:rgba(0,0,0
         <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
         <div class="stagetop"><span id="stState">CORE · IDLE</span><span id="stChar">FRIENDLY</span></div>
         <div class="heard" id="heard"></div>
+        <span class="livetag" id="liveTag" hidden>LIVE</span>
+        <button class="livebtn" id="liveBtn" type="button"><i></i><span id="liveTxt">Start live voice chat</span></button>
         <div class="stagelbl"><b>FARHA</b> · <span id="stHint">TAP THE CORE TO TALK</span></div>
       </div>
 
@@ -562,6 +574,7 @@ function renderAll(){ renderTop(); renderStats(); renderGoal(); renderSystems();
 /* ---------- core visual state ---------- */
 const STATE_TXT = {idle:"Ready", listening:"Farha is listening…", thinking:"Farha is thinking…", speaking:"Farha is speaking…"};
 function setCore(s, hint){
+  if (live && s === "idle" && dict && dict.active()) { s = "listening"; ignoreUntil = Date.now() + 900; heardBuf = ""; hint = hint || "LIVE · JUST TALK"; }
   coreState = s;
   $("stState").textContent = "CORE · " + s.toUpperCase();
   $("vstatus").textContent = STATE_TXT[s];
@@ -603,7 +616,7 @@ async function send(text, spoken){
     let saved = []; const m = out.match(/REMEMBER:\s*(\[[\s\S]*?\])\s*$/); if (m) { try { saved = addFacts(JSON.parse(m[1])); } catch {} }
     const reply = strip(out) || "(no reply)";
     S.chat.push({role:"ai",text:reply,saved,t:hm()}); trim(); save(); renderChat(); renderSystems();
-    if (S.voice && canSpeak()) speak(reply); else setCore("idle");
+    if (live) speakLive(reply); else if (S.voice && canSpeak()) speak(reply); else setCore("idle");
   } catch (e) {
     if (e && e.text) S.chat.push({role:"ai",text:strip(e.text),t:hm()});
     S.chat.push({role:"note",text:errText(e),t:hm()}); trim(); save(); renderChat(); setCore("idle");
@@ -967,9 +980,9 @@ function chunks(text){
   for (let p of parts) { p = p.trim(); if (!p) continue; if ((cur + " " + p).length > 220) { if (cur) out.push(cur); cur = p; } else cur = (cur ? cur + " " : "") + p; }
   if (cur) out.push(cur); return out;
 }
-function speak(text){
+function speak(text, forcePhone){
   const clean = String(text).slice(0,2000);
-  if (tts && !ttsBroken) { setCore("speaking");
+  if (tts && !ttsBroken && !forcePhone) { setCore("speaking");
     tts.speak(clean,{voice:S.voiceName,rate:S.rate}).catch(e => { const c = e && e.code;
       if (c === "not_granted") { ttsBroken = true; note("Claude's voice is switched off for this page. Tap Fix voice permissions in Settings to turn it on. Using your computer's voice for now."); speak(clean); }
       else if (c === "no_gesture") note("Tap Play under the reply to hear it.");
@@ -1025,7 +1038,45 @@ function talk(){
     else if (c && c!=="stopped") note("Couldn't start listening (" + c + "). Try again.");
     setCore("idle"); });
 }
-function armSilence(){ clearTimeout(silence); silence = setTimeout(()=>{ if (heardBuf.trim()) finishTurn(); }, 1700); }
+function armSilence(){ clearTimeout(silence); silence = setTimeout(()=>{ if (!heardBuf.trim()) return; if (live) liveTurn(); else finishTurn(); }, live ? 1500 : 1700); }
+
+/* ---------- live voice chat: keeps listening, answers on each pause, listens again ---------- */
+let live = false, ignoreUntil = 0;
+function deaf(){ return live && (coreState === "thinking" || coreState === "speaking" || Date.now() < ignoreUntil); }
+function renderLive(){
+  $("liveBtn").classList.toggle("on", live); $("liveTxt").textContent = live ? "End live chat" : "Start live voice chat"; $("liveTag").hidden = !live;
+}
+function startLive(){
+  if (live) { endLive(); return; }
+  unlockSpeech();
+  if (!dict) { // no Claude microphone here: fall back to keyboard voice turns
+    note("Live listening needs Chrome or the Claude desktop app on a computer. Here, tap 🎙 on your keyboard and speak; Farha replies out loud.");
+    talk(); return; }
+  if (!needAI()) return;
+  stopSpeaking(); heardBuf = ""; $("heard").textContent = ""; live = true; renderLive(); setCore("listening", "LIVE · JUST TALK");
+  dict.start().then(() => { if (live) note("Live chat on. Just talk. Farha answers when you pause, then listens again. Click End live chat to stop."); })
+    .catch(e => { live = false; renderLive(); const c = e && e.code;
+      if (c === "not_granted") note("Microphone access is off for this page. Open Settings, click Fix voice permissions, allow the microphone, then try again.");
+      else if (c === "unavailable") note("Live listening isn't available in this view. Open Farha in Chrome or the Claude desktop app's main window.");
+      else if (c && c !== "stopped") note("Couldn't start live chat (" + c + "). Try again.");
+      setCore("idle"); });
+}
+function endLive(msg){
+  if (!live) return; live = false; clearTimeout(silence); heardBuf = ""; $("heard").textContent = "";
+  renderLive(); stopSpeaking(); try { dict && dict.active() && dict.stop().catch(()=>{}); } catch {}
+  setCore("idle"); if (msg) note(msg);
+}
+function liveTurn(){
+  clearTimeout(silence); const t = heardBuf.trim(); heardBuf = ""; setTimeout(()=>{ if (!deaf()) $("heard").textContent = ""; }, 400);
+  if (t && !busy) send(t, true);
+}
+// While listening, Claude's own voice can't play, so live replies use the computer's voice and the mic stays open.
+function speakLive(text){
+  if (synth) { speak(text, true); return; }
+  if (tts) { // no computer voice: pause listening, speak with Claude's voice, then ask for one click to resume
+    endLive(); speak(text); note("Click Start live voice chat to keep talking."); return; }
+  setCore("idle");
+}
 function finishTurn(){
   clearTimeout(silence);
   dict.stop().catch(()=>{}).finally(()=>{ const t = heardBuf.trim(); heardBuf = ""; setTimeout(()=>{$("heard").textContent="";},400);
@@ -1086,10 +1137,11 @@ requestAnimationFrame(frame);
 /* ---------- wiring ---------- */
 for (const s of [$("taskArea"),$("msArea")]) for (const a of AREAS) s.append(el("option",{value:a,text:a}));
 for (let y=new Date().getFullYear(); y<=2030; y++) $("msYear").append(el("option",{value:String(y),text:String(y)})); $("msYear").value = "2030";
-$("mic").addEventListener("click", talk);
-cv.addEventListener("click", talk);
+$("mic").addEventListener("click", () => { if (live) { endLive("Live chat ended."); return; } talk(); });
+$("liveBtn").addEventListener("click", startLive);
+cv.addEventListener("click", () => { if (live) { if (coreState === "speaking") { stopSpeaking(); setCore("idle"); } else if (heardBuf.trim()) liveTurn(); return; } talk(); });
 cv.addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" ") { e.preventDefault(); talk(); } });
-$("power").addEventListener("click", () => { stopSpeaking(); clearTimeout(silence); heardBuf=""; $("heard").textContent=""; if (dict && dict.active()) dict.stop().catch(()=>{}); setCore("idle"); });
+$("power").addEventListener("click", () => { if (live) { endLive("Live chat ended."); return; } stopSpeaking(); clearTimeout(silence); heardBuf=""; $("heard").textContent=""; if (dict && dict.active()) dict.stop().catch(()=>{}); setCore("idle"); });
 $("goal").addEventListener("input", e => { S.goal = e.target.value.slice(0,400); save(); });
 $("input").addEventListener("input", e => { fit(e.target);
   if (kbLive) { const v = e.target.value.trim(); $("heard").textContent = v.slice(-160); energy = 1; clearTimeout(kbTimer); if (v) kbTimer = setTimeout(() => endKb(true), 2300); } });
@@ -1142,10 +1194,11 @@ renderAll(); setCore("idle");
   if (!dict) $("kbHint").hidden = false;
   if (tts) tts.onState(({state}) => { if (state==="speaking") setCore("speaking"); else if (coreState==="speaking") setCore("idle"); });
   if (dict) {
-    dict.onPartial(({text}) => { $("heard").textContent = (heardBuf + " " + text).trim(); energy = 1; armSilence(); });
-    dict.onFinal(({text}) => { heardBuf = (heardBuf + text).replace(/^\s+/,""); $("heard").textContent = heardBuf; energy = 1; armSilence(); });
+    dict.onPartial(({text}) => { if (deaf()) return; $("heard").textContent = (heardBuf + " " + text).trim(); energy = 1; armSilence(); });
+    dict.onFinal(({text}) => { if (deaf()) { heardBuf = ""; return; } heardBuf = (heardBuf + text).replace(/^\s+/,""); $("heard").textContent = heardBuf; energy = 1; armSilence(); });
     dict.onState(({state, reason}) => {
       if (state==="listening" || state==="starting") setCore("listening");
+      else if (state==="idle" && live) { endLive(reason === "viewer_stopped" || reason === "stopped" ? "Live chat ended." : "Live chat stopped (" + (reason || "ended") + "). Click Start live voice chat to continue."); }
       else if (state==="idle" && coreState==="listening" && !busy) { if (heardBuf.trim() && reason==="viewer_stopped") finishTurn(); else setCore("idle"); }
     });
   }

@@ -316,7 +316,7 @@ ul.gaps { color: var(--warn) }
     const q = state.q.trim().toLowerCase();
     let list = state.jobs.filter((j) => {
       const s = statusOf(j);
-      if (state.filter === "todo" && s !== "new") return false;
+      if (state.filter === "todo" && (s !== "new" || j.closed)) return false;
       if (!["todo", "all"].includes(state.filter) && s !== state.filter) return false;
       if (state.english && !englishOk(j)) return false;
       if (state.shiftOnly && !isShift(j)) return false;
@@ -381,6 +381,7 @@ ul.gaps { color: var(--warn) }
     else if (j.language === "en") chips.push(["English posting", "good"]);
     else if (j.language === "de") chips.push(["German posting", ""]);
     if (isShift(j)) chips.push(["Shift work", ""]);
+    if (j.closed) chips.unshift(["Ad closed", "warn"]);
     if (j.student_type) chips.push(["Student-friendly", ""]);
     if (j.remote) chips.push(["Home office", ""]);
     if (j.germanLevel && !j.langReq) chips.push(["German: " + j.germanLevel, /none|keine|not|a1|a2/i.test(j.germanLevel) ? "good" : "warn"]);
@@ -390,6 +391,7 @@ ul.gaps { color: var(--warn) }
     if (emails.length && j.status !== "applied") chips.unshift(["One-click apply by email", "good"]);
     const busy = state.busy.has(j.id);
     const url = safeUrl(j.url);
+    const applyUrl = safeUrl(j.applyUrl) || url;
     const dist = distOf(j);
     const placeName = (PLACES[state.from] || PLACES.home)[0].replace(/ \(.*\)/, "");
     const metaBits = [j.company, j.location, dist != null ? `${dist} km from ${placeName}` : (j.remote ? "home office" : null), j.posted ? `posted ${j.posted}` : null, j.source].filter(Boolean).join(" · ");
@@ -405,6 +407,7 @@ ul.gaps { color: var(--warn) }
         statusLabel ? el("span", { class: "status " + s, text: statusLabel }) : null,
         chips.map(([t, k]) => el("span", { class: "chip " + k, text: t }))) : null,
       j.oneLine ? el("p", { class: "line1", text: j.oneLine }) : null,
+      j.note ? el("p", { class: "notice", text: str(j.note, 400) }) : null,
       j.kit && j.preparedBy && s === "ready" ? el("p", { class: "small", text: "✓ Application ready: cover letter, message and form answers written by Claude. Open it, check or edit, then send." }) : null,
       el("div", { class: "actions" },
         s === "applied" ? null
@@ -466,7 +469,9 @@ ul.gaps { color: var(--warn) }
         QA.filter(([, v]) => v).map(([q, v]) => el("div", null, el("b", { text: q }), str(v)))),
       block("Your contact details", [p.name, p.email, p.phone, p.city, p.linkedin].filter(Boolean).join("\n")),
       el("div", { class: "actions" },
-        safeUrl(j.url) ? el("a", { class: "btn go", href: safeUrl(j.url), target: "_blank", rel: "noopener", text: "Open the job page to apply" }) : null,
+        (safeUrl(j.applyUrl) || safeUrl(j.url)) ? el("a", { class: "btn go", href: safeUrl(j.applyUrl) || safeUrl(j.url), target: "_blank", rel: "noopener",
+          text: j.applyUrl ? `Apply on ${str(j.applyVia || "the employer's site", 40)}` : "Open the job page to apply" }) : null,
+        el("button", { class: "btn", onclick: (e) => copy(fullKitText(j), e.currentTarget), text: "Copy everything" }),
         downloads && p.cvPdfUrl ? el("button", { class: "btn", onclick: downloadCv, text: "Download my CV (PDF)" }) : null,
         el("button", { class: "btn", disabled: state.busy.has(j.id), onclick: () => prepareMany([j.id], true), text: "Rewrite with Claude" })),
       el("p", { class: "muted small", text: "Read everything before sending. Claude was told to use only facts from your profile." }));
@@ -639,6 +644,14 @@ ul.gaps { color: var(--warn) }
   }
   $("refresh").addEventListener("click", refreshJobs);
 
+  function fullKitText(j) {
+    const k = j.kit || {}, p = state.profile || {}, a = k.answers || {};
+    return [`${str(j.title)} – ${str(j.company)}`, "",
+      "CONTACT", [p.name, p.email, p.phone, p.city, p.linkedin].filter(Boolean).join("\n"), "",
+      "SUBJECT", str(k.email_subject), "", "SHORT MESSAGE", str(k.email_body), "", "COVER LETTER", str(k.cover_letter), "",
+      "FORM ANSWERS", ...Object.entries(a).map(([q, v]) => `${q.replace(/_/g, " ")}: ${str(v)}`)].join("\n");
+  }
+
   function toggleOpen(id) { state.open.has(id) ? state.open.delete(id) : state.open.add(id); render(); }
 
   // ---------- writes
@@ -674,7 +687,7 @@ Rules:
 
 Reply with ONLY one JSON object with exactly these keys:
 {"score": number 1-5 (5 = apply today), "verdict": "apply"|"maybe"|"skip", "english_ok": boolean, "german_level_needed": short string, "pay": short string or "not stated", "one_line": one-sentence verdict, "why": [2-4 short strings], "gaps": [0-3 short strings],
- "apply_email": email address from the posting if it asks for email applications, else "",
+ "apply_email": an address ONLY if the posting explicitly asks to SEND APPLICATIONS by email (e.g. "Bewerbung an ...", "send your CV to ..."); an address given only for questions or contact ("Bei Fragen ...") is NOT an application address, so use "" then,
  "apply_steps": [2-4 short concrete steps to send this application, e.g. "Open the job page and click Apply", "Upload your CV PDF", "Paste the cover letter"],
  "email_subject": string, "email_body": short email or portal message (60-110 words) that mentions the attached CV and ends with the candidate's name, phone and email${"" /* */},
  "cover_letter": full cover letter text ending with the candidate's name and contact details,

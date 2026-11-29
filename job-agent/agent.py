@@ -188,6 +188,7 @@ def write_outputs(cfg, ranked, advisor, stats):
             "url": j["url"], "posted": j["posted"], "source": j["source"],
             "distance_km": j.get("distance_km"), "remote": j["remote"],
             "lat": j.get("lat"), "lon": j.get("lon"),
+            **({"applyUrl": j["applyUrl"], "applyVia": j.get("applyVia", "")} if j.get("applyUrl") else {}),
             "language": j["pre"]["language"], "student_type": j["pre"]["student_type"],
             "prescore": j["pre"]["score"], "other_locations": len(j.get("other_locations") or []),
             "description": j["description"][:4000], "found": today,

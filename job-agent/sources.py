@@ -125,6 +125,12 @@ def arbeitsagentur_details(job):
     d = _get_json(BA_DETAIL + base64.b64encode(ref.encode()).decode(), {"X-API-Key": BA_KEY})
     if d:
         job["description"] = strip_html(d.get("stellenangebotsBeschreibung", ""))
+        # Direct link to the employer's own application page, when the agency has one
+        if str(d.get("externeURL", "")).startswith("https://"):
+            job["applyUrl"] = d["externeURL"]
+            job["applyVia"] = d.get("allianzpartnerName", "")
+    else:
+        job["closed"] = True  # the agency no longer serves this ad
     return job
 
 

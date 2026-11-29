@@ -1,578 +1,718 @@
 <title>Farha AI</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
-/* Layout: one command-center column on phones; chat left, plan + road + memory right on wide screens.
-   Colors follow Farha's own workflow drawing: indigo = Farha core, teal = life areas. */
+/* Layout: holographic command deck. Desktop: left systems rail | center core stage + voice bar + visual hub | right live transcript.
+   Phone: core + voice bar first, then transcript, today's 3, hub, systems. Deliberately single dark theme. */
 :root{
-  --bg:#f3f3fa; --surface:#ffffff; --sunk:#ebebf5; --fg:#17172e; --muted:#5d5d7a; --line:#d9d9ea;
-  --core:#4338ca; --core-soft:#e5e3fb; --core-fg:#ffffff;
-  --area:#0f766e; --area-soft:#d8f0ec;
-  --good:#15803d; --warn:#b45309; --bad:#b91c1c;
-  --display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  color-scheme:dark;
+  --bg:#040914; --bg2:#081126; --panel:rgba(12,22,46,.78); --panel2:rgba(18,32,64,.6);
+  --line:rgba(110,170,255,.16); --line2:rgba(110,190,255,.38);
+  --fg:#e7f0ff; --muted:#7d91b6; --dim:#53668c;
+  --cyan:#5cd0ff; --violet:#a78bff; --mint:#5cf2c4; --rose:#ff6b8b; --amber:#ffc46b;
+  --hud:"Chakra Petch",ui-monospace,"SF Mono",Menlo,monospace;
   --body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --r:12px;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#11111d; --surface:#1a1a2b; --sunk:#151524; --fg:#ececf7; --muted:#9b9bb8; --line:#2b2b44;
-  --core:#8a83f2; --core-soft:#2b2760; --core-fg:#0f0e26;
-  --area:#45c2b1; --area-soft:#11383a;
-  --good:#4ade80; --warn:#fbbf24; --bad:#f87171; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#11111d; --surface:#1a1a2b; --sunk:#151524; --fg:#ececf7; --muted:#9b9bb8; --line:#2b2b44;
-  --core:#8a83f2; --core-soft:#2b2760; --core-fg:#0f0e26;
-  --area:#45c2b1; --area-soft:#11383a;
-  --good:#4ade80; --warn:#fbbf24; --bad:#f87171; color-scheme:dark}
-
 *{box-sizing:border-box}
 html,body{background:var(--bg);color:var(--fg)}
-body{font:15px/1.55 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
-h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+body{font:14px/1.55 var(--body);min-height:100%;
+  background:
+    radial-gradient(900px 520px at 50% 18%,rgba(60,120,255,.16),transparent 70%),
+    radial-gradient(600px 400px at 85% 90%,rgba(167,139,255,.10),transparent 70%),
+    repeating-linear-gradient(0deg,rgba(110,170,255,.035) 0 1px,transparent 1px 44px),
+    repeating-linear-gradient(90deg,rgba(110,170,255,.035) 0 1px,transparent 1px 44px),
+    var(--bg);
+  padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px));padding-block:12px 32px}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:2px solid var(--core);outline-offset:2px}
-.wrap{max-width:1180px;margin:0 auto;display:grid;gap:16px}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.hud{font-family:var(--hud);letter-spacing:.14em;text-transform:uppercase}
+.deck{max-width:1440px;margin:0 auto;display:grid;gap:12px}
 
-/* header */
-.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px}
-.brand{display:flex;align-items:center;gap:12px}
-.mark{width:44px;height:44px;border-radius:12px;background:var(--core);display:grid;place-items:center}
-.mark svg{width:26px;height:26px}
-.brand h1{font-size:28px;line-height:1}
-.brand p{margin:4px 0 0;color:var(--muted);font-size:13px}
-.stats{display:flex;gap:18px;flex-wrap:wrap}
-.stat{display:grid}
-.stat b{font-family:var(--display);font-size:22px;font-variant-numeric:tabular-nums;line-height:1.1}
-.stat span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.status{font-size:12px;color:var(--muted)}
+/* top bar */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px}
+.logo b{font-family:var(--hud);font-weight:700;font-size:18px;letter-spacing:.32em}
+.logo i{font-style:normal;color:var(--muted);font-size:11px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px var(--mint);display:inline-block}
+.dot.off{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+.clock{font-family:var(--hud);font-size:12px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+.clock b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
 
-/* goal band */
-.goal{background:var(--core);color:var(--core-fg);border-radius:var(--r);padding:16px 18px;display:grid;gap:8px}
-.goal label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.8}
-.goal textarea{width:100%;border:0;background:transparent;color:var(--core-fg);font-family:var(--display);font-size:20px;line-height:1.3;resize:none;padding:0;min-height:1.4em}
-.goal textarea::placeholder{color:var(--core-fg);opacity:.65}
-.goal textarea:focus-visible{outline:2px dashed var(--core-fg);outline-offset:4px}
-.track{height:8px;border-radius:99px;background:color-mix(in srgb,var(--core-fg) 25%,transparent);overflow:hidden}
-.track i{display:block;height:100%;background:var(--core-fg);width:0;transition:width .5s}
-.goal small{opacity:.85;font-size:12px}
+.layout{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.left,.center,.right{display:grid;gap:12px;align-content:start;min-width:0}
+@media (min-width:1100px){
+  .layout{grid-template-columns:290px minmax(0,1fr) 340px}
+  .right{position:sticky;top:12px}
+}
+@media (max-width:1099px){
+  .center{order:1}.right{order:2}.left{order:3}
+}
 
-.grid{display:grid;gap:16px;align-items:start}
-@media (min-width:960px){.grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
-.col{display:grid;gap:16px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);min-width:0}
+.ptitle{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:11px;color:var(--muted)}
+.ptitle b{color:var(--fg);font-weight:600}
+.muted{color:var(--muted)}
+.empty{color:var(--muted);font-size:13px;margin:0}
 
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px;min-width:0}
-.ph{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.ph h2{font-size:17px}
-.ph .sub{color:var(--muted);font-size:12px}
-.btn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 14px;font-weight:500;font-size:13px}
-.btn:hover{border-color:var(--core)}
-.btn.primary{background:var(--core);color:var(--core-fg);border-color:var(--core)}
-.btn:disabled{opacity:.55;cursor:progress}
-.icon{width:40px;height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;flex:none}
-.icon svg{width:18px;height:18px}
-.icon.on{background:var(--core);color:var(--core-fg);border-color:var(--core)}
-.empty{color:var(--muted);font-size:14px;margin:0}
+/* systems rail */
+.sys{display:grid;gap:4px}
+.sys details{border-radius:10px;border:1px solid transparent}
+.sys details[open]{border-color:var(--line);background:var(--panel2)}
+.sys summary{list-style:none;display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer}
+.sys summary::-webkit-details-marker{display:none}
+.sys summary:hover{background:var(--panel2)}
+.sys svg{width:18px;height:18px}
+.sys .nm{font-family:var(--hud);font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
+.sys .sub{display:block;font-size:12px;color:var(--muted);letter-spacing:0;text-transform:none;font-family:var(--body);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.led{width:7px;height:7px;border-radius:50%;box-shadow:0 0 8px currentColor;background:currentColor}
+.sys .body{padding:4px 10px 12px;display:grid;gap:8px}
+.c-mem{color:var(--cyan)}.c-skill{color:var(--mint)}.c-char{color:var(--rose)}.c-set{color:var(--fg)}
 
-/* areas */
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:5px 12px;font-size:13px}
-.chip[aria-pressed="true"]{background:var(--area);border-color:var(--area);color:var(--surface)}
-.chip.mode[aria-pressed="true"]{background:var(--core);border-color:var(--core);color:var(--core-fg)}
-.tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--area);background:var(--area-soft);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.facts{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:240px;overflow:auto}
+.fact{display:flex;justify-content:space-between;gap:6px;font-size:13px;padding:6px 8px;border-radius:8px;background:rgba(92,208,255,.06);border:1px solid var(--line)}
+.fact span{overflow-wrap:anywhere;min-width:0}
+.x{border:0;background:transparent;color:var(--dim);font-size:16px;line-height:1;padding:0 4px}
+.x:hover{color:var(--rose)}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.field{flex:1 1 140px;min-width:0;border:1px solid var(--line);background:rgba(4,9,20,.6);border-radius:8px;padding:7px 10px}
+select.field{flex:0 1 auto}
+.btn{border:1px solid var(--line2);background:rgba(92,208,255,.08);border-radius:8px;padding:7px 12px;font-family:var(--hud);font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.btn:hover{background:rgba(92,208,255,.18)}
+.btn:disabled{opacity:.5;cursor:progress}
+.btn.hot{border-color:var(--cyan);background:rgba(92,208,255,.2);color:var(--cyan)}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;padding:4px 0}
+.toggle input{accent-color:var(--mint);width:16px;height:16px}
+.opt{display:grid;gap:6px}
+.opt label{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);cursor:pointer}
+.opt label:has(input:checked){border-color:var(--rose);background:rgba(255,107,139,.08)}
+.opt input{accent-color:var(--rose);margin-top:3px}
+.opt small{display:block;color:var(--muted);font-size:12px}
 
-/* chat */
-.log{display:flex;flex-direction:column;gap:10px;max-height:min(58vh,560px);min-height:220px;overflow-y:auto;padding:4px 2px;overscroll-behavior:contain}
-.msg{max-width:88%;padding:10px 13px;border-radius:14px;white-space:normal;overflow-wrap:anywhere}
-.msg p{margin:0 0 .5em}.msg p:last-child{margin:0}
-.msg ul{margin:.2em 0 .5em;padding-left:1.2em}
-.msg.me{align-self:flex-end;background:var(--core);color:var(--core-fg);border-bottom-right-radius:4px}
-.msg.ai{align-self:flex-start;background:var(--sunk);border:1px solid var(--line);border-bottom-left-radius:4px}
-.msg.note{align-self:center;background:transparent;color:var(--muted);font-size:12px;padding:2px}
-.msg .saved{display:block;margin-top:6px;font-size:12px;color:var(--area)}
-.msg .act{margin-top:6px;display:flex;gap:6px}
-.msg .act button{border:0;background:transparent;color:var(--muted);font-size:12px;padding:0}
-.composer{display:flex;gap:8px;align-items:flex-end}
-.composer textarea{flex:1;min-width:0;border:1px solid var(--line);background:var(--sunk);border-radius:20px;padding:9px 14px;resize:none;max-height:140px;min-height:40px}
-.thinking{animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.thinking{animation:none}.track i{transition:none}}
+/* your world */
+.world{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.world div{padding:8px 4px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}
+.world b{display:block;font-family:var(--hud);font-size:20px;font-variant-numeric:tabular-nums}
+.world span{font-size:10px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;font-family:var(--hud)}
+.goalbox{margin-top:10px;display:grid;gap:6px}
+.goalbox textarea{width:100%;min-height:52px;resize:vertical;border:1px solid var(--line);background:rgba(4,9,20,.6);border-radius:8px;padding:8px 10px;font-size:13px}
+.bar{height:5px;border-radius:9px;background:rgba(110,170,255,.15);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .5s}
 
-/* tasks */
+/* today's 3 */
 .tasks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.task{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
-.task input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--area)}
-.task .t{display:grid;gap:3px;min-width:0}
-.task.done .t span:first-child{text-decoration:line-through;color:var(--muted)}
-.task .why{font-size:12px;color:var(--muted)}
-.x{border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;padding:2px 4px}
-.x:hover{color:var(--bad)}
+.task{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+.task input{appearance:none;-webkit-appearance:none;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line2);margin:2px 0 0;display:grid;place-items:center;cursor:pointer}
+.task input:checked{background:var(--mint);border-color:var(--mint);box-shadow:0 0 10px var(--mint)}
+.task .t{display:grid;gap:2px;min-width:0;font-size:13px;font-weight:500;cursor:pointer}
+.task .why{font-size:12px;color:var(--muted);font-weight:400}
+.task.done .t>span:first-child{text-decoration:line-through;color:var(--muted)}
+.tag{font-family:var(--hud);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mint);white-space:nowrap}
 
-/* road */
+/* stage */
+.stage{position:relative;height:clamp(300px,52vh,470px);border-radius:16px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(closest-side,rgba(40,90,200,.18),transparent)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.corner{position:absolute;width:26px;height:26px;border-color:var(--line2);border-style:solid;pointer-events:none}
+.c1{top:12px;left:12px;border-width:2px 0 0 2px}.c2{top:12px;right:12px;border-width:2px 2px 0 0}
+.c3{bottom:12px;left:12px;border-width:0 0 2px 2px}.c4{bottom:12px;right:12px;border-width:0 2px 2px 0}
+.stagelbl{position:absolute;left:0;right:0;bottom:18px;text-align:center;font-family:var(--hud);font-size:11px;letter-spacing:.3em;color:var(--muted);pointer-events:none}
+.stagelbl b{color:var(--cyan)}
+.stagetop{position:absolute;top:16px;left:46px;right:46px;display:flex;justify-content:space-between;font-family:var(--hud);font-size:10px;letter-spacing:.2em;color:var(--dim);pointer-events:none}
+.heard{position:absolute;left:24px;right:24px;top:44px;text-align:center;font-size:15px;color:var(--fg);text-shadow:0 0 12px rgba(0,0,0,.8);pointer-events:none;min-height:1.5em}
+
+/* voice bar */
+.voice{display:flex;align-items:center;gap:10px;padding:8px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);box-shadow:0 0 24px rgba(92,208,255,.08)}
+.mic{width:46px;height:46px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--cyan);color:#04101f;flex:none;box-shadow:0 0 18px rgba(92,208,255,.5)}
+.mic svg{width:20px;height:20px}
+.mic.live{background:var(--mint);box-shadow:0 0 26px var(--mint);animation:ring 1.4s ease-out infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(92,242,196,.55)}100%{box-shadow:0 0 0 16px rgba(92,242,196,0)}}
+.wave{flex:1;min-width:0;display:flex;align-items:center;gap:3px;height:30px;overflow:hidden}
+.wave i{flex:1;max-width:4px;min-width:2px;border-radius:2px;background:var(--cyan);opacity:.75;height:3px;transition:height .08s}
+.vstatus{font-family:var(--hud);font-size:11px;letter-spacing:.12em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42%}
+.power{width:38px;height:38px;border-radius:50%;border:1px solid var(--line2);background:transparent;display:grid;place-items:center;color:var(--rose);flex:none}
+.power svg{width:16px;height:16px}
+
+/* hub */
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:transparent;border-radius:8px;padding:6px 12px;font-family:var(--hud);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.tab[aria-selected="true"]{border-color:var(--cyan);color:var(--cyan);background:rgba(92,208,255,.1)}
+.prompts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.prompt{text-align:left;border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:10px 12px;display:grid;gap:2px}
+.prompt:hover{border-color:var(--line2)}
+.prompt b{font-size:13px;font-weight:600}
+.prompt span{font-size:12px;color:var(--muted)}
+.prompt em{font-style:normal;font-family:var(--hud);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mint)}
 .road{list-style:none;margin:0;padding:0 0 0 18px;display:grid;gap:8px;position:relative}
-.road::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:var(--line)}
-.ms{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start}
-.ms::before{content:"";position:absolute;left:-18px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--line)}
-.ms.done::before{background:var(--area);border-color:var(--area)}
-.ms input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--area)}
-.ms .yr{font-family:var(--display);font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;color:var(--core)}
-.ms.done .txt{color:var(--muted);text-decoration:line-through}
-.addrow{display:flex;flex-wrap:wrap;gap:6px}
-.addrow input,.addrow select{border:1px solid var(--line);background:var(--sunk);border-radius:8px;padding:7px 10px;min-width:0}
-.addrow input{flex:1 1 160px}
-.review{background:var(--core-soft);border-radius:10px;padding:12px 14px;font-size:14px}
-.review p{margin:0 0 .5em}.review p:last-child{margin:0}
-.review ul{margin:.2em 0 .5em;padding-left:1.2em}
+.road::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:1px;background:var(--line2)}
+.ms{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;font-size:13px}
+.ms::before{content:"";position:absolute;left:-17px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--bg);border:1.5px solid var(--line2)}
+.ms.done::before{background:var(--mint);border-color:var(--mint);box-shadow:0 0 8px var(--mint)}
+.ms input{accent-color:var(--mint);margin:3px 0 0}
+.ms .yr{font-family:var(--hud);font-size:11px;letter-spacing:.1em;color:var(--violet)}
+.ms.done .txt{text-decoration:line-through;color:var(--muted)}
+.review{font-size:13px;border-left:2px solid var(--violet);padding:4px 0 4px 12px}
+.review p,.msg p{margin:0 0 .5em}.review p:last-child,.msg p:last-child{margin:0}
+.review ul,.msg ul{margin:.2em 0 .5em;padding-left:1.2em}
 
-/* memory */
-.facts{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-.fact{display:flex;align-items:center;gap:4px;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:4px 4px 4px 10px;font-size:13px;max-width:100%}
-.fact span{overflow-wrap:anywhere}
-.banner{border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px}
-details summary{cursor:pointer;color:var(--muted);font-size:13px}
+/* transcript */
+.right .panel{display:grid;gap:10px}
+.log{display:flex;flex-direction:column;gap:10px;height:clamp(300px,58vh,640px);overflow-y:auto;padding-right:4px;overscroll-behavior:contain}
+.msg{display:grid;gap:4px;font-size:13.5px;overflow-wrap:anywhere}
+.msg .who{font-family:var(--hud);font-size:10px;letter-spacing:.2em;color:var(--dim);display:flex;gap:8px}
+.msg.ai .who{color:var(--cyan)}
+.msg .txt{padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2)}
+.msg.me{justify-items:end}
+.msg.me .txt{background:rgba(92,208,255,.12);border-color:rgba(92,208,255,.3)}
+.msg.note .txt{background:transparent;border-style:dashed;color:var(--muted);font-size:12px}
+.msg .acts{display:flex;gap:10px}
+.msg .acts button{border:0;background:transparent;padding:0;font-size:11px;color:var(--dim);font-family:var(--hud);letter-spacing:.1em;text-transform:uppercase}
+.msg .acts button:hover{color:var(--cyan)}
+.msg .saved{font-size:11px;color:var(--mint)}
+.thinking .txt{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.5}}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted)}
+.chip[aria-pressed="true"]{border-color:var(--mint);color:var(--mint);background:rgba(92,242,196,.08)}
+.composer{display:flex;gap:8px;align-items:flex-end}
+.composer textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line2);background:rgba(4,9,20,.7);border-radius:12px;padding:9px 12px;max-height:140px;min-height:40px}
+.send{width:40px;height:40px;border-radius:12px;border:0;background:var(--cyan);color:#04101f;display:grid;place-items:center;flex:none}
+.send svg{width:18px;height:18px}
+.hint{font-size:12px;color:var(--muted)}
+.banner{border:1px solid var(--amber);color:var(--amber);border-radius:10px;padding:9px 12px;font-size:13px}
+@media (prefers-reduced-motion:reduce){.mic.live,.thinking .txt{animation:none}.bar i{transition:none}}
 </style>
 
-<div class="wrap">
+<div class="deck">
   <header class="top">
-    <div class="brand">
-      <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--core-fg)"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="currentColor"/></svg></div>
-      <div><h1>Farha AI</h1><p>Your direction, every day, until 2035</p></div>
-    </div>
-    <div class="stats">
-      <div class="stat"><b id="sDays">–</b><span>days to 2035</span></div>
-      <div class="stat"><b id="sStreak">0</b><span>day streak</span></div>
-      <div class="stat"><b id="sWeek">0</b><span>done this week</span></div>
-    </div>
+    <div class="logo"><span class="dot" id="onDot"></span><b>FARHA</b><i class="hud" id="onTxt">Starting</i></div>
+    <div class="clock"><span><b id="clk">--:--</b></span><span id="dt"></span><span id="tz"></span></div>
   </header>
-
-  <section class="goal" aria-label="Your 2035 goal">
-    <label for="goal">My 2035 goal</label>
-    <textarea id="goal" rows="1" placeholder="Tap to write where you want to be in 2035…"></textarea>
-    <div class="track" aria-hidden="true"><i id="goalBar"></i></div>
-    <small id="goalTxt">Add milestones below to track your road.</small>
-  </section>
-
   <div id="banner" class="banner" hidden></div>
 
-  <div class="grid">
-    <div class="col">
-      <section class="panel" aria-labelledby="chatH">
-        <div class="ph">
-          <h2 id="chatH">Talk to Farha</h2>
-          <span class="status" id="status">Starting…</span>
+  <div class="layout">
+    <!-- LEFT: systems -->
+    <aside class="left">
+      <section class="panel">
+        <div class="ptitle hud"><span>Systems</span><span id="syncTxt">Local</span></div>
+        <div class="sys">
+          <details>
+            <summary><svg class="c-mem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V4.5A2.5 2.5 0 0 0 9 4zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0"/></svg>
+              <span class="nm">Memory<span class="sub" id="memSub">0 persistent facts</span></span><span class="led c-mem"></span></summary>
+            <div class="body">
+              <ul class="facts" id="facts"></ul>
+              <form class="row" id="factForm"><input class="field" id="factText" placeholder="e.g. I study 6–8 pm" aria-label="New fact"><button class="btn" type="submit">Save</button></form>
+            </div>
+          </details>
+          <details>
+            <summary><svg class="c-skill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+              <span class="nm">Skills<span class="sub" id="skillSub">5 of 5 enabled</span></span><span class="led c-skill"></span></summary>
+            <div class="body" id="skills"></div>
+          </details>
+          <details>
+            <summary><svg class="c-char" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+              <span class="nm">Character<span class="sub" id="charSub">Friendly companion</span></span><span class="led c-char"></span></summary>
+            <div class="body opt" id="chars"></div>
+          </details>
+          <details>
+            <summary><svg class="c-set" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+              <span class="nm">Settings<span class="sub" id="setSub">Voice · English</span></span><span class="led c-set"></span></summary>
+            <div class="body">
+              <label class="toggle" for="autoSpeak">Speak replies aloud <input type="checkbox" id="autoSpeak"></label>
+              <label class="toggle" for="voiceSel">Voice
+                <select class="field" id="voiceSel"><option value="buttery">Buttery</option><option value="airy">Airy</option><option value="glassy">Glassy</option><option value="rounded">Rounded</option></select></label>
+              <label class="toggle" for="rateSel">Speed
+                <select class="field" id="rateSel"><option value="0.9">Slow</option><option value="1">Normal</option><option value="1.15">Fast</option></select></label>
+              <button class="btn" type="button" id="resetAsk">Delete all data</button>
+              <div class="row" id="resetConfirm" hidden><span class="hint">Delete goal, tasks, memory and chat?</span><button class="btn" type="button" id="resetYes" style="border-color:var(--rose);color:var(--rose)">Yes, delete</button><button class="btn" type="button" id="resetNo">Cancel</button></div>
+            </div>
+          </details>
         </div>
-        <div class="chips" id="areaChips" role="group" aria-label="Focus area"></div>
-        <div class="chips" id="modeChips" role="group" aria-label="Reply type"></div>
+      </section>
+
+      <section class="panel">
+        <div class="ptitle hud"><span>Your world</span><span id="place"></span></div>
+        <div class="world">
+          <div><b id="sDays">–</b><span>Days to 2035</span></div>
+          <div><b id="sStreak">0</b><span>Day streak</span></div>
+          <div><b id="sWeek">0</b><span>Done · 7d</span></div>
+        </div>
+        <div class="goalbox">
+          <label class="hud muted" for="goal" style="font-size:10px">2035 goal</label>
+          <textarea id="goal" placeholder="Where do you want to be in 2035?"></textarea>
+          <div class="bar"><i id="goalBar"></i></div>
+          <span class="hint" id="goalTxt">Add milestones in the Visual Hub to track progress.</span>
+        </div>
+      </section>
+    </aside>
+
+    <!-- CENTER: core -->
+    <main class="center">
+      <div class="stage" id="stage">
+        <canvas id="core" aria-label="Farha's core. Tap to talk." role="button" tabindex="0"></canvas>
+        <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+        <div class="stagetop"><span id="stState">CORE · IDLE</span><span id="stChar">FRIENDLY</span></div>
+        <div class="heard" id="heard"></div>
+        <div class="stagelbl"><b>FARHA</b> · <span id="stHint">TAP THE CORE TO TALK</span></div>
+      </div>
+
+      <div class="voice">
+        <button class="mic" id="mic" type="button" aria-label="Talk to Farha">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <div class="wave" id="wave" aria-hidden="true"></div>
+        <span class="vstatus" id="vstatus">Ready</span>
+        <button class="power" id="power" type="button" aria-label="Stop listening and speaking">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v8M6.3 7.5a8 8 0 1 0 11.4 0"/></svg>
+        </button>
+      </div>
+
+      <section class="panel">
+        <div class="ptitle hud"><span>Three things for you today</span><span><b id="doneN">0</b>/<span id="totN">3</span> done</span></div>
+        <ul class="tasks" id="tasks"></ul>
+        <div class="row" style="margin-top:10px">
+          <button class="btn hot" type="button" id="planBtn">Plan my day</button>
+          <form class="row" id="taskForm" style="flex:1 1 240px">
+            <select class="field" id="taskArea" aria-label="Area"></select>
+            <input class="field" id="taskText" placeholder="Add your own" aria-label="Task">
+            <button class="btn" type="submit">Add</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="ptitle"><span class="hud">Visual hub</span>
+          <div class="tabs" role="tablist">
+            <button class="tab" role="tab" data-tab="prompts" aria-selected="true">Quick prompts</button>
+            <button class="tab" role="tab" data-tab="road" aria-selected="false">Road to 2035</button>
+            <button class="tab" role="tab" data-tab="review" aria-selected="false">Weekly review</button>
+          </div>
+        </div>
+        <div data-pane="prompts"><div class="prompts" id="prompts"></div></div>
+        <div data-pane="road" hidden>
+          <ul class="road" id="road"></ul>
+          <form class="row" id="msForm" style="margin-top:10px">
+            <select class="field" id="msYear" aria-label="Year"></select>
+            <select class="field" id="msArea" aria-label="Area"></select>
+            <input class="field" id="msText" placeholder="New milestone" aria-label="Milestone">
+            <button class="btn" type="submit">Add</button>
+            <button class="btn hot" type="button" id="suggestBtn">Suggest</button>
+          </form>
+        </div>
+        <div data-pane="review" hidden>
+          <div class="review" id="review"><p class="empty">No review yet. Run one at the end of your week.</p></div>
+          <div class="row" style="margin-top:10px"><button class="btn hot" type="button" id="reviewBtn">Run weekly review</button></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- RIGHT: transcript -->
+    <aside class="right">
+      <section class="panel">
+        <div class="ptitle hud"><span>Live transcript</span><span id="msgN"></span></div>
+        <div class="chips" id="modes" role="group" aria-label="Reply type"></div>
         <div class="log" id="log" aria-live="polite"></div>
         <form class="composer" id="form">
-          <button type="button" class="icon" id="mic" title="Speak" aria-label="Speak instead of typing" hidden>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-          </button>
-          <label for="input" class="sr" hidden>Message</label>
-          <textarea id="input" rows="1" placeholder="Ask, plan, or tell Farha something to remember…"></textarea>
-          <button type="button" class="icon" id="speak" title="Read replies aloud" aria-label="Read replies aloud" aria-pressed="false" hidden>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
-          </button>
-          <button type="submit" class="icon on" id="send" aria-label="Send">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </button>
+          <textarea id="input" rows="1" placeholder="Type to Farha…" aria-label="Message"></textarea>
+          <button class="send" id="send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </form>
+        <span class="hint" id="kbHint" hidden>On iPhone: tap the box, then the keyboard's 🎙 key to speak.</span>
       </section>
-    </div>
-
-    <div class="col">
-      <section class="panel" aria-labelledby="dayH">
-        <div class="ph">
-          <div><h2 id="dayH">Today's 3</h2><div class="sub" id="dayDate"></div></div>
-          <button class="btn primary" id="planBtn">Plan my day</button>
-        </div>
-        <ul class="tasks" id="tasks"></ul>
-        <form class="addrow" id="taskForm">
-          <select id="taskArea" aria-label="Area"></select>
-          <input id="taskText" placeholder="Add your own task" aria-label="Task">
-          <button class="btn" type="submit">Add</button>
-        </form>
-      </section>
-
-      <section class="panel" aria-labelledby="roadH">
-        <div class="ph">
-          <h2 id="roadH">Road to 2035</h2>
-          <div class="chips"><button class="btn" id="suggestBtn">Suggest milestones</button><button class="btn" id="reviewBtn">Weekly review</button></div>
-        </div>
-        <div class="review" id="review" hidden></div>
-        <ul class="road" id="road"></ul>
-        <form class="addrow" id="msForm">
-          <select id="msYear" aria-label="Target year"></select>
-          <select id="msArea" aria-label="Area"></select>
-          <input id="msText" placeholder="New milestone" aria-label="Milestone">
-          <button class="btn" type="submit">Add</button>
-        </form>
-      </section>
-
-      <section class="panel" aria-labelledby="memH">
-        <div class="ph">
-          <h2 id="memH">What Farha remembers</h2>
-          <span class="sub" id="memCount"></span>
-        </div>
-        <ul class="facts" id="facts"></ul>
-        <form class="addrow" id="factForm">
-          <input id="factText" placeholder="e.g. I study from 6 to 8 pm" aria-label="New fact">
-          <button class="btn" type="submit">Remember</button>
-        </form>
-        <details>
-          <summary>Reset everything</summary>
-          <p class="empty">This deletes your goal, tasks, milestones, memory and chat.</p>
-          <button class="btn" id="resetBtn" type="button">Yes, delete all my Farha data</button>
-        </details>
-      </section>
-    </div>
+    </aside>
   </div>
 </div>
 
 <script>
 (() => {
 const AREAS = ["Study","Dev projects","Business","Side hustle","Mindset"];
-const MODES = [["advice","Advice"],["plan","Plan"],["script","Script"]];
+const MODES = [["advice","Advice"],["plan","Plan"],["script","Script"],["teach","Teach me"]];
+const CHARS = {
+  friendly:["Friendly companion","Warm, caring, believes in you","Speak like a warm, caring friend who believes in them."],
+  coach:["Strict coach","Direct, no excuses, pushes action","Speak like a strict but fair coach: direct, no excuses, always push for action today."],
+  mentor:["Calm mentor","Patient, wise, big-picture","Speak like a calm, wise mentor: patient, thoughtful, connects today to the big picture."],
+  hype:["Hype partner","Energetic, upbeat, punchy","Speak like an energetic hype partner: upbeat, motivating, short punchy lines."]
+};
+const PROMPTS = [
+  ["Study","25-min study sprint","Plan one focused sprint for now","Give me a 25-minute study sprint for right now based on my goals. Tell me exactly what to do minute by minute."],
+  ["Study","Explain a topic","Simple explanation + quick quiz","Teach me a topic I'm studying in simple words, then ask me 3 quick quiz questions. Ask me which topic first if you don't know it."],
+  ["Dev projects","Next build step","What to code today","What is the single most useful thing I should build or fix in my dev project today? Give concrete steps."],
+  ["Business","Client pitch","Message ready to send","Write a short, confident pitch message I can send to a potential client for my business."],
+  ["Side hustle","Earn this week","One idea, first 3 steps","Give me one realistic side hustle action I can do this week to earn money, with the first 3 steps."],
+  ["Mindset","I feel stuck","Reset and one small win","I feel unmotivated and stuck right now. Help me reset and pick one small win for the next 30 minutes."]
+];
 const $ = id => document.getElementById(id);
-const today = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
-const daysAgo = n => { const d = new Date(); d.setDate(d.getDate()-n); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const today = () => ymd(new Date());
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate()-n); return ymd(d); };
 const uid = () => Math.random().toString(36).slice(2,10);
+const hm = () => { const d = new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); };
 
-const blank = () => ({goal:"", facts:[], day:{date:"", tasks:[]}, milestones:[], chat:[], log:[], review:null, voice:false});
+const blank = () => ({goal:"",facts:[],day:{date:"",tasks:[]},milestones:[],chat:[],log:[],review:null,
+  voice:true,voiceName:"buttery",rate:1,character:"friendly",skills:AREAS.slice()});
 let S = blank();
-let area = "All", mode = "advice";
-let sample = null, tts = null, dict = null, docRef = null;
-let busy = false;
+let mode = "advice", sample = null, tts = null, dict = null, docRef = null, busy = false;
+let coreState = "idle", energy = 0;
 
 /* ---------- storage ---------- */
-function load(obj){ S = Object.assign(blank(), obj || {}); if(!S.day || typeof S.day !== "object") S.day = {date:"",tasks:[]}; }
-try { const raw = localStorage.getItem("disha.v1"); if (raw) load(JSON.parse(raw)); } catch {}
+function load(o){ S = Object.assign(blank(), o || {}); if (!S.day || typeof S.day !== "object") S.day = {date:"",tasks:[]};
+  if (!Array.isArray(S.skills)) S.skills = AREAS.slice(); if (!CHARS[S.character]) S.character = "friendly"; }
+try { const raw = localStorage.getItem("farha.v2") || localStorage.getItem("disha.v1"); if (raw) load(JSON.parse(raw)); } catch {}
 let saving = false, dirty = false, timer = null;
 function save(){
-  try { localStorage.setItem("disha.v1", JSON.stringify(S)); } catch {}
-  if (!docRef) return;
-  dirty = true; clearTimeout(timer); timer = setTimeout(flush, 500);
+  try { localStorage.setItem("farha.v2", JSON.stringify(S)); } catch {}
+  if (!docRef) return; dirty = true; clearTimeout(timer); timer = setTimeout(flush, 500);
 }
 async function flush(){
   if (saving) return; saving = true;
-  while (dirty) {
-    dirty = false;
-    try { await docRef.set(JSON.parse(JSON.stringify(S))); setStatus("Saved to your account"); }
-    catch (e) { setStatus("Saved on this device only"); }
-  }
+  while (dirty) { dirty = false;
+    try { await docRef.set(JSON.parse(JSON.stringify(S))); $("syncTxt").textContent = "Synced"; }
+    catch { $("syncTxt").textContent = "This device"; } }
   saving = false;
 }
-function setStatus(t){ $("status").textContent = t; }
 
-/* ---------- helpers ---------- */
-function el(tag, attrs, ...kids){
-  const n = document.createElement(tag);
-  for (const k in (attrs||{})) {
-    if (k === "class") n.className = attrs[k];
-    else if (k.startsWith("on")) n.addEventListener(k.slice(2), attrs[k]);
-    else if (k === "text") n.textContent = attrs[k];
-    else n.setAttribute(k, attrs[k]);
-  }
-  for (const c of kids) if (c != null) n.append(c);
-  return n;
-}
-// Render plain text with "- " bullets and blank-line paragraphs as safe DOM.
-function richText(text, into){
-  into.textContent = "";
-  const lines = String(text).replace(/\*\*(.+?)\*\*/g,"$1").split("\n");
-  let ul = null, p = null;
-  for (const raw of lines) {
-    const line = raw.trimEnd();
-    const b = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
-    if (b) { if (!ul) { ul = el("ul"); into.append(ul); } ul.append(el("li",{text:b[1].replace(/^#+\s*/,"")})); p = null; continue; }
-    ul = null;
-    if (!line.trim()) { p = null; continue; }
-    const t = line.replace(/^#+\s*/,"");
-    if (!p) { p = el("p"); into.append(p); p.textContent = t; } else p.textContent += " " + t;
-  }
-}
-const areaSel = (s, withAll) => { s.textContent=""; for (const a of AREAS) s.append(el("option",{value:a,text:a})); };
+/* ---------- dom helpers ---------- */
+function el(tag, a, ...kids){ const n = document.createElement(tag);
+  for (const k in (a||{})) { if (k==="class") n.className=a[k]; else if (k==="text") n.textContent=a[k]; else if (k.startsWith("on")) n.addEventListener(k.slice(2),a[k]); else n.setAttribute(k,a[k]); }
+  for (const c of kids) if (c!=null) n.append(c); return n; }
+function rich(text, into){ into.textContent = ""; let ul=null, p=null;
+  for (const raw of String(text).replace(/\*\*(.+?)\*\*/g,"$1").split("\n")) {
+    const line = raw.trimEnd(), b = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
+    if (b) { if (!ul) { ul = el("ul"); into.append(ul); } ul.append(el("li",{text:b[1]})); p=null; continue; }
+    ul = null; if (!line.trim()) { p=null; continue; }
+    const t = line.replace(/^#+\s*/,""); if (!p) { p = el("p",{text:t}); into.append(p); } else p.textContent += " " + t; } }
+function fit(t){ t.style.height="auto"; t.style.height=t.scrollHeight+"px"; }
 
-/* ---------- context sent with every AI call ---------- */
+/* ---------- AI context ---------- */
 function context(){
-  const t = today();
-  const week = S.log.filter(x => x.d >= daysAgo(6));
+  const t = today(), week = S.log.filter(x => x.d >= daysAgo(6));
   return [
-    "You are Farha AI, a warm, direct personal coach and command center for one person. You help across five life areas: " + AREAS.join(", ") + ". You know their long-term goal and push them toward it with small, concrete daily steps.",
-    "Today's date: " + t + ". Reply in English.",
-    "Current priorities: Study, Dev projects, Business and Side hustle come first. Mindset supports them.",
+    "You are Farha AI, a personal AI companion and command center for one person. " + CHARS[S.character][2],
+    "Active life areas (skills): " + S.skills.join(", ") + ". Priorities: Study, Dev projects, Business and Side hustle; Mindset supports them.",
+    "Today: " + t + ", local time " + hm() + ". Reply in English.",
     "Their 2035 goal: " + (S.goal.trim() || "(not set yet; if it fits, ask them for it)"),
-    "Things you remember about them:\n" + (S.facts.length ? S.facts.map(f => "- " + f.text).join("\n") : "- (nothing yet)"),
-    "Road to 2035 milestones:\n" + (S.milestones.length ? S.milestones.map(m => `- [${m.done?"done":"open"}] ${m.year} ${m.area}: ${m.text}`).join("\n") : "- (none yet)"),
-    "Today's tasks:\n" + (S.day.date === t && S.day.tasks.length ? S.day.tasks.map(x => `- [${x.done?"done":"open"}] ${x.area}: ${x.text}`).join("\n") : "- (not planned yet)"),
-    "Completed in the last 7 days:\n" + (week.length ? week.map(x => `- ${x.d} ${x.area}: ${x.text}`).join("\n") : "- (nothing logged)")
+    "What you remember about them:\n" + (S.facts.length ? S.facts.map(f=>"- "+f.text).join("\n") : "- (nothing yet)"),
+    "Road to 2035 milestones:\n" + (S.milestones.length ? S.milestones.map(m=>`- [${m.done?"done":"open"}] ${m.year} ${m.area}: ${m.text}`).join("\n") : "- (none yet)"),
+    "Today's tasks:\n" + (S.day.date===t && S.day.tasks.length ? S.day.tasks.map(x=>`- [${x.done?"done":"open"}] ${x.area}: ${x.text}`).join("\n") : "- (not planned yet)"),
+    "Completed in the last 7 days:\n" + (week.length ? week.map(x=>`- ${x.d} ${x.area}: ${x.text}`).join("\n") : "- (nothing logged)")
   ].join("\n\n");
 }
 
 /* ---------- render ---------- */
+function renderTop(){
+  const d = new Date();
+  $("clk").textContent = hm();
+  $("dt").textContent = d.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}).toUpperCase();
+  let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+  $("tz").textContent = tz.toUpperCase();
+  $("place").textContent = (tz.split("/").pop() || "").replace(/_/g," ");
+}
 function renderStats(){
-  const days = Math.max(0, Math.ceil((new Date(2035,0,1) - new Date()) / 864e5));
-  $("sDays").textContent = days.toLocaleString();
-  const doneDays = new Set(S.log.map(x => x.d));
-  let n = 0, i = doneDays.has(today()) ? 0 : 1;
-  while (doneDays.has(daysAgo(i))) { n++; i++; }
+  $("sDays").textContent = Math.max(0, Math.ceil((new Date(2035,0,1) - new Date())/864e5)).toLocaleString();
+  const days = new Set(S.log.map(x=>x.d)); let n=0, i = days.has(today())?0:1; while (days.has(daysAgo(i))) { n++; i++; }
   $("sStreak").textContent = n;
-  $("sWeek").textContent = S.log.filter(x => x.d >= daysAgo(6)).length;
-  const tot = S.milestones.length, done = S.milestones.filter(m => m.done).length;
-  const pct = tot ? Math.round(done / tot * 100) : 0;
-  $("goalBar").style.width = pct + "%";
-  $("goalTxt").textContent = tot ? `${done} of ${tot} milestones done · ${pct}%` : "Add milestones below to track your road.";
+  $("sWeek").textContent = S.log.filter(x=>x.d>=daysAgo(6)).length;
+  const tot = S.milestones.length, done = S.milestones.filter(m=>m.done).length, pct = tot ? Math.round(done/tot*100) : 0;
+  $("goalBar").style.width = pct+"%";
+  $("goalTxt").textContent = tot ? `${done} of ${tot} milestones done · ${pct}%` : "Add milestones in the Visual Hub to track progress.";
 }
-function renderGoal(){ const g = $("goal"); if (document.activeElement !== g) g.value = S.goal; fit(g); }
-function fit(t){ t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
-
-function renderChips(){
-  const ac = $("areaChips"); ac.textContent = "";
-  for (const a of ["All", ...AREAS]) ac.append(el("button",{class:"chip",type:"button","aria-pressed":String(area===a),onclick:()=>{area=a;renderChips();}, text:a}));
-  const mc = $("modeChips"); mc.textContent = "";
-  for (const [k,label] of MODES) mc.append(el("button",{class:"chip mode",type:"button","aria-pressed":String(mode===k),onclick:()=>{mode=k;renderChips();}, text:label}));
+function renderGoal(){ if (document.activeElement !== $("goal")) $("goal").value = S.goal; }
+function renderSystems(){
+  $("memSub").textContent = S.facts.length + " persistent fact" + (S.facts.length===1?"":"s");
+  const fl = $("facts"); fl.textContent = "";
+  if (!S.facts.length) fl.append(el("li",{class:"empty",text:"Farha saves lasting things you mention. Add your own below."}));
+  for (const f of S.facts) fl.append(el("li",{class:"fact"}, el("span",{text:f.text}), el("button",{class:"x",type:"button","aria-label":"Forget",text:"×",onclick:()=>{S.facts=S.facts.filter(y=>y!==f);save();renderSystems();}})));
+  $("skillSub").textContent = S.skills.length + " of " + AREAS.length + " enabled";
+  const sk = $("skills"); sk.textContent = "";
+  for (const a of AREAS) { const id = "sk-"+a.replace(/\W/g,""); const cb = el("input",{type:"checkbox",id}); cb.checked = S.skills.includes(a);
+    cb.addEventListener("change",()=>{ S.skills = AREAS.filter(x => x===a ? cb.checked : S.skills.includes(x)); if (!S.skills.length) S.skills=[a]; save(); renderSystems(); });
+    sk.append(el("label",{class:"toggle",for:id}, el("span",{text:a}), cb)); }
+  const ch = $("chars"); ch.textContent = "";
+  for (const k in CHARS) { const id="ch-"+k, r = el("input",{type:"radio",name:"char",id,value:k}); r.checked = S.character===k;
+    r.addEventListener("change",()=>{ S.character=k; save(); renderSystems(); });
+    ch.append(el("label",{for:id}, r, el("span",{}, el("b",{text:CHARS[k][0]}), el("small",{text:CHARS[k][1]})))); }
+  $("charSub").textContent = CHARS[S.character][0];
+  $("stChar").textContent = CHARS[S.character][0].toUpperCase();
+  $("autoSpeak").checked = !!S.voice; $("voiceSel").value = S.voiceName; $("rateSel").value = String(S.rate);
+  $("setSub").textContent = (S.voice ? "Voice on" : "Voice off") + " · English";
 }
-
-function bubble(m){
-  if (m.role === "note") return el("div",{class:"msg note",text:m.text});
-  const b = el("div",{class:"msg " + (m.role === "user" ? "me" : "ai")});
-  const body = el("div"); richText(m.text, body); b.append(body);
-  if (m.saved && m.saved.length) b.append(el("span",{class:"saved",text:"Remembered: " + m.saved.join("; ")}));
-  if (m.role === "ai" && tts) b.append(el("div",{class:"act"}, el("button",{type:"button",text:"Read aloud",onclick:()=>say(m.text)})));
-  return b;
+function renderTasks(){
+  const ul = $("tasks"); ul.textContent = "";
+  const list = S.day.date === today() ? S.day.tasks : [];
+  $("doneN").textContent = list.filter(x=>x.done).length; $("totN").textContent = Math.max(3, list.length);
+  $("planBtn").textContent = list.length ? "Re-plan" : "Plan my day";
+  if (!list.length) { ul.append(el("li",{class:"empty",text:"Nothing planned yet. Tap Plan my day and Farha picks 3 small steps toward 2035."})); return; }
+  for (const x of list) { const id = "t-"+x.id, cb = el("input",{type:"checkbox",id}); cb.checked = !!x.done;
+    cb.addEventListener("change",()=>{ x.done=cb.checked; S.log=S.log.filter(l=>l.id!==x.id); if (cb.checked) S.log.push({id:x.id,d:today(),area:x.area,text:x.text}); S.log=S.log.filter(l=>l.d>=daysAgo(60)); save(); renderTasks(); renderStats(); });
+    ul.append(el("li",{class:"task"+(x.done?" done":"")}, cb, el("label",{class:"t",for:id}, el("span",{text:x.text}), x.why?el("span",{class:"why",text:x.why}):null),
+      el("div",{style:"display:grid;justify-items:end;gap:4px"}, el("span",{class:"tag",text:x.area}),
+        el("button",{class:"x",type:"button","aria-label":"Remove",text:"×",onclick:()=>{S.day.tasks=S.day.tasks.filter(y=>y!==x);S.log=S.log.filter(l=>l.id!==x.id);save();renderTasks();renderStats();}})))); }
+}
+function renderRoad(){
+  const ul = $("road"); ul.textContent = "";
+  if (!S.milestones.length) ul.append(el("li",{class:"empty",text:"No milestones yet. Add one, or tap Suggest once your 2035 goal is written."}));
+  [...S.milestones].sort((a,b)=>a.year-b.year).forEach(m => { const id="m-"+m.id, cb=el("input",{type:"checkbox",id}); cb.checked=!!m.done;
+    cb.addEventListener("change",()=>{ m.done=cb.checked; save(); renderRoad(); renderStats(); });
+    ul.append(el("li",{class:"ms"+(m.done?" done":"")}, cb, el("label",{for:id,style:"display:grid;min-width:0;cursor:pointer"}, el("span",{class:"yr",text:m.year+" · "+m.area}), el("span",{class:"txt",text:m.text})),
+      el("button",{class:"x",type:"button","aria-label":"Remove",text:"×",onclick:()=>{S.milestones=S.milestones.filter(y=>y!==m);save();renderRoad();renderStats();}}))); });
+  const r = $("review");
+  if (S.review && S.review.text) { r.textContent=""; r.append(el("p",{class:"hud muted",style:"font-size:10px",text:"Review · "+S.review.date})); const b=el("div"); rich(S.review.text,b); r.append(b); }
+}
+function renderPrompts(){ const p = $("prompts"); p.textContent = "";
+  for (const [a,t,s,q] of PROMPTS) p.append(el("button",{class:"prompt",type:"button",onclick:()=>send(q,false)}, el("em",{text:a}), el("b",{text:t}), el("span",{text:s}))); }
+function renderModes(){ const m = $("modes"); m.textContent = "";
+  for (const [k,l] of MODES) m.append(el("button",{class:"chip",type:"button","aria-pressed":String(mode===k),text:l,onclick:()=>{mode=k;renderModes();}})); }
+function msgNode(m){
+  if (m.role==="note") return el("div",{class:"msg note"}, el("div",{class:"txt",text:m.text}));
+  const ai = m.role !== "user", n = el("div",{class:"msg "+(ai?"ai":"me")});
+  n.append(el("div",{class:"who"}, el("span",{text:ai?"FARHA":"YOU"}), el("span",{text:m.t||""})));
+  const t = el("div",{class:"txt"}); rich(m.text,t); n.append(t);
+  if (m.saved && m.saved.length) n.append(el("span",{class:"saved",text:"◆ Remembered: "+m.saved.join("; ")}));
+  if (ai && m.text) n.append(el("div",{class:"acts"},
+    el("button",{type:"button",text:"Copy",onclick:e=>{ const b=e.target; navigator.clipboard?.writeText(m.text).then(()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1200);}).catch(()=>{const r=document.createRange();r.selectNodeContents(t);const s=getSelection();s.removeAllRanges();s.addRange(r);}); }}),
+    canSpeak() ? el("button",{type:"button",text:"Play",onclick:()=>speak(m.text)}) : null));
+  return n;
 }
 function renderChat(){
   const log = $("log"); log.textContent = "";
-  if (!S.chat.length) {
-    log.append(bubble({role:"ai", text: S.goal.trim()
-      ? "Welcome back. Tap Plan my day for three small tasks, or tell me what's on your mind."
-      : "Hi, I'm Farha. Start by writing your 2035 goal in the purple box above. Then tell me about your studies, the projects you're building, and your business or side hustle ideas. I'll remember the important parts and plan your days around them."}));
-  }
-  for (const m of S.chat) log.append(bubble(m));
+  if (!S.chat.length) log.append(msgNode({role:"ai",text: S.goal.trim()
+    ? "Welcome back. Tap the core and talk, or pick a quick prompt below."
+    : "Hi, I'm Farha. Write your 2035 goal in Your World, then tap the core and tell me about your studies, your projects and your business ideas. I'll remember what matters and plan your days around it."}));
+  for (const m of S.chat) log.append(msgNode(m));
+  $("msgN").textContent = S.chat.filter(m=>m.role!=="note").length + " msgs";
   log.scrollTop = log.scrollHeight;
 }
+function renderAll(){ renderTop(); renderStats(); renderGoal(); renderSystems(); renderTasks(); renderRoad(); renderPrompts(); renderModes(); renderChat(); }
 
-function renderTasks(){
-  const t = today();
-  $("dayDate").textContent = new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
-  const ul = $("tasks"); ul.textContent = "";
-  const list = S.day.date === t ? S.day.tasks : [];
-  $("planBtn").textContent = list.length ? "Re-plan" : "Plan my day";
-  if (!list.length) { ul.append(el("li",{class:"empty",text:"No tasks yet. Tap Plan my day and Farha picks 3 small steps from your goal, milestones and memory."})); return; }
-  list.forEach(x => {
-    const id = "task-" + x.id;
-    const cb = el("input",{type:"checkbox",id});
-    cb.checked = !!x.done;
-    cb.addEventListener("change", () => toggleTask(x, cb.checked));
-    const lbl = el("label",{class:"t",for:id}, el("span",{text:x.text}), x.why ? el("span",{class:"why",text:x.why}) : null);
-    ul.append(el("li",{class:"task" + (x.done?" done":"")}, cb, lbl,
-      el("div",{style:"display:grid;justify-items:end;gap:4px"}, el("span",{class:"tag",text:x.area}),
-        el("button",{class:"x",type:"button","aria-label":"Remove task",text:"×",onclick:()=>{S.day.tasks=S.day.tasks.filter(y=>y!==x);S.log=S.log.filter(l=>l.id!==x.id);save();renderAll();}}))));
-  });
-}
-function toggleTask(x, done){
-  x.done = done;
-  S.log = S.log.filter(l => l.id !== x.id);
-  if (done) S.log.push({id:x.id, d:today(), area:x.area, text:x.text});
-  S.log = S.log.filter(l => l.d >= daysAgo(60));
-  S.updated = Date.now();
-  save(); renderTasks(); renderStats();
+/* ---------- core visual state ---------- */
+const STATE_TXT = {idle:"Ready", listening:"Farha is listening…", thinking:"Farha is thinking…", speaking:"Farha is speaking…"};
+function setCore(s, hint){
+  coreState = s;
+  $("stState").textContent = "CORE · " + s.toUpperCase();
+  $("vstatus").textContent = STATE_TXT[s];
+  $("mic").classList.toggle("live", s==="listening");
+  $("stHint").textContent = hint || (s==="listening" ? "PAUSE TO SEND · TAP TO SEND NOW" : s==="speaking" ? "TAP TO INTERRUPT" : s==="thinking" ? "WORKING" : "TAP THE CORE TO TALK");
 }
 
-function renderRoad(){
-  const ul = $("road"); ul.textContent = "";
-  if (!S.milestones.length) { ul.append(el("li",{class:"empty",text:"No milestones yet. Add one below, or tap Suggest milestones once your goal is written."})); }
-  [...S.milestones].sort((a,b)=>a.year-b.year).forEach(m => {
-    const id = "ms-" + m.id;
-    const cb = el("input",{type:"checkbox",id}); cb.checked = !!m.done;
-    cb.addEventListener("change",()=>{ m.done = cb.checked; save(); renderRoad(); renderStats(); });
-    ul.append(el("li",{class:"ms" + (m.done?" done":"")}, cb,
-      el("label",{for:id,style:"display:grid;gap:2px;min-width:0"}, el("span",{class:"yr",text:m.year + " · " + m.area}), el("span",{class:"txt",text:m.text})),
-      el("button",{class:"x",type:"button","aria-label":"Remove milestone",text:"×",onclick:()=>{S.milestones=S.milestones.filter(y=>y!==m);save();renderRoad();renderStats();}})));
-  });
-  const r = $("review");
-  if (S.review && S.review.text) { r.hidden = false; r.textContent=""; r.append(el("p",{style:"font-weight:600",text:"Weekly review · " + S.review.date})); const b=el("div"); richText(S.review.text,b); r.append(b); }
-  else r.hidden = true;
-}
+/* ---------- AI calls ---------- */
+function errText(e){ const c = e && e.code;
+  if (c==="not_granted") return "Claude access was declined for this page. Reload and allow it to use Farha.";
+  if (c==="rate_limited") return "Too many requests right now. Wait a minute and try again.";
+  return "Farha couldn't answer" + (c?" ("+c+")":"") + ". Try again in a moment."; }
+function needAI(){ if (!sample) { note("Farha's AI runs when this page is opened inside Claude (the app or claude.ai)."); return false; } return true; }
+function note(text){ S.chat.push({role:"note",text,t:hm()}); trim(); save(); renderChat(); }
+function trim(){ if (S.chat.length > 50) S.chat = S.chat.slice(-50); }
+function addFacts(list){ const out=[];
+  for (const f of list||[]) { const t = String(f||"").trim().slice(0,200);
+    if (!t || S.facts.some(x=>x.text.toLowerCase()===t.toLowerCase())) continue; S.facts.push({id:uid(),text:t}); out.push(t); }
+  if (S.facts.length>100) S.facts = S.facts.slice(-100); return out; }
+const MODE_HELP = {advice:"Give practical advice and one clear next step.", plan:"Give a short step-by-step plan with realistic times.",
+  script:"Write a ready-to-use script or message they can copy as-is.", teach:"Teach clearly with a simple example, then one check question."};
 
-function renderFacts(){
-  const ul = $("facts"); ul.textContent = "";
-  $("memCount").textContent = S.facts.length + " facts";
-  if (!S.facts.length) ul.append(el("li",{class:"empty",text:"Nothing yet. Farha saves important things you mention in chat, or add them here."}));
-  for (const f of S.facts) ul.append(el("li",{class:"fact"}, el("span",{text:f.text}),
-    el("button",{class:"x",type:"button","aria-label":"Forget this",text:"×",onclick:()=>{S.facts=S.facts.filter(y=>y!==f);save();renderFacts();}})));
-}
-function renderVoice(){ const b=$("speak"); b.classList.toggle("on",!!S.voice); b.setAttribute("aria-pressed",String(!!S.voice)); }
-function renderAll(){ renderStats(); renderGoal(); renderChips(); renderChat(); renderTasks(); renderRoad(); renderFacts(); renderVoice(); }
-
-/* ---------- AI ---------- */
-function errText(e){
-  const c = e && e.code;
-  if (c === "not_granted") return "Claude access was declined for this page. Reload the page and allow it to use Farha's AI.";
-  if (c === "rate_limited") return "Too many requests right now. Wait a minute, then try again.";
-  return "Farha couldn't answer" + (c ? " (" + c + ")" : "") + ". Try again in a moment.";
-}
-function needAI(){ if (!sample) { note("Farha's AI works when this page is opened in Claude. Open the link in the Claude app or claude.ai."); return false; } return true; }
-function note(text){ S.chat.push({role:"note",text}); trimChat(); save(); renderChat(); }
-function trimChat(){ if (S.chat.length > 40) S.chat = S.chat.slice(-40); }
-function addFacts(list){
-  const added = [];
-  for (const f of list || []) {
-    const t = String(f || "").trim().slice(0,200);
-    if (!t || S.facts.some(x => x.text.toLowerCase() === t.toLowerCase())) continue;
-    S.facts.push({id:uid(), text:t}); added.push(t);
-  }
-  if (S.facts.length > 80) S.facts = S.facts.slice(-80);
-  return added;
-}
-function say(text){ if (!tts) return; tts.speak(String(text).replace(/REMEMBER:[\s\S]*$/,"").slice(0,2000)).catch(()=>{}); }
-
-const modeHelp = {
-  advice:"Give practical advice and one clear next step.",
-  plan:"Give a short step-by-step plan with realistic time estimates.",
-  script:"Write a ready-to-use script or message (for a pitch, a client message, a video, a call or similar) they can copy and use as-is."
-};
-
-async function send(text){
-  text = text.trim();
-  if (!text || busy) return;
-  if (!needAI()) return;
-  busy = true; $("send").disabled = true;
-  S.chat.push({role:"user", text}); trimChat(); save(); renderChat();
-  const live = {role:"ai", text:"Thinking…"};
-  const node = bubble(live); node.classList.add("thinking"); $("log").append(node); $("log").scrollTop = 1e9;
-
-  const hist = S.chat.filter(m => m.role !== "note").slice(-12).map(m => ({role: m.role === "user" ? "user" : "assistant", content: m.text}));
-  while (hist.length && hist[0].role !== "user") hist.shift();
-  const last = hist[hist.length-1];
-  last.content = context() + "\n\nFocus area: " + (area === "All" ? "whatever fits best" : area) + ". Reply type: " + modeHelp[mode] +
-    "\nWrite plain text: short paragraphs, '- ' bullets when listing. No markdown headings or bold. Keep it under 170 words unless a script needs more." +
-    "\nIf the message below tells you something lasting about them (goal, schedule, skills, deadlines, preferences, projects, clients), end your reply with one final line exactly like: REMEMBER: [\"short fact\", \"another fact\"]. Leave that line out when there is nothing new." +
+async function send(text, spoken){
+  text = String(text||"").trim(); if (!text || busy) return; if (!needAI()) return;
+  busy = true; $("send").disabled = true; setCore("thinking");
+  S.chat.push({role:"user",text,t:hm()}); trim(); save(); renderChat();
+  const live = msgNode({role:"ai",text:"Thinking…",t:hm()}); live.classList.add("thinking"); $("log").append(live); $("log").scrollTop = 1e9;
+  const hist = S.chat.filter(m=>m.role!=="note").slice(-12).map(m=>({role:m.role==="user"?"user":"assistant",content:m.text}));
+  while (hist.length && hist[0].role!=="user") hist.shift();
+  hist[hist.length-1].content = context() + "\n\nReply type: " + MODE_HELP[mode] +
+    (spoken ? "\nThey are talking by voice and will hear your reply: answer in under 90 words, natural spoken sentences, no lists unless they asked for steps." : "\nPlain text: short paragraphs, '- ' bullets when listing. No headings or bold. Under 170 words unless a script needs more.") +
+    "\nIf their message tells you something lasting about them (goal, schedule, skills, deadlines, preferences, projects, clients), end with one final line exactly like: REMEMBER: [\"short fact\"]. Leave it out when there is nothing new." +
     "\n\nTheir message:\n" + text;
   const strip = t => t.split(/\n?REMEMBER:/)[0].trim();
+  const txt = live.querySelector(".txt");
   try {
-    const { text: out } = await sample(hist, { cache:false, onText: ({text}) => { node.classList.remove("thinking"); const body = node.firstChild; richText(strip(text) || "…", body); $("log").scrollTop = 1e9; } });
-    let saved = [];
-    const m = out.match(/REMEMBER:\s*(\[[\s\S]*?\])\s*$/);
-    if (m) { try { saved = addFacts(JSON.parse(m[1])); } catch {} }
+    const {text: out} = await sample(hist, {cache:false, onText:({text})=>{ live.classList.remove("thinking"); rich(strip(text)||"…",txt); energy = Math.min(1, energy+.15); $("log").scrollTop = 1e9; }});
+    let saved = []; const m = out.match(/REMEMBER:\s*(\[[\s\S]*?\])\s*$/); if (m) { try { saved = addFacts(JSON.parse(m[1])); } catch {} }
     const reply = strip(out) || "(no reply)";
-    S.chat.push({role:"ai", text: reply, saved}); trimChat(); save();
-    renderChat(); renderFacts();
-    if (S.voice) say(reply);
+    S.chat.push({role:"ai",text:reply,saved,t:hm()}); trim(); save(); renderChat(); renderSystems();
+    if (S.voice && canSpeak()) speak(reply); else setCore("idle");
   } catch (e) {
-    if (e && e.text) { S.chat.push({role:"ai", text: strip(e.text)}); }
-    S.chat.push({role:"note", text: errText(e)}); trimChat(); save(); renderChat();
+    if (e && e.text) S.chat.push({role:"ai",text:strip(e.text),t:hm()});
+    S.chat.push({role:"note",text:errText(e),t:hm()}); trim(); save(); renderChat(); setCore("idle");
   } finally { busy = false; $("send").disabled = false; }
 }
 
 async function planDay(){
-  if (!needAI()) return;
-  const btn = $("planBtn"); btn.disabled = true; btn.textContent = "Planning…";
+  if (!needAI()) return; const b = $("planBtn"); b.disabled = true; b.textContent = "Planning…"; setCore("thinking");
   try {
-    const res = await sample.json(context() +
-      "\n\nPlan today: choose exactly 3 small tasks, each doable in 15 to 60 minutes, spread across different areas (" + AREAS.join(", ") + ")" +
-      (area !== "All" ? ", with at least one in " + area : "") +
-      ". Each must move an open milestone or the 2035 goal forward and fit what you know about them. Don't repeat tasks completed this week." +
-      '\nReturn JSON only: {"tasks":[{"area":"one of the five areas","text":"task, max 90 characters, starts with a verb","why":"one short line linking it to their goal"}]}', {cache:false});
-    const list = (res && Array.isArray(res.tasks) ? res.tasks : []).slice(0,3).map(x => ({
-      id: uid(), area: AREAS.includes(x.area) ? x.area : "Mindset", text: String(x.text||"").slice(0,140), why: String(x.why||"").slice(0,160), done:false }));
+    const r = await sample.json(context() + "\n\nPlan today: exactly 3 small tasks, each 15 to 60 minutes, across different areas from: " + S.skills.join(", ") +
+      ". Each must move an open milestone or the 2035 goal forward, fit what you know about them, and not repeat tasks done this week." +
+      '\nReturn JSON only: {"tasks":[{"area":"one of the areas","text":"starts with a verb, max 90 characters","why":"one short line linking it to their goal"}]}', {cache:false});
+    const list = (r && Array.isArray(r.tasks) ? r.tasks : []).slice(0,3).map(x=>({id:uid(),area:AREAS.includes(x.area)?x.area:"Mindset",text:String(x.text||"").slice(0,140),why:String(x.why||"").slice(0,160),done:false}));
     if (!list.length) throw {code:"empty"};
-    const keep = S.day.date === today() ? S.day.tasks.filter(x => x.done) : [];
-    S.day = {date: today(), tasks: [...keep, ...list]};
-    save(); renderTasks();
-    if (S.voice) say("Here's your day. " + list.map((x,i)=>(i+1)+". "+x.text).join(" "));
-  } catch (e) { note(errText(e)); }
-  finally { btn.disabled = false; renderTasks(); }
+    const keep = S.day.date===today() ? S.day.tasks.filter(x=>x.done) : [];
+    S.day = {date:today(),tasks:[...keep,...list]}; save(); renderTasks();
+    if (S.voice && canSpeak()) speak("Here are your three for today. " + list.map((x,i)=>(i+1)+". "+x.text+".").join(" ")); else setCore("idle");
+  } catch (e) { note(errText(e)); setCore("idle"); }
+  finally { b.disabled = false; renderTasks(); }
 }
-
-async function suggestMilestones(){
+async function suggest(){
   if (!needAI()) return;
-  if (!S.goal.trim()) { note("Write your 2035 goal in the purple box first, then I can map milestones to it."); $("goal").focus(); return; }
-  const btn = $("suggestBtn"); btn.disabled = true; btn.textContent = "Thinking…";
-  try {
-    const y = new Date().getFullYear();
-    const res = await sample.json(context() + `\n\nPropose 6 milestones on the road from ${y} to 2035 that would make the 2035 goal real. Spread them across years ${y} to 2035 and across the areas that matter for this goal. Make each concrete and checkable. Skip anything already listed.` +
+  if (!S.goal.trim()) { note("Write your 2035 goal in Your World first, then I can map milestones to it."); $("goal").focus(); return; }
+  const b = $("suggestBtn"); b.disabled = true; b.textContent = "Thinking…"; setCore("thinking");
+  try { const y = new Date().getFullYear();
+    const r = await sample.json(context() + `\n\nPropose 6 concrete, checkable milestones from ${y} to 2035 that make the 2035 goal real, spread across years and the relevant areas. Skip ones already listed.` +
       '\nReturn JSON only: {"milestones":[{"year":2027,"area":"one of: ' + AREAS.join(", ") + '","text":"max 90 characters"}]}', {cache:false});
-    const list = (res && Array.isArray(res.milestones) ? res.milestones : []).slice(0,8);
-    for (const m of list) {
-      const yr = Math.min(2035, Math.max(y, parseInt(m.year,10) || 2035));
-      S.milestones.push({id:uid(), year:yr, area: AREAS.includes(m.area) ? m.area : "Mindset", text:String(m.text||"").slice(0,140), done:false});
-    }
-    save(); renderRoad(); renderStats();
-    note("Added " + list.length + " suggested milestones. Remove any that don't fit.");
+    const list = (r && Array.isArray(r.milestones) ? r.milestones : []).slice(0,8);
+    for (const m of list) S.milestones.push({id:uid(),year:Math.min(2035,Math.max(y,parseInt(m.year,10)||2035)),area:AREAS.includes(m.area)?m.area:"Mindset",text:String(m.text||"").slice(0,140),done:false});
+    save(); renderRoad(); renderStats(); note("Added " + list.length + " suggested milestones to your Road to 2035. Remove any that don't fit.");
   } catch (e) { note(errText(e)); }
-  finally { btn.disabled = false; btn.textContent = "Suggest milestones"; }
+  finally { b.disabled = false; b.textContent = "Suggest"; setCore("idle"); }
+}
+async function review(){
+  if (!needAI()) return; const b = $("reviewBtn"); b.disabled = true; b.textContent = "Reviewing…"; setCore("thinking");
+  try { const {text} = await sample(context() + "\n\nWrite their weekly review in plain text, under 150 words, no headings or bold: one line on what went well (specific), one line on what's slipping, '- ' bullets with 3 focus points for next week tied to milestones, and one short line of encouragement.", {cache:false});
+    S.review = {date:today(),text:text.trim()}; save(); renderRoad();
+    if (S.voice && canSpeak()) speak(S.review.text); else setCore("idle");
+  } catch (e) { note(errText(e)); setCore("idle"); }
+  finally { b.disabled = false; b.textContent = "Run weekly review"; }
 }
 
-async function weeklyReview(){
-  if (!needAI()) return;
-  const btn = $("reviewBtn"); btn.disabled = true; btn.textContent = "Reviewing…";
-  try {
-    const { text } = await sample(context() + "\n\nWrite their weekly review. Plain text, under 150 words, no headings or bold:\n- one line on what went well (be specific, use the completed list)\n- one line on what's slipping\n- '- ' bullets with 3 focus points for next week tied to their milestones\n- one short line of encouragement.", {cache:false});
-    S.review = {date: today(), text: text.trim()};
-    save(); renderRoad();
-    if (S.voice) say(S.review.text);
-  } catch (e) { note(errText(e)); }
-  finally { btn.disabled = false; btn.textContent = "Weekly review"; }
+/* ---------- voice out ---------- */
+const synth = window.speechSynthesis;
+function canSpeak(){ return !!tts || !!synth; }
+function speak(text){
+  const clean = String(text).slice(0,2000);
+  if (tts) { setCore("speaking"); tts.speak(clean,{voice:S.voiceName,rate:S.rate}).catch(()=>{}).finally(()=>{ if (coreState==="speaking") setCore("idle"); }); return; }
+  if (synth) { try { synth.cancel(); const u = new SpeechSynthesisUtterance(clean); u.rate = S.rate; u.lang = "en-GB";
+    u.onstart = ()=>setCore("speaking"); u.onend = u.onerror = ()=>{ if (coreState==="speaking") setCore("idle"); };
+    u.onboundary = ()=>{ energy = 1; }; synth.speak(u); } catch { setCore("idle"); } }
 }
+function stopSpeaking(){ try { tts && tts.stop(); } catch {} try { synth && synth.cancel(); } catch {} }
+
+/* ---------- voice in (hands-free turn) ---------- */
+let heardBuf = "", silence = null;
+function talk(){
+  if (coreState==="speaking") { stopSpeaking(); setCore("idle"); return; }
+  if (!dict) { $("input").focus(); $("kbHint").hidden = false; note("Voice input isn't available in this app view. Use your keyboard's microphone key in the message box, or open Farha on claude.ai in Chrome or the Claude desktop app."); return; }
+  if (coreState==="listening") { finishTurn(); return; }
+  if (busy) return;
+  heardBuf = ""; $("heard").textContent = "";
+  dict.start().catch(e => { const c = e && e.code;
+    if (c==="not_granted") note("Microphone access was declined. You can keep typing, or allow it from the page's Permissions menu.");
+    else if (c && c!=="stopped") note("Couldn't start listening (" + c + "). Try again.");
+    setCore("idle"); });
+}
+function armSilence(){ clearTimeout(silence); silence = setTimeout(()=>{ if (heardBuf.trim()) finishTurn(); }, 1700); }
+function finishTurn(){
+  clearTimeout(silence);
+  dict.stop().catch(()=>{}).finally(()=>{ const t = heardBuf.trim(); heardBuf = ""; setTimeout(()=>{$("heard").textContent="";},400);
+    if (t) send(t, true); else setCore("idle"); });
+}
+
+/* ---------- core canvas: particle sphere ---------- */
+const cv = $("core"), ctx = cv.getContext("2d");
+const N = 900, PTS = [];
+for (let i=0;i<N;i++){ const y = 1 - (i/(N-1))*2, r = Math.sqrt(1-y*y), th = i*2.39996323; PTS.push([Math.cos(th)*r, y, Math.sin(th)*r]); }
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const COL = {idle:[92,208,255], listening:[92,242,196], thinking:[167,139,255], speaking:[150,225,255]};
+let col = [92,208,255], rot = 0, W=0, H=0, dpr=1;
+function size(){ dpr = Math.min(2, devicePixelRatio||1); const r = cv.getBoundingClientRect(); W=r.width; H=r.height; cv.width=W*dpr; cv.height=H*dpr; }
+new ResizeObserver(size).observe(cv); size();
+const bars = []; for (let i=0;i<36;i++){ const b = el("i"); $("wave").append(b); bars.push(b); }
+function frame(ts){
+  const t = ts/1000, target = COL[coreState];
+  for (let k=0;k<3;k++) col[k] += (target[k]-col[k])*0.06;
+  if (coreState==="speaking" && tts) energy = Math.max(energy, 0.35 + 0.35*Math.abs(Math.sin(t*7)));
+  if (coreState==="thinking") energy = Math.max(energy, 0.25);
+  energy *= 0.94;
+  const speed = reduce ? 0.001 : (coreState==="thinking" ? 0.02 : coreState==="listening" ? 0.008 : 0.004);
+  rot += speed;
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  const cx = W/2, cy = H/2 - 6, R = Math.min(W,H)*0.27;
+  // glow
+  const g = ctx.createRadialGradient(cx,cy,R*0.1,cx,cy,R*1.9);
+  g.addColorStop(0,`rgba(${col[0]|0},${col[1]|0},${col[2]|0},${(0.22+energy*0.25).toFixed(3)})`);
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  // rings
+  ctx.lineWidth = 1;
+  for (let k=0;k<3;k++){ ctx.beginPath(); ctx.strokeStyle = `rgba(${col[0]|0},${col[1]|0},${col[2]|0},${0.18 - k*0.04})`;
+    ctx.ellipse(cx,cy,R*(1.35+k*0.22),R*(0.32+k*0.06),(rot*(k%2?-1:1))*0.6 + k*0.5,0,Math.PI*2); ctx.stroke(); }
+  // particles
+  ctx.globalCompositeOperation = "lighter";
+  const cr = Math.cos(rot), sr = Math.sin(rot), tilt = 0.35, ct = Math.cos(tilt), st = Math.sin(tilt);
+  for (let i=0;i<N;i++){
+    let [x,y,z] = PTS[i];
+    const wob = 1 + energy*0.22*Math.sin(y*6 + t*5 + i*0.02) + 0.02*Math.sin(t*1.3 + x*3);
+    x*=wob; y*=wob; z*=wob;
+    const x1 = x*cr - z*sr, z1 = x*sr + z*cr;
+    const y2 = y*ct - z1*st, z2 = y*st + z1*ct;
+    const p = 1/(1.9 - z2*0.55), sx = cx + x1*R*p*1.6, sy = cy + y2*R*p*1.6;
+    const a = 0.15 + (z2+1)*0.38, s = 0.6 + (z2+1)*0.9;
+    ctx.fillStyle = `rgba(${col[0]|0},${col[1]|0},${col[2]|0},${a})`;
+    ctx.fillRect(sx-s/2, sy-s/2, s, s);
+  }
+  ctx.globalCompositeOperation = "source-over";
+  // waveform
+  for (let i=0;i<bars.length;i++){ const v = coreState==="idle" ? 0.08 : Math.max(0.08, energy*(0.4+0.6*Math.abs(Math.sin(t*9+i*0.7)))*(0.5+0.5*Math.sin(i*1.7+t*3)));
+    bars[i].style.height = (3 + v*26).toFixed(1) + "px"; bars[i].style.background = `rgb(${col[0]|0},${col[1]|0},${col[2]|0})`; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
 
 /* ---------- wiring ---------- */
-areaSel($("taskArea")); areaSel($("msArea"));
-{ const s = $("msYear"); for (let y = new Date().getFullYear(); y <= 2035; y++) s.append(el("option",{value:String(y),text:String(y)})); s.value = "2035"; }
-
-$("goal").addEventListener("input", e => { S.goal = e.target.value.slice(0,400); fit(e.target); save(); });
+for (const s of [$("taskArea"),$("msArea")]) for (const a of AREAS) s.append(el("option",{value:a,text:a}));
+for (let y=new Date().getFullYear(); y<=2035; y++) $("msYear").append(el("option",{value:String(y),text:String(y)})); $("msYear").value = "2035";
+$("mic").addEventListener("click", talk);
+cv.addEventListener("click", talk);
+cv.addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" ") { e.preventDefault(); talk(); } });
+$("power").addEventListener("click", () => { stopSpeaking(); clearTimeout(silence); heardBuf=""; $("heard").textContent=""; if (dict && dict.active()) dict.stop().catch(()=>{}); setCore("idle"); });
+$("goal").addEventListener("input", e => { S.goal = e.target.value.slice(0,400); save(); });
 $("input").addEventListener("input", e => fit(e.target));
-$("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } });
-$("form").addEventListener("submit", e => { e.preventDefault(); const v = $("input").value; $("input").value = ""; fit($("input")); if (dict) dict.stop().catch(()=>{}); send(v); });
+$("input").addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } });
+$("form").addEventListener("submit", e => { e.preventDefault(); const v = $("input").value; $("input").value=""; fit($("input")); send(v,false); });
 $("planBtn").addEventListener("click", planDay);
-$("suggestBtn").addEventListener("click", suggestMilestones);
-$("reviewBtn").addEventListener("click", weeklyReview);
-$("taskForm").addEventListener("submit", e => { e.preventDefault(); const t = $("taskText").value.trim(); if (!t) return;
-  if (S.day.date !== today()) S.day = {date: today(), tasks: []};
-  S.day.tasks.push({id:uid(), area:$("taskArea").value, text:t.slice(0,140), why:"", done:false}); $("taskText").value=""; save(); renderTasks(); });
+$("suggestBtn").addEventListener("click", suggest);
+$("reviewBtn").addEventListener("click", review);
+$("taskForm").addEventListener("submit", e => { e.preventDefault(); const t = $("taskText").value.trim(); if (!t) return; if (S.day.date!==today()) S.day={date:today(),tasks:[]};
+  S.day.tasks.push({id:uid(),area:$("taskArea").value,text:t.slice(0,140),why:"",done:false}); $("taskText").value=""; save(); renderTasks(); });
 $("msForm").addEventListener("submit", e => { e.preventDefault(); const t = $("msText").value.trim(); if (!t) return;
-  S.milestones.push({id:uid(), year:parseInt($("msYear").value,10), area:$("msArea").value, text:t.slice(0,140), done:false}); $("msText").value=""; save(); renderRoad(); renderStats(); });
-$("factForm").addEventListener("submit", e => { e.preventDefault(); addFacts([$("factText").value]); $("factText").value=""; save(); renderFacts(); });
-$("resetBtn").addEventListener("click", () => { const v = S.voice; S = blank(); S.voice = v; save(); renderAll(); document.querySelector("details").open = false; });
-$("speak").addEventListener("click", () => { S.voice = !S.voice; if (!S.voice && tts) tts.stop(); save(); renderVoice(); });
-
-let micBase = "";
-$("mic").addEventListener("click", () => {
-  if (!dict) return;
-  if ($("mic").classList.contains("on")) { dict.stop().catch(()=>{}); return; }
-  micBase = $("input").value ? $("input").value.trimEnd() + " " : "";
-  dict.start().catch(e => { if (e && e.code === "not_granted") { $("mic").hidden = true; note("Microphone access was declined. You can keep typing."); } });
-});
-
-renderAll();
+  S.milestones.push({id:uid(),year:parseInt($("msYear").value,10),area:$("msArea").value,text:t.slice(0,140),done:false}); $("msText").value=""; save(); renderRoad(); renderStats(); });
+$("factForm").addEventListener("submit", e => { e.preventDefault(); addFacts([$("factText").value]); $("factText").value=""; save(); renderSystems(); });
+$("autoSpeak").addEventListener("change", e => { S.voice = e.target.checked; if (!S.voice) stopSpeaking(); save(); renderSystems(); });
+$("voiceSel").addEventListener("change", e => { S.voiceName = e.target.value; save(); });
+$("rateSel").addEventListener("change", e => { S.rate = parseFloat(e.target.value)||1; save(); });
+$("resetAsk").addEventListener("click", () => { $("resetConfirm").hidden = false; });
+$("resetNo").addEventListener("click", () => { $("resetConfirm").hidden = true; });
+$("resetYes").addEventListener("click", () => { S = blank(); save(); $("resetConfirm").hidden = true; renderAll(); });
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-selected", String(x===b)));
+  document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab); }));
+setInterval(renderTop, 15000);
+renderAll(); setCore("idle");
 
 /* ---------- capabilities ---------- */
 (async () => {
   const C = window.claude;
-  if (!C || !C.use) { setStatus("Saved on this device"); $("banner").hidden = false; $("banner").textContent = "Open this page inside Claude (the app or claude.ai) to talk to Farha's AI and sync your data."; return; }
-  const [s, db, user, t, d] = await Promise.all(["sample","db","user","tts","dictation"].map(n => C.use(n).catch(() => null)));
+  const offline = msg => { $("onDot").classList.add("off"); $("onTxt").textContent = "Offline"; $("banner").hidden = false; $("banner").textContent = msg; };
+  if (!C || !C.use) { offline("Open Farha inside Claude (the app or claude.ai) to talk to the AI and sync your data."); return; }
+  const [s, db, user, t, d] = await Promise.all(["sample","db","user","tts","dictation"].map(n => C.use(n).catch(()=>null)));
   sample = s; tts = t; dict = d;
-  if (!sample) { $("banner").hidden = false; $("banner").textContent = "Farha's AI isn't available in this view. Open the page in the Claude app or on claude.ai to chat, plan your day and run reviews."; }
-  if (tts) { $("speak").hidden = false; renderChat(); }
+  if (sample) { $("onTxt").textContent = "Online"; } else offline("Farha's AI isn't available in this view. Open the link in the Claude app or on claude.ai.");
+  if (!dict) $("kbHint").hidden = false;
+  if (tts) tts.onState(({state}) => { if (state==="speaking") setCore("speaking"); else if (coreState==="speaking") setCore("idle"); });
   if (dict) {
-    $("mic").hidden = false;
-    dict.onPartial(({text}) => { $("input").value = micBase + text; fit($("input")); });
-    dict.onFinal(({text}) => { micBase = micBase + text + " "; $("input").value = micBase; fit($("input")); });
-    dict.onState(({state}) => { const on = state === "listening"; $("mic").classList.toggle("on", on); $("mic").setAttribute("aria-label", on ? "Stop listening" : "Speak instead of typing"); });
+    dict.onPartial(({text}) => { $("heard").textContent = (heardBuf + " " + text).trim(); energy = 1; armSilence(); });
+    dict.onFinal(({text}) => { heardBuf = (heardBuf + text).replace(/^\s+/,""); $("heard").textContent = heardBuf; energy = 1; armSilence(); });
+    dict.onState(({state, reason}) => {
+      if (state==="listening" || state==="starting") setCore("listening");
+      else if (state==="idle" && coreState==="listening" && !busy) { if (heardBuf.trim() && reason==="viewer_stopped") finishTurn(); else setCore("idle"); }
+    });
   }
+  renderChat();
   if (db && user) {
     try {
-      const id = await user.id();
-      if (id) {
-        docRef = db.doc("disha/main");
-        const snap = await Promise.race([docRef.get(), new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 10000))]);
-        if (snap.exists) { const local = JSON.stringify(S); load(snap.data()); try { localStorage.setItem("disha.v1", JSON.stringify(S)); } catch {} if (local !== JSON.stringify(S)) renderAll(); setStatus("Synced to your account"); }
-        else { save(); setStatus("Synced to your account"); }
-        return;
-      }
+      docRef = db.doc("disha/main");
+      const snap = await Promise.race([docRef.get(), new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),10000))]);
+      if (snap.exists) { load(snap.data()); try { localStorage.setItem("farha.v2", JSON.stringify(S)); } catch {} renderAll(); }
+      else save();
+      $("syncTxt").textContent = "Synced"; return;
     } catch { docRef = null; }
   }
-  setStatus("Saved on this device");
+  $("syncTxt").textContent = "This device";
 })();
 })();
 </script>

@@ -152,6 +152,38 @@ select.field{flex:0 1 auto}
 .ms .yr{font-family:var(--hud);font-size:11px;letter-spacing:.1em;color:var(--violet)}
 .ms.done .txt{text-decoration:line-through;color:var(--muted)}
 .review{font-size:13px;border-left:2px solid var(--violet);padding:4px 0 4px 12px}
+pre{margin:.4em 0 .6em;padding:10px 12px;border-radius:8px;background:rgba(0,0,0,.45);border:1px solid var(--line);overflow-x:auto;font:12px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre}
+/* projects */
+.cmd{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.cmd .field{flex:1 1 260px;font-size:14px;padding:10px 12px;border-color:var(--line2)}
+.plist{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.pchip{border:1px solid var(--line);background:transparent;border-radius:8px;padding:5px 10px;font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;max-width:100%}
+.pchip[aria-pressed="true"]{border-color:var(--cyan);color:var(--fg);background:rgba(92,208,255,.08)}
+.pchip .led{width:6px;height:6px}
+.st-asking{color:var(--amber)}.st-planning,.st-working{color:var(--violet)}.st-done{color:var(--mint)}.st-stopped{color:var(--rose)}
+.proj{display:grid;gap:12px}
+.phead{display:grid;gap:4px}
+.phead h3{margin:0;font:600 17px/1.3 var(--hud);letter-spacing:.04em}
+.phead .cmdtxt{font-size:13px;color:var(--muted)}
+.pill{font-family:var(--hud);font-size:10px;letter-spacing:.16em;text-transform:uppercase;border:1px solid currentColor;border-radius:999px;padding:2px 8px;width:max-content}
+.qs{display:grid;gap:12px}
+.q{display:grid;gap:6px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+.q b{font-size:13.5px;font-weight:600}
+.q .row .chip{font-size:12px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.step{border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.step summary{list-style:none;display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}
+.step summary::-webkit-details-marker{display:none}
+.step .n{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;font:600 11px var(--hud)}
+.step.doing .n{border-color:var(--violet);color:var(--violet);box-shadow:0 0 10px var(--violet)}
+.step.done .n{background:var(--mint);border-color:var(--mint);color:#04101f}
+.step.error .n{border-color:var(--rose);color:var(--rose)}
+.step .sttl{font-size:13.5px;font-weight:600;min-width:0}
+.step .sttl small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.step .out{padding:0 12px 12px;font-size:13.5px;overflow-wrap:anywhere;min-width:0}
+.step .out p{margin:0 0 .5em}.step .out ul{margin:.2em 0 .5em;padding-left:1.2em}
+.handoff{border:1px solid var(--mint);border-radius:10px;padding:12px 14px;background:rgba(92,242,196,.06);font-size:13.5px}
+.handoff p{margin:0 0 .5em}.handoff ul{margin:.2em 0 .5em;padding-left:1.2em}
 .review p,.msg p{margin:0 0 .5em}.review p:last-child,.msg p:last-child{margin:0}
 .review ul,.msg ul{margin:.2em 0 .5em;padding-left:1.2em}
 
@@ -233,13 +265,13 @@ select.field{flex:0 1 auto}
       <section class="panel">
         <div class="ptitle hud"><span>Your world</span><span id="place"></span></div>
         <div class="world">
-          <div><b id="sDays">–</b><span>Days to 2035</span></div>
+          <div><b id="sDays">–</b><span>Days to 2030</span></div>
           <div><b id="sStreak">0</b><span>Day streak</span></div>
           <div><b id="sWeek">0</b><span>Done · 7d</span></div>
         </div>
         <div class="goalbox">
-          <label class="hud muted" for="goal" style="font-size:10px">2035 goal</label>
-          <textarea id="goal" placeholder="Where do you want to be in 2035?"></textarea>
+          <label class="hud muted" for="goal" style="font-size:10px">2030 goal</label>
+          <textarea id="goal" placeholder="Where do you want to be in 2030?"></textarea>
           <div class="bar"><i id="goalBar"></i></div>
           <span class="hint" id="goalTxt">Add milestones in the Visual Hub to track progress.</span>
         </div>
@@ -283,12 +315,21 @@ select.field{flex:0 1 auto}
       <section class="panel">
         <div class="ptitle"><span class="hud">Visual hub</span>
           <div class="tabs" role="tablist">
-            <button class="tab" role="tab" data-tab="prompts" aria-selected="true">Quick prompts</button>
-            <button class="tab" role="tab" data-tab="road" aria-selected="false">Road to 2035</button>
+            <button class="tab" role="tab" data-tab="projects" aria-selected="true">Projects</button>
+            <button class="tab" role="tab" data-tab="prompts" aria-selected="false">Quick prompts</button>
+            <button class="tab" role="tab" data-tab="road" aria-selected="false">Road to 2030</button>
             <button class="tab" role="tab" data-tab="review" aria-selected="false">Weekly review</button>
           </div>
         </div>
-        <div data-pane="prompts"><div class="prompts" id="prompts"></div></div>
+        <div data-pane="projects">
+          <form class="cmd" id="cmdForm">
+            <input class="field" id="cmdText" placeholder="Command Farha: e.g. Build a 30-day plan to launch my tutoring side hustle" aria-label="Project command">
+            <button class="btn hot" type="submit" id="cmdBtn">Start project</button>
+          </form>
+          <div class="plist" id="plist"></div>
+          <div id="pview"><p class="empty">Give Farha any project: a study plan, an app feature, a business plan, a pitch, a problem to solve. Farha asks the questions that matter, makes a plan, then completes every step for you.</p></div>
+        </div>
+        <div data-pane="prompts" hidden><div class="prompts" id="prompts"></div></div>
         <div data-pane="road" hidden>
           <ul class="road" id="road"></ul>
           <form class="row" id="msForm" style="margin-top:10px">
@@ -325,7 +366,7 @@ select.field{flex:0 1 auto}
 <script>
 (() => {
 const AREAS = ["Study","Dev projects","Business","Side hustle","Mindset"];
-const MODES = [["advice","Advice"],["plan","Plan"],["script","Script"],["teach","Teach me"]];
+const MODES = [["advice","Advice"],["project","Project"],["plan","Plan"],["script","Script"],["teach","Teach me"]];
 const CHARS = {
   friendly:["Friendly companion","Warm, caring, believes in you","Speak like a warm, caring friend who believes in them."],
   coach:["Strict coach","Direct, no excuses, pushes action","Speak like a strict but fair coach: direct, no excuses, always push for action today."],
@@ -375,9 +416,11 @@ async function flush(){
 function el(tag, a, ...kids){ const n = document.createElement(tag);
   for (const k in (a||{})) { if (k==="class") n.className=a[k]; else if (k==="text") n.textContent=a[k]; else if (k.startsWith("on")) n.addEventListener(k.slice(2),a[k]); else n.setAttribute(k,a[k]); }
   for (const c of kids) if (c!=null) n.append(c); return n; }
-function rich(text, into){ into.textContent = ""; let ul=null, p=null;
-  for (const raw of String(text).replace(/\*\*(.+?)\*\*/g,"$1").split("\n")) {
-    const line = raw.trimEnd(), b = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
+function rich(text, into){ into.textContent = ""; let ul=null, p=null, code=null;
+  for (const raw of String(text).split("\n")) {
+    if (/^\s*```/.test(raw)) { if (code) { code = null; } else { code = el("code"); into.append(el("pre",{},code)); ul=null; p=null; } continue; }
+    if (code) { code.textContent += (code.textContent ? "\n" : "") + raw; continue; }
+    const line = raw.replace(/\*\*(.+?)\*\*/g,"$1").trimEnd(), b = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
     if (b) { if (!ul) { ul = el("ul"); into.append(ul); } ul.append(el("li",{text:b[1]})); p=null; continue; }
     ul = null; if (!line.trim()) { p=null; continue; }
     const t = line.replace(/^#+\s*/,""); if (!p) { p = el("p",{text:t}); into.append(p); } else p.textContent += " " + t; } }
@@ -390,9 +433,9 @@ function context(){
     "You are Farha AI, a personal AI companion and command center for one person. " + CHARS[S.character][2],
     "Active life areas (skills): " + S.skills.join(", ") + ". Priorities: Study, Dev projects, Business and Side hustle; Mindset supports them.",
     "Today: " + t + ", local time " + hm() + ". Reply in English.",
-    "Their 2035 goal: " + (S.goal.trim() || "(not set yet; if it fits, ask them for it)"),
+    "Their 2030 goal: " + (S.goal.trim() || "(not set yet; if it fits, ask them for it)"),
     "What you remember about them:\n" + (S.facts.length ? S.facts.map(f=>"- "+f.text).join("\n") : "- (nothing yet)"),
-    "Road to 2035 milestones:\n" + (S.milestones.length ? S.milestones.map(m=>`- [${m.done?"done":"open"}] ${m.year} ${m.area}: ${m.text}`).join("\n") : "- (none yet)"),
+    "Road to 2030 milestones:\n" + (S.milestones.length ? S.milestones.map(m=>`- [${m.done?"done":"open"}] ${m.year} ${m.area}: ${m.text}`).join("\n") : "- (none yet)"),
     "Today's tasks:\n" + (S.day.date===t && S.day.tasks.length ? S.day.tasks.map(x=>`- [${x.done?"done":"open"}] ${x.area}: ${x.text}`).join("\n") : "- (not planned yet)"),
     "Completed in the last 7 days:\n" + (week.length ? week.map(x=>`- ${x.d} ${x.area}: ${x.text}`).join("\n") : "- (nothing logged)")
   ].join("\n\n");
@@ -408,7 +451,7 @@ function renderTop(){
   $("place").textContent = (tz.split("/").pop() || "").replace(/_/g," ");
 }
 function renderStats(){
-  $("sDays").textContent = Math.max(0, Math.ceil((new Date(2035,0,1) - new Date())/864e5)).toLocaleString();
+  $("sDays").textContent = Math.max(0, Math.ceil((new Date(2030,0,1) - new Date())/864e5)).toLocaleString();
   const days = new Set(S.log.map(x=>x.d)); let n=0, i = days.has(today())?0:1; while (days.has(daysAgo(i))) { n++; i++; }
   $("sStreak").textContent = n;
   $("sWeek").textContent = S.log.filter(x=>x.d>=daysAgo(6)).length;
@@ -441,7 +484,7 @@ function renderTasks(){
   const list = S.day.date === today() ? S.day.tasks : [];
   $("doneN").textContent = list.filter(x=>x.done).length; $("totN").textContent = Math.max(3, list.length);
   $("planBtn").textContent = list.length ? "Re-plan" : "Plan my day";
-  if (!list.length) { ul.append(el("li",{class:"empty",text:"Nothing planned yet. Tap Plan my day and Farha picks 3 small steps toward 2035."})); return; }
+  if (!list.length) { ul.append(el("li",{class:"empty",text:"Nothing planned yet. Tap Plan my day and Farha picks 3 small steps toward 2030."})); return; }
   for (const x of list) { const id = "t-"+x.id, cb = el("input",{type:"checkbox",id}); cb.checked = !!x.done;
     cb.addEventListener("change",()=>{ x.done=cb.checked; S.log=S.log.filter(l=>l.id!==x.id); if (cb.checked) S.log.push({id:x.id,d:today(),area:x.area,text:x.text}); S.log=S.log.filter(l=>l.d>=daysAgo(60)); save(); renderTasks(); renderStats(); });
     ul.append(el("li",{class:"task"+(x.done?" done":"")}, cb, el("label",{class:"t",for:id}, el("span",{text:x.text}), x.why?el("span",{class:"why",text:x.why}):null),
@@ -450,7 +493,7 @@ function renderTasks(){
 }
 function renderRoad(){
   const ul = $("road"); ul.textContent = "";
-  if (!S.milestones.length) ul.append(el("li",{class:"empty",text:"No milestones yet. Add one, or tap Suggest once your 2035 goal is written."}));
+  if (!S.milestones.length) ul.append(el("li",{class:"empty",text:"No milestones yet. Add one, or tap Suggest once your 2030 goal is written."}));
   [...S.milestones].sort((a,b)=>a.year-b.year).forEach(m => { const id="m-"+m.id, cb=el("input",{type:"checkbox",id}); cb.checked=!!m.done;
     cb.addEventListener("change",()=>{ m.done=cb.checked; save(); renderRoad(); renderStats(); });
     ul.append(el("li",{class:"ms"+(m.done?" done":"")}, cb, el("label",{for:id,style:"display:grid;min-width:0;cursor:pointer"}, el("span",{class:"yr",text:m.year+" · "+m.area}), el("span",{class:"txt",text:m.text})),
@@ -477,12 +520,12 @@ function renderChat(){
   const log = $("log"); log.textContent = "";
   if (!S.chat.length) log.append(msgNode({role:"ai",text: S.goal.trim()
     ? "Welcome back. Tap the core and talk, or pick a quick prompt below."
-    : "Hi, I'm Farha. Write your 2035 goal in Your World, then tap the core and tell me about your studies, your projects and your business ideas. I'll remember what matters and plan your days around it."}));
+    : "Hi, I'm Farha. Write your 2030 goal in Your World, then tap the core and tell me about your studies, your projects and your business ideas. I'll remember what matters and plan your days around it."}));
   for (const m of S.chat) log.append(msgNode(m));
   $("msgN").textContent = S.chat.filter(m=>m.role!=="note").length + " msgs";
   log.scrollTop = log.scrollHeight;
 }
-function renderAll(){ renderTop(); renderStats(); renderGoal(); renderSystems(); renderTasks(); renderRoad(); renderPrompts(); renderModes(); renderChat(); }
+function renderAll(){ renderTop(); renderStats(); renderGoal(); renderSystems(); renderTasks(); renderRoad(); renderPrompts(); renderModes(); renderChat(); renderProjects(); }
 
 /* ---------- core visual state ---------- */
 const STATE_TXT = {idle:"Ready", listening:"Farha is listening…", thinking:"Farha is thinking…", speaking:"Farha is speaking…"};
@@ -511,6 +554,7 @@ const MODE_HELP = {advice:"Give practical advice and one clear next step.", plan
 
 async function send(text, spoken){
   text = String(text||"").trim(); if (!text || busy) return; if (!needAI()) return;
+  if (mode === "project" || /^(project|\/p)\s*[:\s]/i.test(text)) { newProject(text.replace(/^(project|\/p)\s*:?\s*/i,"") || text, spoken); return; }
   busy = true; $("send").disabled = true; setCore("thinking");
   S.chat.push({role:"user",text,t:hm()}); trim(); save(); renderChat();
   const live = msgNode({role:"ai",text:"Thinking…",t:hm()}); live.classList.add("thinking"); $("log").append(live); $("log").scrollTop = 1e9;
@@ -538,7 +582,7 @@ async function planDay(){
   if (!needAI()) return; const b = $("planBtn"); b.disabled = true; b.textContent = "Planning…"; setCore("thinking");
   try {
     const r = await sample.json(context() + "\n\nPlan today: exactly 3 small tasks, each 15 to 60 minutes, across different areas from: " + S.skills.join(", ") +
-      ". Each must move an open milestone or the 2035 goal forward, fit what you know about them, and not repeat tasks done this week." +
+      ". Each must move an open milestone or the 2030 goal forward, fit what you know about them, and not repeat tasks done this week." +
       '\nReturn JSON only: {"tasks":[{"area":"one of the areas","text":"starts with a verb, max 90 characters","why":"one short line linking it to their goal"}]}', {cache:false});
     const list = (r && Array.isArray(r.tasks) ? r.tasks : []).slice(0,3).map(x=>({id:uid(),area:AREAS.includes(x.area)?x.area:"Mindset",text:String(x.text||"").slice(0,140),why:String(x.why||"").slice(0,160),done:false}));
     if (!list.length) throw {code:"empty"};
@@ -550,14 +594,14 @@ async function planDay(){
 }
 async function suggest(){
   if (!needAI()) return;
-  if (!S.goal.trim()) { note("Write your 2035 goal in Your World first, then I can map milestones to it."); $("goal").focus(); return; }
+  if (!S.goal.trim()) { note("Write your 2030 goal in Your World first, then I can map milestones to it."); $("goal").focus(); return; }
   const b = $("suggestBtn"); b.disabled = true; b.textContent = "Thinking…"; setCore("thinking");
   try { const y = new Date().getFullYear();
-    const r = await sample.json(context() + `\n\nPropose 6 concrete, checkable milestones from ${y} to 2035 that make the 2035 goal real, spread across years and the relevant areas. Skip ones already listed.` +
+    const r = await sample.json(context() + `\n\nPropose 6 concrete, checkable milestones from ${y} to 2030 that make the 2030 goal real, spread across years and the relevant areas. Skip ones already listed.` +
       '\nReturn JSON only: {"milestones":[{"year":2027,"area":"one of: ' + AREAS.join(", ") + '","text":"max 90 characters"}]}', {cache:false});
     const list = (r && Array.isArray(r.milestones) ? r.milestones : []).slice(0,8);
-    for (const m of list) S.milestones.push({id:uid(),year:Math.min(2035,Math.max(y,parseInt(m.year,10)||2035)),area:AREAS.includes(m.area)?m.area:"Mindset",text:String(m.text||"").slice(0,140),done:false});
-    save(); renderRoad(); renderStats(); note("Added " + list.length + " suggested milestones to your Road to 2035. Remove any that don't fit.");
+    for (const m of list) S.milestones.push({id:uid(),year:Math.min(2030,Math.max(y,parseInt(m.year,10)||2030)),area:AREAS.includes(m.area)?m.area:"Mindset",text:String(m.text||"").slice(0,140),done:false});
+    save(); renderRoad(); renderStats(); note("Added " + list.length + " suggested milestones to your Road to 2030. Remove any that don't fit.");
   } catch (e) { note(errText(e)); }
   finally { b.disabled = false; b.textContent = "Suggest"; setCore("idle"); }
 }
@@ -568,6 +612,202 @@ async function review(){
     if (S.voice && canSpeak()) speak(S.review.text); else setCore("idle");
   } catch (e) { note(errText(e)); setCore("idle"); }
   finally { b.disabled = false; b.textContent = "Run weekly review"; }
+}
+
+/* ---------- projects: command → questions → plan → do every step → hand-off ---------- */
+let P = [], activeId = null, downloads = null, dbh = null, projBusy = false, projAbort = null, delAsk = false;
+try { P = JSON.parse(localStorage.getItem("farha.projects") || "[]"); } catch { P = []; }
+const isStop = e => !!e && (e.code === "cancelled" || e.code === "aborted");
+const ids0 = list => new Set(list.map(p => p.id));
+function fixRun(p){ if (p.status === "working" || p.status === "planning") { p.status = "stopped"; (p.steps||[]).forEach(s => { if (s.status === "doing") s.status = "todo"; }); } return p; }
+P = P.map(fixRun); activeId = P[0] ? P[0].id : null;
+function saveLocalP(){ try { localStorage.setItem("farha.projects", JSON.stringify(P)); } catch {} }
+const pTimers = {}, pSaving = {};
+function saveP(p){
+  p.updated = Date.now(); saveLocalP();
+  if (!dbh) return;
+  clearTimeout(pTimers[p.id]);
+  pTimers[p.id] = setTimeout(async () => {
+    if (pSaving[p.id]) { saveP(p); return; }
+    pSaving[p.id] = true;
+    try { await dbh.doc("disha/main/projects/" + p.id).set(JSON.parse(JSON.stringify(p))); }
+    catch (e) { if (e && e.code === "quota_exceeded") note("Project storage is full. Delete an old project to save new ones."); }
+    pSaving[p.id] = false;
+  }, 800);
+}
+function delP(p){ P = P.filter(x => x !== p); saveLocalP(); if (dbh) dbh.doc("disha/main/projects/" + p.id).delete().catch(()=>{}); activeId = P[0] ? P[0].id : null; renderProjects(); }
+const curP = () => P.find(p => p.id === activeId);
+const STATUS = {asking:"Questions", planning:"Planning", working:"Working", done:"Complete", stopped:"Paused"};
+function showProjectsTab(){
+  document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-selected", String(x.dataset.tab==="projects")));
+  document.querySelectorAll("[data-pane]").forEach(x => x.hidden = x.dataset.pane !== "projects");
+  $("pview").scrollIntoView({behavior: reduce ? "auto" : "smooth", block:"start"});
+}
+function lite(){ return "About the person: 2030 goal: " + (S.goal.trim() || "(not set)") + "\n" + (S.facts.length ? "Known facts:\n" + S.facts.map(f=>"- "+f.text).join("\n") : "") + "\nToday: " + today() + ". Write in English."; }
+function briefOf(p){
+  return "PROJECT: " + p.title + "\nCOMMAND: " + p.command + "\n" +
+    (p.questions||[]).map(q => "Q: " + q.q + "\nA: " + (q.a && q.a.trim() ? q.a.trim() : "(no preference, you decide)")).join("\n") +
+    (p.notes && p.notes.length ? "\nCHANGE REQUESTS:\n" + p.notes.map(n => "- " + n).join("\n") : "");
+}
+
+async function newProject(cmd, spoken){
+  cmd = String(cmd||"").trim(); if (!cmd) return;
+  if (!needAI()) return;
+  if (projBusy) { note("Farha is still working on a project. Stop it or wait for it to finish."); return; }
+  projBusy = true; setCore("thinking"); $("vstatus").textContent = "Reading your command…"; $("cmdBtn").disabled = true;
+  const p = {id: uid(), created: Date.now(), command: cmd, title: cmd.slice(0,40), status: "asking", questions: [], steps: [], notes: [], brief: "", final: ""};
+  P.unshift(p); activeId = p.id; renderProjects(); showProjectsTab();
+  try {
+    const r = await sample.json(lite() + `\n\nThey gave you this project command: "${cmd}"\nYou are a senior expert who will fully complete this project for them. Before starting, ask the 3 to 5 clarifying questions whose answers would change the result most (goal, scope, audience, deadline, level, budget, tools, format). Don't ask what you already know from the facts. For each question give 2 to 4 short likely answers.\nReturn JSON only: {"title":"short project name, max 40 characters","questions":[{"q":"question","options":["answer","answer"]}]}`, {cache:false});
+    p.title = String(r && r.title || p.title).slice(0,60);
+    p.questions = (r && Array.isArray(r.questions) ? r.questions : []).slice(0,5).map(q => ({q: String(q.q||"").slice(0,240), options: (Array.isArray(q.options)?q.options:[]).slice(0,4).map(o=>String(o).slice(0,80)), a: ""}));
+    saveP(p); renderProjects();
+    S.chat.push({role:"ai", t:hm(), text:"New project: " + p.title + ". I have " + p.questions.length + " questions before I start. Answer them in the Projects panel, then tap Start work."}); trim(); save(); renderChat();
+    if (S.voice && canSpeak()) speak("Got it. Before I start " + p.title + ", " + p.questions.length + " quick questions. " + p.questions.map((q,i)=>(i+1)+". "+q.q).join(" ")); else setCore("idle");
+  } catch (e) { p.status = "stopped"; saveP(p); note(errText(e)); setCore("idle"); }
+  finally { projBusy = false; $("cmdBtn").disabled = false; renderProjects(); }
+  if (p.status === "asking" && !p.questions.length) planAndRun(p);
+}
+
+async function planAndRun(p){
+  if (!needAI() || projBusy) return;
+  projBusy = true; projAbort = new AbortController(); p.status = "planning"; saveP(p); renderProjects(); setCore("thinking"); $("vstatus").textContent = "Making the plan…";
+  try {
+    const r = await sample.json(lite() + "\n\n" + briefOf(p) + `\n\nMake the work plan to completely finish this project. 3 to 7 steps in order. Each step must produce a concrete, finished deliverable (a document section, real code, a schedule, a script, a list, numbers, a message). The last step delivers the final ready-to-use result.\nReturn JSON only: {"brief":"2 sentences: what you will deliver","steps":[{"title":"max 60 characters","detail":"one sentence: what this step produces"}]}`, {cache:false, signal: projAbort.signal});
+    p.brief = String(r && r.brief || "").slice(0,400);
+    p.steps = (r && Array.isArray(r.steps) ? r.steps : []).slice(0,8).map(s => ({id: uid(), title: String(s.title||"Step").slice(0,80), detail: String(s.detail||"").slice(0,240), status: "todo", out: ""}));
+    if (!p.steps.length) throw {code:"empty_plan"};
+    p.status = "working"; saveP(p); renderProjects();
+    projBusy = false; await runAll(p);
+  } catch (e) { if (p.status === "planning") p.status = "stopped"; saveP(p); renderProjects(); if (!isStop(e)) note(errText(e)); setCore("idle"); }
+  finally { projBusy = false; renderProjects(); }
+}
+
+async function runAll(p){
+  if (!needAI() || projBusy) return;
+  projBusy = true; if (!projAbort || projAbort.signal.aborted) projAbort = new AbortController();
+  p.status = "working"; saveP(p); renderProjects();
+  try {
+    for (let i = 0; i < p.steps.length; i++) {
+      const s = p.steps[i]; if (s.status === "done") continue;
+      if (projAbort.signal.aborted) throw {code:"aborted"};
+      await runStep(p, i);
+    }
+    await handoff(p);
+    p.status = "done"; saveP(p); renderProjects();
+    S.chat.push({role:"ai", t:hm(), text:"Project complete: " + p.title + ". The full result is in the Projects panel."}); trim(); save(); renderChat();
+    if (S.voice && canSpeak()) speak("Project complete. " + p.final); else setCore("idle");
+  } catch (e) {
+    p.status = "stopped"; p.steps.forEach(s => { if (s.status === "doing") s.status = "todo"; }); saveP(p); renderProjects(); setCore("idle");
+    if (!isStop(e)) note(errText(e));
+  } finally { projBusy = false; renderProjects(); }
+}
+
+async function runStep(p, i, extra){
+  const s = p.steps[i]; s.status = "doing"; s.out = ""; saveP(p); renderProjects();
+  setCore("thinking"); $("vstatus").textContent = `Step ${i+1}/${p.steps.length}: ${s.title}`;
+  const prev = p.steps.slice(0,i).filter(x => x.out).slice(-4).map(x => `--- ${x.title} ---\n` + x.out.slice(0,2500)).join("\n\n");
+  const prompt = lite() + "\n\n" + briefOf(p) + "\n\nPLAN:\n" + p.steps.map((x,k) => `${k+1}. ${x.title}: ${x.detail}`).join("\n") +
+    (prev ? "\n\nWORK DONE SO FAR:\n" + prev : "") +
+    `\n\nNow do step ${i+1}: ${s.title}. ${s.detail}` + (extra ? "\nExtra instruction for this step: " + extra : "") +
+    "\nProduce the actual finished deliverable for this step, ready to use: real content, real numbers, real code inside ``` fences. Do not describe what you would do; do it. Plain text, '- ' bullets, short lines ending with ':' as sub-headings. No # headings, no bold.";
+  const outEl = () => document.querySelector(`[data-step="${s.id}"] .out`);
+  try {
+    const {text} = await sample(prompt, {cache:false, signal: projAbort && projAbort.signal, onText: ({text}) => { s.out = text; const o = outEl(); if (o) rich(text, o); energy = Math.min(1, energy + .1); }});
+    s.out = text.slice(0, 15000); s.status = "done"; saveP(p); renderProjects();
+  } catch (e) { if (e && e.text) s.out = e.text; s.status = isStop(e) ? "todo" : "error"; saveP(p); renderProjects(); throw e; }
+}
+
+async function handoff(p){
+  $("vstatus").textContent = "Writing the hand-off…";
+  const all = p.steps.map(x => `--- ${x.title} ---\n` + x.out.slice(0,2000)).join("\n\n");
+  const {text} = await sample(lite() + "\n\n" + briefOf(p) + "\n\nCOMPLETED WORK:\n" + all + "\n\nWrite the hand-off for them, plain text, under 140 words: 2 lines on what you delivered, the key decisions you made, then 'Next actions:' with 3 '- ' bullets they should do now. No headings or bold.", {cache:false, signal: projAbort && projAbort.signal});
+  p.final = text.trim();
+}
+
+async function changeRequest(p, req){
+  req = String(req||"").trim(); if (!req || projBusy) return;
+  p.notes = [...(p.notes||[]), req].slice(-10);
+  p.steps.push({id: uid(), title: "Revision: " + req.slice(0,50), detail: "Apply this change to the finished work and give the full updated version of whatever changed: " + req, status: "todo", out: ""});
+  p.status = "working"; saveP(p); renderProjects(); projAbort = new AbortController(); await runAll(p);
+}
+
+function exportMd(p){
+  return "# " + p.title + "\n\nCommand: " + p.command + "\n\n" + (p.brief ? p.brief + "\n\n" : "") +
+    "## Your answers\n\n" + (p.questions||[]).map(q => "- " + q.q + " " + (q.a || "(Farha decided)")).join("\n") + "\n\n" +
+    p.steps.filter(s => s.out).map((s,i) => "## " + (i+1) + ". " + s.title + "\n\n" + s.out).join("\n\n") +
+    (p.final ? "\n\n## Hand-off\n\n" + p.final : "") + "\n";
+}
+function copyBtn(label, getText){ return el("button",{class:"btn",type:"button",text:label,onclick:e=>{ const b = e.currentTarget;
+  navigator.clipboard?.writeText(getText()).then(()=>{ b.textContent = "Copied"; setTimeout(()=>b.textContent = label, 1200); }).catch(()=>{ b.textContent = "Copy blocked"; }); }}); }
+
+function renderProjects(){
+  const pl = $("plist"); if (!pl) return; pl.textContent = "";
+  for (const p of P) pl.append(el("button",{class:"pchip",type:"button","aria-pressed":String(p.id===activeId),onclick:()=>{ activeId = p.id; delAsk = false; renderProjects(); }},
+    el("span",{class:"led st-"+p.status}), el("span",{text:p.title})));
+  const v = $("pview"), p = curP();
+  if (!p) return;
+  v.textContent = "";
+  const box = el("div",{class:"proj"});
+  box.append(el("div",{class:"phead"}, el("span",{class:"pill st-"+p.status,text:STATUS[p.status]||p.status}), el("h3",{text:p.title}), el("span",{class:"cmdtxt",text:"“" + p.command + "”"}), p.brief ? el("span",{style:"font-size:13px",text:p.brief}) : null));
+
+  if (p.status === "asking") {
+    if (!p.questions.length) box.append(el("p",{class:"empty thinking",text:"Farha is reading your command and preparing questions…"}));
+    const qs = el("div",{class:"qs"});
+    p.questions.forEach((q, k) => {
+      const id = "pq-" + p.id + "-" + k;
+      const inp = el("input",{class:"field",id,placeholder:"Your answer (or tap an option)",value:q.a||""});
+      inp.addEventListener("input", () => { q.a = inp.value; saveP(p); });
+      const opts = el("div",{class:"row"});
+      for (const o of q.options) opts.append(el("button",{class:"chip",type:"button","aria-pressed":String(q.a===o),text:o,onclick:()=>{ q.a = o; saveP(p); renderProjects(); }}));
+      qs.append(el("div",{class:"q"}, el("label",{for:id}, el("b",{text:(k+1)+". "+q.q})), opts, inp));
+    });
+    box.append(qs);
+    if (p.questions.length) box.append(el("div",{class:"row"},
+      el("button",{class:"btn hot",type:"button",text:"Start work",onclick:()=>planAndRun(p)}),
+      el("button",{class:"btn",type:"button",text:"Skip, you decide",onclick:()=>{ p.questions.forEach(q=>{ if(!q.a) q.a=""; }); planAndRun(p); }})));
+  }
+
+  if (p.steps.length) {
+    const ul = el("ul",{class:"steps"});
+    p.steps.forEach((s, k) => {
+      const d = el("details",{class:"step " + s.status,"data-step":s.id});
+      if (s.status === "doing" || (k === p.steps.length-1 && s.out && p.status !== "done")) d.open = true;
+      d.append(el("summary",{}, el("span",{class:"n",text:s.status==="done"?"✓":String(k+1)}), el("span",{class:"sttl"}, document.createTextNode(s.title), el("small",{text:s.detail})),
+        el("span",{class:"tag",text:s.status==="doing"?"working":s.status==="done"?"done":s.status==="error"?"failed":""})));
+      const out = el("div",{class:"out"}); if (s.out) rich(s.out, out); else if (s.status==="doing") out.append(el("p",{class:"empty thinking",text:"Working…"}));
+      d.append(out);
+      if (s.out && !projBusy) d.append(el("div",{class:"row",style:"padding:0 12px 12px"}, copyBtn("Copy", () => s.out),
+        el("button",{class:"btn",type:"button",text:"Redo step",onclick:async()=>{ if (projBusy) return; projBusy = true; projAbort = new AbortController(); p.status="working";
+          try { await runStep(p, k); await handoff(p); p.status = "done"; } catch (e) { p.status = "stopped"; if (!isStop(e)) note(errText(e)); }
+          finally { projBusy = false; saveP(p); renderProjects(); setCore("idle"); } }})));
+      ul.append(d);
+    });
+    box.append(ul);
+  }
+
+  if (p.final) { const h = el("div",{class:"handoff"}); h.append(el("p",{class:"hud",style:"font-size:10px;color:var(--mint)",text:"Hand-off"})); const b = el("div"); rich(p.final, b); h.append(b); box.append(h); }
+
+  const ctrl = el("div",{class:"row"});
+  if (projBusy && (p.status === "working" || p.status === "planning")) ctrl.append(el("button",{class:"btn",type:"button",style:"border-color:var(--rose);color:var(--rose)",text:"Stop",onclick:()=>{ projAbort && projAbort.abort(); }}));
+  if (!projBusy && p.status === "stopped") ctrl.append(el("button",{class:"btn hot",type:"button",text:p.steps.length ? "Resume" : "Retry",onclick:()=>{ projAbort = new AbortController(); p.steps.length ? runAll(p) : planAndRun(p); }}));
+  if (p.steps.some(s => s.out)) {
+    ctrl.append(copyBtn("Copy all", () => exportMd(p)));
+    if (downloads) ctrl.append(el("button",{class:"btn",type:"button",text:"Save as file",onclick:()=>{ downloads.save({filename: (p.title.replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-") || "project") + ".md", data: exportMd(p)}).catch(()=>{}); }}));
+  }
+  if (!projBusy) ctrl.append(delAsk
+    ? el("span",{class:"row"}, el("button",{class:"btn",type:"button",style:"border-color:var(--rose);color:var(--rose)",text:"Delete project?",onclick:()=>{ delAsk=false; delP(p); }}), el("button",{class:"btn",type:"button",text:"Keep",onclick:()=>{ delAsk=false; renderProjects(); }}))
+    : el("button",{class:"btn",type:"button",text:"Delete",onclick:()=>{ delAsk=true; renderProjects(); }}));
+  box.append(ctrl);
+
+  if (p.status === "done" && !projBusy) {
+    const f = el("form",{class:"cmd"}); const id = "chg-" + p.id;
+    const inp = el("input",{class:"field",id,placeholder:"Ask for a change: e.g. make it cheaper, add week 4, use Python","aria-label":"Change request"});
+    f.append(inp, el("button",{class:"btn hot",type:"submit",text:"Apply change"}));
+    f.addEventListener("submit", e => { e.preventDefault(); changeRequest(p, inp.value); });
+    box.append(f);
+  }
+  v.append(box);
 }
 
 /* ---------- voice out ---------- */
@@ -655,7 +895,7 @@ requestAnimationFrame(frame);
 
 /* ---------- wiring ---------- */
 for (const s of [$("taskArea"),$("msArea")]) for (const a of AREAS) s.append(el("option",{value:a,text:a}));
-for (let y=new Date().getFullYear(); y<=2035; y++) $("msYear").append(el("option",{value:String(y),text:String(y)})); $("msYear").value = "2035";
+for (let y=new Date().getFullYear(); y<=2030; y++) $("msYear").append(el("option",{value:String(y),text:String(y)})); $("msYear").value = "2030";
 $("mic").addEventListener("click", talk);
 cv.addEventListener("click", talk);
 cv.addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" ") { e.preventDefault(); talk(); } });
@@ -665,6 +905,7 @@ $("input").addEventListener("input", e => fit(e.target));
 $("input").addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } });
 $("form").addEventListener("submit", e => { e.preventDefault(); const v = $("input").value; $("input").value=""; fit($("input")); send(v,false); });
 $("planBtn").addEventListener("click", planDay);
+$("cmdForm").addEventListener("submit", e => { e.preventDefault(); const v = $("cmdText").value; $("cmdText").value = ""; newProject(v, false); });
 $("suggestBtn").addEventListener("click", suggest);
 $("reviewBtn").addEventListener("click", review);
 $("taskForm").addEventListener("submit", e => { e.preventDefault(); const t = $("taskText").value.trim(); if (!t) return; if (S.day.date!==today()) S.day={date:today(),tasks:[]};
@@ -689,8 +930,8 @@ renderAll(); setCore("idle");
   const C = window.claude;
   const offline = msg => { $("onDot").classList.add("off"); $("onTxt").textContent = "Offline"; $("banner").hidden = false; $("banner").textContent = msg; };
   if (!C || !C.use) { offline("Open Farha inside Claude (the app or claude.ai) to talk to the AI and sync your data."); return; }
-  const [s, db, user, t, d] = await Promise.all(["sample","db","user","tts","dictation"].map(n => C.use(n).catch(()=>null)));
-  sample = s; tts = t; dict = d;
+  const [s, db, user, t, d, dl] = await Promise.all(["sample","db","user","tts","dictation","downloads"].map(n => C.use(n).catch(()=>null)));
+  sample = s; tts = t; dict = d; downloads = dl; dbh = db; renderProjects();
   if (sample) { $("onTxt").textContent = "Online"; } else offline("Farha's AI isn't available in this view. Open the link in the Claude app or on claude.ai.");
   if (!dict) $("kbHint").hidden = false;
   if (tts) tts.onState(({state}) => { if (state==="speaking") setCore("speaking"); else if (coreState==="speaking") setCore("idle"); });
@@ -709,6 +950,10 @@ renderAll(); setCore("idle");
       const snap = await Promise.race([docRef.get(), new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),10000))]);
       if (snap.exists) { load(snap.data()); try { localStorage.setItem("farha.v2", JSON.stringify(S)); } catch {} renderAll(); }
       else save();
+      try { const qs = await db.collection("disha/main/projects").get(); const remote = qs.docs.map(x => x.data()).filter(Boolean);
+        if (remote.length) { const ids = new Set(remote.map(p=>p.id)); P = [...remote, ...P.filter(p=>!ids.has(p.id))].map(fixRun); P.sort((a,b)=>(b.created||0)-(a.created||0)); saveLocalP(); }
+        for (const p of P) if (!ids0(remote).has(p.id)) saveP(p);
+        if (!activeId && P[0]) activeId = P[0].id; renderProjects(); } catch {}
       $("syncTxt").textContent = "Synced"; return;
     } catch { docRef = null; }
   }

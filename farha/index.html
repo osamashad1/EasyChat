@@ -1,10 +1,10 @@
-<title>DISHA</title>
+<title>Farha AI</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* Layout: one command-center column on phones; chat left, plan + road + memory right on wide screens.
-   Colors follow DISHA's own workflow drawing: indigo = DISHA core, teal = life areas. */
+   Colors follow Farha's own workflow drawing: indigo = Farha core, teal = life areas. */
 :root{
   --bg:#f3f3fa; --surface:#ffffff; --sunk:#ebebf5; --fg:#17172e; --muted:#5d5d7a; --line:#d9d9ea;
   --core:#4338ca; --core-soft:#e5e3fb; --core-fg:#ffffff;
@@ -136,7 +136,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
   <header class="top">
     <div class="brand">
       <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--core-fg)"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="currentColor"/></svg></div>
-      <div><h1>DISHA</h1><p>Your direction, every day, until 2035</p></div>
+      <div><h1>Farha AI</h1><p>Your direction, every day, until 2035</p></div>
     </div>
     <div class="stats">
       <div class="stat"><b id="sDays">–</b><span>days to 2035</span></div>
@@ -158,7 +158,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
     <div class="col">
       <section class="panel" aria-labelledby="chatH">
         <div class="ph">
-          <h2 id="chatH">Talk to DISHA</h2>
+          <h2 id="chatH">Talk to Farha</h2>
           <span class="status" id="status">Starting…</span>
         </div>
         <div class="chips" id="areaChips" role="group" aria-label="Focus area"></div>
@@ -169,7 +169,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
           </button>
           <label for="input" class="sr" hidden>Message</label>
-          <textarea id="input" rows="1" placeholder="Ask, plan, or tell DISHA something to remember…"></textarea>
+          <textarea id="input" rows="1" placeholder="Ask, plan, or tell Farha something to remember…"></textarea>
           <button type="button" class="icon" id="speak" title="Read replies aloud" aria-label="Read replies aloud" aria-pressed="false" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
           </button>
@@ -211,7 +211,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
 
       <section class="panel" aria-labelledby="memH">
         <div class="ph">
-          <h2 id="memH">What DISHA remembers</h2>
+          <h2 id="memH">What Farha remembers</h2>
           <span class="sub" id="memCount"></span>
         </div>
         <ul class="facts" id="facts"></ul>
@@ -222,7 +222,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
         <details>
           <summary>Reset everything</summary>
           <p class="empty">This deletes your goal, tasks, milestones, memory and chat.</p>
-          <button class="btn" id="resetBtn" type="button">Yes, delete all my DISHA data</button>
+          <button class="btn" id="resetBtn" type="button">Yes, delete all my Farha data</button>
         </details>
       </section>
     </div>
@@ -298,8 +298,9 @@ function context(){
   const t = today();
   const week = S.log.filter(x => x.d >= daysAgo(6));
   return [
-    "You are DISHA, a warm, direct personal coach and command center for one person. You help across five life areas: " + AREAS.join(", ") + ". You know their long-term goal and push them toward it with small, concrete daily steps.",
-    "Today's date: " + t + ".",
+    "You are Farha AI, a warm, direct personal coach and command center for one person. You help across five life areas: " + AREAS.join(", ") + ". You know their long-term goal and push them toward it with small, concrete daily steps.",
+    "Today's date: " + t + ". Reply in English.",
+    "Current priorities: Study, Dev projects, Business and Side hustle come first. Mindset supports them.",
     "Their 2035 goal: " + (S.goal.trim() || "(not set yet; if it fits, ask them for it)"),
     "Things you remember about them:\n" + (S.facts.length ? S.facts.map(f => "- " + f.text).join("\n") : "- (nothing yet)"),
     "Road to 2035 milestones:\n" + (S.milestones.length ? S.milestones.map(m => `- [${m.done?"done":"open"}] ${m.year} ${m.area}: ${m.text}`).join("\n") : "- (none yet)"),
@@ -345,7 +346,7 @@ function renderChat(){
   if (!S.chat.length) {
     log.append(bubble({role:"ai", text: S.goal.trim()
       ? "Welcome back. Tap Plan my day for three small tasks, or tell me what's on your mind."
-      : "Hi, I'm DISHA. Start by writing your 2035 goal in the purple box above. Then tell me about your studies, the projects you're building, and your business or side hustle ideas. I'll remember the important parts and plan your days around them."}));
+      : "Hi, I'm Farha. Start by writing your 2035 goal in the purple box above. Then tell me about your studies, the projects you're building, and your business or side hustle ideas. I'll remember the important parts and plan your days around them."}));
   }
   for (const m of S.chat) log.append(bubble(m));
   log.scrollTop = log.scrollHeight;
@@ -357,7 +358,7 @@ function renderTasks(){
   const ul = $("tasks"); ul.textContent = "";
   const list = S.day.date === t ? S.day.tasks : [];
   $("planBtn").textContent = list.length ? "Re-plan" : "Plan my day";
-  if (!list.length) { ul.append(el("li",{class:"empty",text:"No tasks yet. Tap Plan my day and DISHA picks 3 small steps from your goal, milestones and memory."})); return; }
+  if (!list.length) { ul.append(el("li",{class:"empty",text:"No tasks yet. Tap Plan my day and Farha picks 3 small steps from your goal, milestones and memory."})); return; }
   list.forEach(x => {
     const id = "task-" + x.id;
     const cb = el("input",{type:"checkbox",id});
@@ -374,6 +375,7 @@ function toggleTask(x, done){
   S.log = S.log.filter(l => l.id !== x.id);
   if (done) S.log.push({id:x.id, d:today(), area:x.area, text:x.text});
   S.log = S.log.filter(l => l.d >= daysAgo(60));
+  S.updated = Date.now();
   save(); renderTasks(); renderStats();
 }
 
@@ -396,7 +398,7 @@ function renderRoad(){
 function renderFacts(){
   const ul = $("facts"); ul.textContent = "";
   $("memCount").textContent = S.facts.length + " facts";
-  if (!S.facts.length) ul.append(el("li",{class:"empty",text:"Nothing yet. DISHA saves important things you mention in chat, or add them here."}));
+  if (!S.facts.length) ul.append(el("li",{class:"empty",text:"Nothing yet. Farha saves important things you mention in chat, or add them here."}));
   for (const f of S.facts) ul.append(el("li",{class:"fact"}, el("span",{text:f.text}),
     el("button",{class:"x",type:"button","aria-label":"Forget this",text:"×",onclick:()=>{S.facts=S.facts.filter(y=>y!==f);save();renderFacts();}})));
 }
@@ -406,11 +408,11 @@ function renderAll(){ renderStats(); renderGoal(); renderChips(); renderChat(); 
 /* ---------- AI ---------- */
 function errText(e){
   const c = e && e.code;
-  if (c === "not_granted") return "Claude access was declined for this page. Reload the page and allow it to use DISHA's AI.";
+  if (c === "not_granted") return "Claude access was declined for this page. Reload the page and allow it to use Farha's AI.";
   if (c === "rate_limited") return "Too many requests right now. Wait a minute, then try again.";
-  return "DISHA couldn't answer" + (c ? " (" + c + ")" : "") + ". Try again in a moment.";
+  return "Farha couldn't answer" + (c ? " (" + c + ")" : "") + ". Try again in a moment.";
 }
-function needAI(){ if (!sample) { note("DISHA's AI works when this page is opened in Claude. Open the link in the Claude app or claude.ai."); return false; } return true; }
+function needAI(){ if (!sample) { note("Farha's AI works when this page is opened in Claude. Open the link in the Claude app or claude.ai."); return false; } return true; }
 function note(text){ S.chat.push({role:"note",text}); trimChat(); save(); renderChat(); }
 function trimChat(){ if (S.chat.length > 40) S.chat = S.chat.slice(-40); }
 function addFacts(list){
@@ -547,10 +549,10 @@ renderAll();
 /* ---------- capabilities ---------- */
 (async () => {
   const C = window.claude;
-  if (!C || !C.use) { setStatus("Saved on this device"); $("banner").hidden = false; $("banner").textContent = "Open this page inside Claude (the app or claude.ai) to talk to DISHA's AI and sync your data."; return; }
+  if (!C || !C.use) { setStatus("Saved on this device"); $("banner").hidden = false; $("banner").textContent = "Open this page inside Claude (the app or claude.ai) to talk to Farha's AI and sync your data."; return; }
   const [s, db, user, t, d] = await Promise.all(["sample","db","user","tts","dictation"].map(n => C.use(n).catch(() => null)));
   sample = s; tts = t; dict = d;
-  if (!sample) { $("banner").hidden = false; $("banner").textContent = "DISHA's AI isn't available in this view. Open the page in the Claude app or on claude.ai to chat, plan your day and run reviews."; }
+  if (!sample) { $("banner").hidden = false; $("banner").textContent = "Farha's AI isn't available in this view. Open the page in the Claude app or on claude.ai to chat, plan your day and run reviews."; }
   if (tts) { $("speak").hidden = false; renderChat(); }
   if (dict) {
     $("mic").hidden = false;
@@ -562,7 +564,7 @@ renderAll();
     try {
       const id = await user.id();
       if (id) {
-        docRef = db.doc("data/users/" + id + "/disha");
+        docRef = db.doc("disha/main");
         const snap = await Promise.race([docRef.get(), new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 10000))]);
         if (snap.exists) { const local = JSON.stringify(S); load(snap.data()); try { localStorage.setItem("disha.v1", JSON.stringify(S)); } catch {} if (local !== JSON.stringify(S)) renderAll(); setStatus("Synced to your account"); }
         else { save(); setStatus("Synced to your account"); }

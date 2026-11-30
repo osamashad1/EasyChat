@@ -33,6 +33,64 @@ def log(msg):
     print(msg, flush=True)
 
 
+# Major NRW cities with their centres, for NRW-wide searches and home locations set on the page
+NRW_CITIES = {
+    "Aachen": (50.7753, 6.0839), "Bielefeld": (52.0302, 8.5325), "Bochum": (51.4818, 7.2162), "Bonn": (50.7374, 7.0982),
+    "Bottrop": (51.5236, 6.9285), "Dortmund": (51.5136, 7.4653), "Duisburg": (51.4344, 6.7623), "Düsseldorf": (51.2277, 6.7735),
+    "Essen": (51.4556, 7.0116), "Gelsenkirchen": (51.5177, 7.0857), "Gütersloh": (51.9069, 8.3785), "Hagen": (51.3671, 7.4633),
+    "Hamm": (51.6739, 7.8150), "Herne": (51.5369, 7.2009), "Kamp-Lintfort": (51.5016, 6.5459), "Kleve": (51.7891, 6.1388),
+    "Köln": (50.9375, 6.9603), "Krefeld": (51.3388, 6.5853), "Leverkusen": (51.0459, 7.0192), "Moers": (51.4516, 6.6408),
+    "Mönchengladbach": (51.1805, 6.4428), "Mülheim an der Ruhr": (51.4275, 6.8825), "Münster": (51.9607, 7.6261),
+    "Neuss": (51.2042, 6.6879), "Oberhausen": (51.4963, 6.8638), "Paderborn": (51.7189, 8.7575), "Recklinghausen": (51.6141, 7.1979),
+    "Siegen": (50.8748, 8.0243), "Solingen": (51.1652, 7.0671), "Wuppertal": (51.2562, 7.1508),
+}
+STUDENT_KW = ["Werkstudent Logistik", "Werkstudent Supply Chain", "Werkstudent Operations", "Werkstudent IT Support",
+              "Werkstudent Marketing", "Working Student", "Praktikum Logistik", "Internship Logistics"]
+PARTTIME_KW = ["Lager", "Logistik", "Kommissionierer", "Aushilfe", "Minijob", "Customer Service English"]
+SHIFT_KW = ["Lager", "Logistik", "Kommissionierer", "Paket", "Sortierung", "Produktionshelfer"]
+ENGLISH_KW = ["Working Student", "English speaking", "Werkstudent Logistik", "Lagerhelfer Englisch"]
+
+
+def apply_settings(cfg, s):
+    """Rebuild the searches from the settings someone chose on the Job Finder page."""
+    home_wo = str(s.get("homeWo") or s.get("homeName") or "Duisburg")
+    radius = int(s.get("radiusKm") or 30)
+    types = set(s.get("jobTypes") or ["werkstudent", "minijob", "parttime", "shifts", "internship"])
+    extra = [k for k in (s.get("extraKeywords") or []) if isinstance(k, str) and k.strip()][:10]
+    if s.get("homeLat") is not None and s.get("homeLon") is not None:
+        cfg["home"] = {"lat": float(s["homeLat"]), "lon": float(s["homeLon"])}
+    searches = []
+    if types & {"werkstudent", "internship"}:
+        offers = ["internship_or_working_student"] + (["job"] if "werkstudent" in types else [])
+        searches.append({"where": home_wo, "radius_km": radius, "offer_types": offers, "keywords": STUDENT_KW + extra})
+    if types & {"minijob", "parttime"}:
+        hours = [h for h, t in (("part_time", "parttime"), ("minijob", "minijob")) if t in types]
+        searches.append({"where": home_wo, "radius_km": radius, "offer_types": ["job"], "hours": hours, "keywords": PARTTIME_KW + extra})
+    if "shifts" in types:
+        searches.append({"where": home_wo, "radius_km": radius, "offer_types": ["job"], "hours": ["shifts"], "keywords": SHIFT_KW + extra})
+    if s.get("nrwWide"):
+        hl = cfg.get("home")
+        for city, (lat, lon) in NRW_CITIES.items():
+            if hl and _km((hl["lat"], hl["lon"]), (lat, lon)) < radius:
+                continue  # already covered by the home search
+            searches.append({"where": city, "radius_km": 20, "offer_types": ["job", "internship_or_working_student"], "keywords": ENGLISH_KW + extra})
+    if s.get("homeOffice", True):
+        searches.append({"where": "", "offer_types": ["job", "internship_or_working_student"], "hours": ["home_office"],
+                         "keywords": ["Working Student", "Werkstudent Marketing", "Customer Support English"] + extra})
+    cfg.setdefault("arbeitsagentur", {})["searches"] = searches
+    cfg.setdefault("arbeitnow", {"max_pages": 5})["regions"] = list(NRW_CITIES) + ["Cologne", "Dusseldorf", "Nordrhein-Westfalen", "North Rhine-Westphalia"]
+    lim = cfg.setdefault("limits", {})
+    lim["report_max"] = max(lim.get("report_max", 60), 120 if s.get("nrwWide") else 60)
+    return cfg
+
+
+def _km(a, b):
+    import math
+    (la1, lo1), (la2, lo2) = [(math.radians(x), math.radians(y)) for x, y in (a, b)]
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(h))
+
+
 def load_config(path):
     path = Path(path).resolve()
     cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -75,7 +133,7 @@ def prescreen(cfg, jobs, seen):
         rules.prescreen(j)
     keep = [j for j in new
             if j["pre"]["score"] >= limits.get("min_prescore", 45)
-            and not j["pre"]["senior"] and not j["pre"]["german_required"]]
+            and not j["pre"]["senior"] and not j["pre"]["german_required"] and j["pre"].get("in_germany", True)]
     keep.sort(key=lambda j: (-j["pre"]["score"], j.get("distance_km") or 0))
     # One advert per company + title (chains post the same job for every branch)
     groups = {}
@@ -187,7 +245,7 @@ def write_outputs(cfg, ranked, advisor, stats):
             "title": j["title"], "company": j["company"], "location": j["location"],
             "url": j["url"], "posted": j["posted"], "source": j["source"],
             "distance_km": j.get("distance_km"), "remote": j["remote"],
-            "lat": j.get("lat"), "lon": j.get("lon"),
+            "lat": j.get("lat"), "lon": j.get("lon"), "startsNow": j["pre"].get("starts_now", False),
             **({"applyUrl": j["applyUrl"], "applyVia": j.get("applyVia", "")} if j.get("applyUrl") else {}),
             "language": j["pre"]["language"], "student_type": j["pre"]["student_type"],
             "prescore": j["pre"]["score"], "other_locations": len(j.get("other_locations") or []),
@@ -277,9 +335,12 @@ def main():
     ap.add_argument("--config", required=True, help="path to your agent-profile.yml")
     ap.add_argument("--no-ai", action="store_true", help="rules only, no Claude calls (free)")
     ap.add_argument("--reset", action="store_true", help="forget previously seen jobs")
+    ap.add_argument("--settings", help="JSON settings from the Job Finder page (home, radius, NRW-wide, job types)")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
+    if args.settings and Path(args.settings).exists():
+        apply_settings(cfg, json.loads(Path(args.settings).read_text(encoding="utf-8")))
     cfg["_out"].mkdir(parents=True, exist_ok=True)
     seen_path = cfg["_out"] / "seen.json"
     seen = set() if args.reset or not seen_path.exists() else set(json.loads(seen_path.read_text()))

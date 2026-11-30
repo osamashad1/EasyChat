@@ -133,6 +133,7 @@ ul.gaps { color: var(--warn) }
       <button role="tab" id="tab-jobs" aria-selected="true">Jobs</button>
       <button role="tab" id="tab-profile" aria-selected="false">My profile</button>
       <button role="tab" id="tab-add" aria-selected="false">Add a job</button>
+      <button role="tab" id="tab-settings" aria-selected="false">Search settings</button>
     </div>
     </div>
   </header>
@@ -146,6 +147,7 @@ ul.gaps { color: var(--warn) }
         <option value="distance">Nearest first</option>
         <option value="score">Best match</option>
         <option value="date">Newest</option>
+        <option value="fastest">Fastest hire</option>
       </select>
     </div>
     <div class="row">
@@ -159,6 +161,7 @@ ul.gaps { color: var(--warn) }
       </select>
       <label class="check"><input type="checkbox" id="english"> English OK / no German required</label>
       <label class="check"><input type="checkbox" id="shiftonly"> Shift jobs only</label>
+      <label class="check"><input type="checkbox" id="startnow"> Can start now</label>
       <label class="check"><input type="checkbox" id="emailonly"> One-click (email) jobs only</label>
     </div>
     <div class="list" id="list"></div>
@@ -182,6 +185,35 @@ ul.gaps { color: var(--warn) }
     <div class="field"><label for="p-prefs">What I'm looking for</label><textarea id="p-prefs" rows="6"></textarea></div>
     <div class="row"><button class="btn primary" id="p-save">Save profile</button><span class="saved" id="p-saved" aria-live="polite"></span>
       <button class="btn" id="cv-download" hidden>Download my CV (PDF)</button></div>
+  </section>
+
+  <section id="view-settings" class="panel" hidden aria-label="Search settings">
+    <div>
+      <h2>Where and what to search</h2>
+      <p class="muted small">The daily search (every morning at 6:43) and "Find new jobs now" use these settings. Anyone using this page can set their own.</p>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="s-home">Home location (anywhere in NRW)</label><select id="s-home" style="width:100%"></select></div>
+      <div class="field"><label for="s-wo">Exact postcode or district (optional)</label><input type="text" id="s-wo" placeholder="e.g. 47057 Duisburg or 50667 Köln"></div>
+      <div class="field"><label for="s-radius">Search radius around home</label>
+        <select id="s-radius" style="width:100%"><option value="10">10 km</option><option value="20">20 km</option><option value="30">30 km</option>
+          <option value="40">40 km</option><option value="50">50 km</option><option value="80">80 km</option></select></div>
+      <div class="field"><label for="s-kw">Extra search words (comma-separated, optional)</label><input type="text" id="s-kw" placeholder="e.g. Amazon, Versand, Customer Service"></div>
+    </div>
+    <div class="field"><label>Job types</label>
+      <div class="row">
+        <label class="check"><input type="checkbox" class="s-type" value="werkstudent"> Working student</label>
+        <label class="check"><input type="checkbox" class="s-type" value="internship"> Internship</label>
+        <label class="check"><input type="checkbox" class="s-type" value="minijob"> Minijob</label>
+        <label class="check"><input type="checkbox" class="s-type" value="parttime"> Part-time</label>
+        <label class="check"><input type="checkbox" class="s-type" value="shifts"> Shift, night and weekend work</label>
+      </div></div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="s-nrw"> Also search all big NRW cities (Köln, Dortmund, Münster, Bielefeld, Aachen …)</label>
+      <label class="check"><input type="checkbox" id="s-ho"> Include home-office jobs anywhere in Germany</label>
+    </div>
+    <div class="row"><button class="btn primary" id="s-save">Save settings</button><button class="btn go" id="s-save-search" hidden>Save and search now</button>
+      <span class="saved" id="s-saved" aria-live="polite"></span></div>
   </section>
 
   <section id="view-add" class="panel" hidden aria-label="Add a job">
@@ -221,8 +253,10 @@ ul.gaps { color: var(--warn) }
   ];
   const state = { jobs: [], profile: null, meta: null, filter: "todo", q: "", sort: "score", english: false,
                   selected: new Set(), open: new Set(), busy: new Set(), loaded: false,
-                  emailOnly: false, shiftOnly: false, compose: new Set(), drafts: {}, sending: new Set() };
+                  emailOnly: false, shiftOnly: false, startNow: false, kitDrafts: {}, settings: null, compose: new Set(), drafts: {}, sending: new Set() };
   const SHIFT_RX = /schicht|shift|nachtarbeit|frühsortierung|spätschicht|nachtschicht|abendsortierung|wochenende|samstag|weekend|night|evening|abend/i;
+  const START_RX = /ab sofort|sofort|nächstmöglichen|naechstmoeglichen|immediately|asap|as soon as possible|start now/i;
+  const startsNow = (j) => j.startsNow === true || START_RX.test(str(j.description).slice(0, 5000));
   const isShift = (j) => SHIFT_RX.test(str(j.title) + " " + str(j.description).slice(0, 4000));
   const englishOk = (j) => j.langReq ? j.englishFriendly === true : (j.language === "en" || j.english_ok === true);
   let db = null, sample = null, downloads = null, mcp = null;
@@ -299,7 +333,7 @@ ul.gaps { color: var(--warn) }
   }
 
   // ---------- tabs
-  const VIEWS = ["jobs", "profile", "add"];
+  const VIEWS = ["jobs", "profile", "add", "settings"];
   function showTab(name) {
     for (const v of VIEWS) { $("tab-" + v).setAttribute("aria-selected", String(v === name)); $("view-" + v).hidden = v !== name; }
     $("selbar").hidden = name !== "jobs" || state.selected.size === 0;
@@ -320,6 +354,7 @@ ul.gaps { color: var(--warn) }
       if (!["todo", "all"].includes(state.filter) && s !== state.filter) return false;
       if (state.english && !englishOk(j)) return false;
       if (state.shiftOnly && !isShift(j)) return false;
+      if (state.startNow && !startsNow(j)) return false;
       if (state.emailOnly && !jobEmails(j).length) return false;
       if (state.radius) { const d = distOf(j); if (d == null ? !j.remote : d > state.radius) return false; }
       if (q && !(str(j.title) + " " + str(j.company) + " " + str(j.location)).toLowerCase().includes(q)) return false;
@@ -329,6 +364,7 @@ ul.gaps { color: var(--warn) }
       score: (a, b) => score(b) - score(a),
       distance: (a, b) => (distOf(a) ?? 9999) - (distOf(b) ?? 9999) || score(b) - score(a),
       date: (a, b) => str(b.posted).localeCompare(str(a.posted)),
+      fastest: (a, b) => fastKey(a) - fastKey(b),
     }[state.sort];
     return list.sort(by);
   }
@@ -341,6 +377,16 @@ ul.gaps { color: var(--warn) }
   $("english").addEventListener("change", (e) => { state.english = e.target.checked; render(); });
   $("emailonly").addEventListener("change", (e) => { state.emailOnly = e.target.checked; render(); });
   $("shiftonly").addEventListener("change", (e) => { state.shiftOnly = e.target.checked; render(); });
+  $("startnow").addEventListener("change", (e) => { state.startNow = e.target.checked; render(); });
+  // Fastest hire: can start now, English OK, short simple roles, close by, already prepared
+  function fastKey(j) {
+    let k = (distOf(j) ?? 80);
+    if (startsNow(j)) k -= 40;
+    if (englishOk(j)) k -= 20;
+    if (/minijob|aushilfe|helfer|lager|kommission|sortier|reinigung/i.test(str(j.title))) k -= 15;
+    if (j.kit) k -= 10;
+    return k;
+  }
 
   // ---------- render
   function render() {
@@ -381,6 +427,7 @@ ul.gaps { color: var(--warn) }
     else if (j.language === "en") chips.push(["English posting", "good"]);
     else if (j.language === "de") chips.push(["German posting", ""]);
     if (isShift(j)) chips.push(["Shift work", ""]);
+    if (startsNow(j)) chips.push(["Starts now", "good"]);
     if (j.closed) chips.unshift(["Ad closed", "warn"]);
     if (j.student_type) chips.push(["Student-friendly", ""]);
     if (j.remote) chips.push(["Home office", ""]);
@@ -448,6 +495,35 @@ ul.gaps { color: var(--warn) }
     return el("div", { class: "block" }, el("div", { class: "bar" }, el("h4", { text: title }), btn), el("pre", { text }));
   }
 
+  // Editable text: drafts survive re-renders until saved
+  function editBlock(j, title, path, value, rows) {
+    const drafts = state.kitDrafts[j.id] || (state.kitDrafts[j.id] = {});
+    const cur = drafts[path] ?? str(value);
+    const ta = el("textarea", { rows: String(rows || 6), "aria-label": title, oninput: (e) => { drafts[path] = e.target.value; status.textContent = "Not saved yet"; } });
+    ta.value = cur;
+    const status = el("span", { class: "small muted", text: drafts[path] != null && drafts[path] !== str(value) ? "Not saved yet" : "" });
+    const copyBtn = el("button", { class: "btn", text: "Copy" });
+    copyBtn.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(ta.value); copyBtn.textContent = "Copied"; setTimeout(() => (copyBtn.textContent = "Copy"), 1400); }
+      catch { ta.select(); copyBtn.textContent = "Press Ctrl+C"; }
+    });
+    const saveBtn = el("button", { class: "btn", text: "Save" });
+    saveBtn.addEventListener("click", async () => {
+      const v = ta.value;
+      // Send the whole kit (not a nested patch) so no other text can be lost
+      const kit = { ...(j.kit || {}) };
+      if (path.startsWith("answers.")) kit.answers = { ...(kit.answers || {}), [path.slice(8)]: v }; else kit[path] = v;
+      const editedAt = new Date().toISOString().slice(0, 10);
+      try {
+        await db.doc("jobs/" + j.id).update({ kit, editedAt });
+        j.kit = kit; j.editedAt = editedAt;
+        delete drafts[path];
+        status.textContent = "Saved";
+      } catch { status.textContent = "Couldn't save. Try again."; }
+    });
+    return el("div", { class: "block" }, el("div", { class: "bar" }, el("h4", { text: title }), el("div", { class: "row" }, status, saveBtn, copyBtn)), ta);
+  }
+
   function kitView(j) {
     const k = j.kit || {};
     const p = state.profile || {};
@@ -462,11 +538,13 @@ ul.gaps { color: var(--warn) }
         el("li", { text: "Or let Claude fill the form for you: put the job in the Apply queue and follow the steps there." }),
         el("li", { text: "When it's sent, press Mark applied." })),
       emails.length ? block("Send to (email)", emails.join("\n")) : null,
-      block("Email subject", k.email_subject),
-      block("Email / message text", k.email_body),
-      block("Cover letter", k.cover_letter),
-      el("div", { class: "qa" }, el("h4", { text: "Answers for application forms" }),
-        QA.filter(([, v]) => v).map(([q, v]) => el("div", null, el("b", { text: q }), str(v)))),
+      el("p", { class: "small", text: "Everything below was written by Claude. Change anything you like and press Save next to it." }),
+      editBlock(j, "Email subject", "email_subject", k.email_subject, 2),
+      editBlock(j, "Email / message text", "email_body", k.email_body, 6),
+      editBlock(j, "Cover letter", "cover_letter", k.cover_letter, 14),
+      el("h4", { text: "Answers for application forms" }),
+      ...[["Why this job", "why_this_job"], ["Availability", "availability"], ["Earliest start", "start_date"], ["Salary expectation", "salary_expectation"],
+          ["German level", "german_level"], ["Work permit", "work_permit"]].map(([q, key]) => editBlock(j, q, "answers." + key, ans[key], 2)),
       block("Your contact details", [p.name, p.email, p.phone, p.city, p.linkedin].filter(Boolean).join("\n")),
       el("div", { class: "actions" },
         (safeUrl(j.applyUrl) || safeUrl(j.url)) ? el("a", { class: "btn go", href: safeUrl(j.applyUrl) || safeUrl(j.url), target: "_blank", rel: "noopener",
@@ -788,6 +866,55 @@ ${str(j.description, 7000) || "(No description available. Judge from the title a
   }
   $("cv-download").addEventListener("click", downloadCv);
 
+  // ---------- search settings
+  const NRW = { "Aachen": [50.7753, 6.0839], "Bielefeld": [52.0302, 8.5325], "Bochum": [51.4818, 7.2162], "Bonn": [50.7374, 7.0982],
+    "Bottrop": [51.5236, 6.9285], "Dortmund": [51.5136, 7.4653], "Duisburg": [51.4344, 6.7623], "Düsseldorf": [51.2277, 6.7735],
+    "Essen": [51.4556, 7.0116], "Gelsenkirchen": [51.5177, 7.0857], "Gütersloh": [51.9069, 8.3785], "Hagen": [51.3671, 7.4633],
+    "Hamm": [51.6739, 7.815], "Herne": [51.5369, 7.2009], "Kamp-Lintfort": [51.5016, 6.5459], "Kleve": [51.7891, 6.1388],
+    "Köln": [50.9375, 6.9603], "Krefeld": [51.3388, 6.5853], "Leverkusen": [51.0459, 7.0192], "Moers": [51.4516, 6.6408],
+    "Mönchengladbach": [51.1805, 6.4428], "Mülheim an der Ruhr": [51.4275, 6.8825], "Münster": [51.9607, 7.6261],
+    "Neuss": [51.2042, 6.6879], "Oberhausen": [51.4963, 6.8638], "Paderborn": [51.7189, 8.7575], "Recklinghausen": [51.6141, 7.1979],
+    "Siegen": [50.8748, 8.0243], "Solingen": [51.1652, 7.0671], "Wuppertal": [51.2562, 7.1508] };
+  const DEFAULT_SETTINGS = { homeName: "Home (47057 Duisburg)", homeWo: "47057 Duisburg", homeLat: 51.4265, homeLon: 6.7837, radiusKm: 30,
+    nrwWide: true, homeOffice: true, jobTypes: ["werkstudent", "internship", "minijob", "parttime", "shifts"], extraKeywords: [] };
+  $("s-home").append(el("option", { value: "__home", text: DEFAULT_SETTINGS.homeName }));
+  for (const c of Object.keys(NRW)) $("s-home").append(el("option", { value: c, text: c }));
+  // A new city clears the old postcode, so the search follows the city
+  $("s-home").addEventListener("change", (e) => { $("s-wo").value = e.target.value === "__home" ? DEFAULT_SETTINGS.homeWo : ""; });
+  function fillSettings() {
+    const st = { ...DEFAULT_SETTINGS, ...(state.settings || {}) };
+    $("s-home").value = NRW[st.homeName] ? st.homeName : "__home";
+    $("s-wo").value = st.homeWo && st.homeWo !== st.homeName && st.homeWo !== "47057 Duisburg" ? st.homeWo : (NRW[st.homeName] ? "" : st.homeWo);
+    $("s-radius").value = String(st.radiusKm);
+    $("s-nrw").checked = !!st.nrwWide; $("s-ho").checked = st.homeOffice !== false;
+    document.querySelectorAll(".s-type").forEach((c) => (c.checked = (st.jobTypes || []).includes(c.value)));
+    $("s-kw").value = (st.extraKeywords || []).join(", ");
+    // Distances follow the chosen home
+    PLACES.home = [NRW[st.homeName] ? st.homeName : st.homeName || DEFAULT_SETTINGS.homeName, st.homeLat, st.homeLon];
+    const opt = $("from").querySelector('option[value="home"]'); if (opt) opt.textContent = "Home (" + str(st.homeWo || st.homeName) + ")";
+  }
+  function readSettings() {
+    const city = $("s-home").value, wo = $("s-wo").value.trim();
+    const base = city === "__home" ? { homeName: DEFAULT_SETTINGS.homeName, homeLat: DEFAULT_SETTINGS.homeLat, homeLon: DEFAULT_SETTINGS.homeLon, homeWo: wo || DEFAULT_SETTINGS.homeWo }
+                                   : { homeName: city, homeLat: NRW[city][0], homeLon: NRW[city][1], homeWo: wo || city };
+    const types = [...document.querySelectorAll(".s-type")].filter((c) => c.checked).map((c) => c.value);
+    return { ...base, radiusKm: Number($("s-radius").value) || 30, nrwWide: $("s-nrw").checked, homeOffice: $("s-ho").checked,
+      jobTypes: types.length ? types : DEFAULT_SETTINGS.jobTypes,
+      extraKeywords: $("s-kw").value.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10), updatedAt: new Date().toISOString().slice(0, 10) };
+  }
+  async function saveSettings(andSearch) {
+    if (!db) return;
+    const st = readSettings();
+    $("s-saved").textContent = "Saving…";
+    try {
+      await db.doc("meta/settings").set(st); state.settings = st; fillSettings(); render();
+      $("s-saved").textContent = andSearch ? "Saved. Starting the search…" : "Saved. The next search uses these settings.";
+      if (andSearch) { await refreshJobs(); $("s-saved").textContent = "Saved. Searching now; new jobs appear in about 3–5 minutes."; }
+    } catch { $("s-saved").textContent = "Couldn't save. Try again."; }
+  }
+  $("s-save").addEventListener("click", () => saveSettings(false));
+  $("s-save-search").addEventListener("click", () => saveSettings(true));
+
   // ---------- add a job
   $("a-save").addEventListener("click", async () => {
     const title = $("a-title").value.trim(), desc = $("a-desc").value.trim();
@@ -825,6 +952,8 @@ ${str(j.description, 7000) || "(No description available. Judge from the title a
       render();
     }, () => { clearTimeout(timer); state.loaded = true; notice("Your jobs couldn't be loaded. Reload the page to try again."); render(); });
     db.doc("meta/run").onSnapshot((d) => { state.meta = d.exists ? d.data() : null; render(); }, () => {});
+    db.doc("meta/settings").onSnapshot((d) => { state.settings = d.exists ? d.data() : null; fillSettings(); render(); }, () => {});
+    $("s-save-search").hidden = !mcp;
     db.doc("profile/me").onSnapshot((d) => { state.profile = d.exists ? d.data() : {}; fillProfile(); }, () => {});
   })();
 })();

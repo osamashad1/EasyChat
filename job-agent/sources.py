@@ -106,6 +106,7 @@ def arbeitsagentur(searches, days=21, size=50, log=print, home=None):
                         "description": "",
                         "job_type": j.get("stellenangebotsart", ""),
                         "remote": bool(j.get("homeofficemoeglich")),
+                        "start_from": (j.get("eintrittszeitraum") or {}).get("von", ""),
                         "raw_flags": {
                             "minijob": bool(j.get("istGeringfuegigeBeschaeftigung")),
                             "full_time_only": bool(j.get("arbeitszeitVollzeit")) and not any(

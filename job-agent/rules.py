@@ -82,7 +82,14 @@ def prescreen(job):
         pass
     if job.get("distance_km") is not None:
         score -= min(15, max(0, (job["distance_km"] - 20) // 5))
+    starts_now = bool(re.search(r"ab sofort|sofort|nächstmöglichen|naechstmoeglichen|immediately|asap|as soon as possible|start now|starting now", low))
+    if job.get("start_from"):
+        try:
+            starts_now = starts_now or (dt.date.fromisoformat(job["start_from"][:10]) - dt.date.today()).days <= 14
+        except ValueError:
+            pass
     job["pre"] = {
+        "starts_now": starts_now,
         "score": max(0, min(100, score)),
         "language": lang,
         "german_required": german_required and not german_ok,

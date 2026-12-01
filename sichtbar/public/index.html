@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sichtbar</title>
+<style>
+:root{--bg:#ffe3dc;--ink:#1a1817;--mute:#5b4f4a;--card:#fff6f2;--line:#e3c3b8;--teal:#0d7680;--claret:#990f3d;--amber:#b26b00}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1512;--ink:#f3e9e4;--mute:#bfb0a8;--card:#271d19;--line:#4a3a33;--teal:#4fc1c6;--claret:#ff6f91;--amber:#f0a830}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px max(4vw,16px) 60px}
+h1{font-size:34px;line-height:1.05;margin:0 0 4px;letter-spacing:-.02em}
+h2{font-size:21px;margin:0 0 12px}
+.sub{color:var(--mute);margin:0 0 18px}
+.banner{background:var(--amber);color:#fff;padding:8px 12px;border-radius:4px;font-weight:600;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:22px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px system-ui;padding:9px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.langs{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px}.langs label{display:flex;gap:4px;align-items:center;margin:0;font-weight:400}.langs input{width:auto}
+button{font:600 15px system-ui;padding:9px 14px;border-radius:4px;border:1px solid var(--teal);background:var(--teal);color:#fff;cursor:pointer;min-height:40px}
+button.ghost{background:transparent;color:var(--teal)}
+button:disabled{opacity:.5;cursor:wait}
+.err{color:var(--claret);font-size:14px;min-height:20px}
+.biz{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:center}
+.biz:first-child{border-top:0}
+.biz h3{margin:0;font-size:18px}
+.biz .m{font-size:14px;color:var(--mute)}
+.score{font-size:30px;font-weight:800;line-height:1;text-align:right}
+.score small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+.acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.acts select{width:auto;padding:7px}
+.prog{font-size:14px;color:var(--teal);font-weight:600}
+.good{color:var(--teal)}.mid{color:var(--amber)}.bad{color:var(--claret)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 20px;font-size:14px}
+.steps div{border-top:3px solid var(--teal);padding-top:8px}.steps b{display:block}
+@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Sichtbar</h1>
+  <p class="sub">The AI asks ChatGPT-style questions like a customer, checks the website, and writes every fix. You send the report.</p>
+  <div id="demo" class="banner" hidden>DEMO mode: no API key found, so results are made up. Set ANTHROPIC_API_KEY for real checks.</div>
+
+  <div id="login" class="card" hidden>
+    <h2>Sign in</h2>
+    <label for="tok">Admin token</label>
+    <input id="tok" type="password" autocomplete="current-password">
+    <p><button id="tokBtn">Open dashboard</button></p>
+    <div class="err" id="loginErr"></div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="steps">
+      <div><b>1 · Add business</b>Name, city, website. 1 minute.</div>
+      <div><b>2 · Free mini-check</b>5 questions. Shows the owner the problem.</div>
+      <div><b>3 · Full report</b>15 questions plus every fix written.</div>
+      <div><b>4 · Monthly care</b>Automatic re-test every 30 days.</div>
+    </div>
+    <div class="grid">
+      <form class="card" id="form">
+        <h2>Add a business</h2>
+        <label for="name">Business name *</label><input id="name" required>
+        <div class="row2">
+          <div><label for="city">City *</label><input id="city" required value="Duisburg"></div>
+          <div><label for="district">District</label><input id="district" placeholder="e.g. Hochfeld"></div>
+        </div>
+        <label for="category">Type</label><select id="category"></select>
+        <label for="specialty">Speciality (what customers search for)</label><input id="specialty" placeholder="e.g. Bangladeshi, Arabic-speaking dentist">
+        <label for="website">Website</label><input id="website" placeholder="example.de">
+        <label for="address">Street and number</label><input id="address">
+        <div class="row2">
+          <div><label for="postcode">Postcode</label><input id="postcode" inputmode="numeric"></div>
+          <div><label for="phone">Phone</label><input id="phone" inputmode="tel"></div>
+        </div>
+        <label for="hours">Opening hours</label><input id="hours" placeholder="Mo-Su 12:00-23:00">
+        <label for="owner_lang">Owner's language (for the summary)</label>
+        <select id="owner_lang"><option value="en">English</option><option value="de">German</option><option value="bn">Bangla</option><option value="ar">Arabic</option><option value="tr">Turkish</option><option value="ur">Urdu</option><option value="hi">Hindi</option></select>
+        <label>Customers also ask in</label>
+        <div class="langs" id="clangs"></div>
+        <p><button type="submit">Add business</button></p>
+        <div class="err" id="formErr"></div>
+      </form>
+      <section class="card">
+        <h2>Businesses</h2>
+        <div id="list"><p class="sub">No businesses yet. Add one on the left, then run a free mini-check.</p></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let token = "";
+try { token = sessionStorage.getItem("sichtbar_token") || ""; } catch {}
+const polling = new Set();
+
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { "content-type": "application/json", "x-admin-token": token }, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { showLogin("Wrong token."); throw new Error("401"); }
+  if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+  return data;
+}
+
+function showLogin(msg) { $("app").hidden = true; $("login").hidden = false; $("loginErr").textContent = msg || ""; }
+
+async function boot() {
+  if (!token) return showLogin();
+  try {
+    const s = await api("GET", "/api/status");
+    $("demo").hidden = !s.demo;
+    $("category").innerHTML = Object.entries(s.categories).map(([k, v]) => `<option value="${esc(k)}">${esc(v.label)}</option>`).join("");
+    $("clangs").innerHTML = [["bn","Bangla"],["ar","Arabic"],["tr","Turkish"],["ur","Urdu"],["hi","Hindi"]].map(([k,v]) => `<label><input type="checkbox" value="${k}"> ${v}</label>`).join("");
+    $("login").hidden = true; $("app").hidden = false;
+    load();
+  } catch (e) { if (e.message !== "401") showLogin(e.message); }
+}
+
+$("tokBtn").onclick = () => { token = $("tok").value.trim(); try { sessionStorage.setItem("sichtbar_token", token); } catch {} boot(); };
+
+$("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("formErr").textContent = "";
+  const v = (id) => $(id).value;
+  try {
+    await api("POST", "/api/clients", {
+      name: v("name"), city: v("city"), district: v("district"), category: v("category"), specialty: v("specialty"),
+      website: v("website"), address: v("address"), postcode: v("postcode"), phone: v("phone"), hours: v("hours"),
+      owner_lang: v("owner_lang"), customer_langs: [...document.querySelectorAll("#clangs input:checked")].map((i) => i.value),
+    });
+    ["name","district","specialty","website","address","postcode","phone","hours"].forEach((id) => ($(id).value = ""));
+    load();
+  } catch (e) { $("formErr").textContent = e.message; }
+});
+
+const tone = (s) => (s >= 70 ? "good" : s >= 40 ? "mid" : "bad");
+
+async function load() {
+  const list = await api("GET", "/api/clients");
+  if (!list.length) return;
+  $("list").innerHTML = list.map((c) => {
+    const r = c.last_run;
+    const running = r && r.status === "running";
+    const score = r && r.status === "done" && r.scores ? `<div class="score ${tone(r.scores.overall)}">${r.scores.overall}<small>${r.mentioned}/${r.asked} answers${r.demo ? " · demo" : ""}</small></div>` : `<div class="score"><small>not checked</small></div>`;
+    const status = running ? `<span class="prog">${esc(r.progress || "Working")}…</span>`
+      : r && r.status === "failed" ? `<span class="bad">Check failed. Try again.</span>`
+      : r && r.status === "done" ? `<a href="/r/${esc(r.share)}" target="_blank" rel="noopener">Open ${r.kind === "mini" ? "mini-check" : "full report"}</a>` : "";
+    if (running) poll(r.id);
+    return `<div class="biz"><div><h3>${esc(c.name)}</h3><div class="m">${esc([c.specialty, c.district, c.city].filter(Boolean).join(" · "))}${c.website ? " · " + esc(c.website) : ""}</div></div>${score}
+      <div class="acts">
+        <button class="ghost" data-run="mini" data-id="${c.id}" ${running ? "disabled" : ""}>Free mini-check</button>
+        <button data-run="full" data-id="${c.id}" ${running ? "disabled" : ""}>Full report + fixes</button>
+        <select data-plan="${c.id}" aria-label="Plan"><option value="check" ${c.plan==="check"?"selected":""}>Plan: check</option><option value="fix" ${c.plan==="fix"?"selected":""}>Plan: fix</option><option value="care" ${c.plan==="care"?"selected":""}>Plan: monthly care</option></select>
+        ${status}
+      </div></div>`;
+  }).join("");
+}
+
+$("list").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-run]");
+  if (!b) return;
+  b.disabled = true;
+  try { const { run_id } = await api("POST", `/api/clients/${b.dataset.id}/runs`, { kind: b.dataset.run }); poll(run_id); load(); }
+  catch (e) { alertRow(b, e.message); }
+});
+$("list").addEventListener("change", async (ev) => {
+  const s = ev.target.closest("select[data-plan]");
+  if (s) { try { await api("PATCH", `/api/clients/${s.dataset.plan}`, { plan: s.value }); } catch (e) { alertRow(s, e.message); } }
+});
+function alertRow(el, msg) { const n = document.createElement("span"); n.className = "bad"; n.textContent = msg; el.parentElement.append(n); }
+
+function poll(id) {
+  if (polling.has(id)) return;
+  polling.add(id);
+  const tick = async () => {
+    try {
+      const r = await api("GET", `/api/runs/${id}`);
+      if (r.status === "running") return setTimeout(tick, 2000), load();
+      polling.delete(id); load();
+    } catch { polling.delete(id); }
+  };
+  setTimeout(tick, 1500);
+}
+
+boot();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "paynudge",
+  "version": "0.1.0",
+  "description": "WhatsApp-first, multilingual late-invoice reminders for small businesses",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --no-warnings src/server.js",
+    "dev": "DRY_RUN=1 node --no-warnings src/server.js",
+    "test": "node --no-warnings --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "express": "^4.21.2",
+    "nodemailer": "^6.9.16",
+    "stripe": "^17.5.0"
+  }
+}

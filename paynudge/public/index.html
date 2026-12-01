@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PayNudge</title>
+<style>
+:root{--bg:#f5f7f6;--surface:#fff;--sunk:#eef2f0;--fg:#13201c;--muted:#5a6b66;--line:#d8e1dd;--accent:#0b7a55;--accent-soft:#dcf1e8;--warn:#a85d00;--warn-soft:#fbecd5;--bad:#b42318;--bad-soft:#fde4e1}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1513;--surface:#151d1a;--sunk:#1b2521;--fg:#e6efeb;--muted:#93a59f;--line:#2a3833;--accent:#4fd1a0;--accent-soft:#16352a;--warn:#f2b45a;--warn-soft:#3a2a12;--bad:#ff8a80;--bad-soft:#3d1c1a;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px max(16px,env(safe-area-inset-left));border-bottom:1px solid var(--line);background:var(--surface)}
+header h1{margin:0;font-size:20px}header h1 span{color:var(--accent)}
+main{max-width:1200px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left));display:grid;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.card h2{margin:0 0 10px;font-size:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.kpi span{color:var(--muted);font-size:13px}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
+form{display:grid;gap:8px}label{display:grid;gap:3px;font-size:13px;color:var(--muted)}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row>*{flex:1 1 140px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;padding:8px 12px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--sunk)}
+.s-open{background:var(--accent-soft);color:var(--accent)}.s-paid{background:var(--sunk);color:var(--muted)}
+.s-disputed,.s-escalated{background:var(--bad-soft);color:var(--bad)}.s-claimed_paid,.s-paused{background:var(--warn-soft);color:var(--warn)}
+.todo{list-style:none;margin:0;padding:0;display:grid;gap:8px}.todo li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 10px;border-radius:8px;background:var(--sunk)}
+.todo small{color:var(--muted)}.muted{color:var(--muted)}.actions{display:flex;gap:4px;flex-wrap:wrap}.actions button{padding:4px 8px;font-size:12px}
+.msgs{display:grid;gap:8px}.m{padding:8px 10px;border-radius:10px;white-space:pre-wrap;max-width:90%}.m.out{background:var(--accent-soft)}.m.in{background:var(--sunk);justify-self:end}
+.m small{display:block;color:var(--muted);font-size:11px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pay<span>Nudge</span></h1>
+  <div class="row" style="flex:0 1 520px">
+    <input id="token" type="password" placeholder="Admin token" aria-label="Admin token">
+    <button id="saveToken" type="button">Connect</button>
+    <button id="runNow" class="primary" type="button">Send due reminders now</button>
+  </div>
+</header>
+<main>
+  <section class="card" id="setup" hidden>
+    <h2>Your business name</h2>
+    <form id="settingsForm" class="row"><input id="bizName" required placeholder="e.g. Lena Design" aria-label="Business name"><button class="primary">Save</button></form>
+  </section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="grid2">
+    <section class="card"><h2>To do</h2><ul class="todo" id="todo"><li class="muted">Nothing to do right now.</li></ul></section>
+    <section class="card"><h2>Overdue by age</h2><div id="aging" class="kpis"></div></section>
+  </div>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Add customer</h2>
+      <form id="custForm">
+        <div class="row"><label>Name<input name="name" required></label><label>WhatsApp number (with country code)<input name="phone" placeholder="+49 1521 ..."></label></div>
+        <div class="row"><label>Email<input name="email" type="email"></label>
+          <label>Language<select name="lang" id="langSel"></select></label></div>
+        <div class="row"><label>Time zone<input name="tz" value="Europe/Berlin"></label>
+          <label style="flex-direction:row;display:flex;gap:6px;align-items:center"><input type="checkbox" name="whatsapp_consent"> Customer agreed to WhatsApp messages</label></div>
+        <button class="primary">Add customer</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Add invoice</h2>
+      <form id="invForm">
+        <div class="row"><label>Customer<select name="customer_id" id="custSel" required></select></label><label>Invoice number<input name="number" required></label></div>
+        <div class="row"><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Currency<input name="currency" value="EUR" maxlength="3"></label><label>Due date<input name="due_date" type="date" required></label></div>
+        <label>Payment link (https://, e.g. a Stripe Payment Link)<input name="payment_url" type="url"></label>
+        <button class="primary">Add invoice</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Invoices</h2>
+    <div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Amount</th><th>Due</th><th>Status</th><th>Last reminder</th><th>Actions</th></tr></thead><tbody id="invRows"></tbody></table></div>
+  </section>
+
+  <section class="card" id="detail" hidden>
+    <h2 id="detailTitle">Messages</h2>
+    <div class="msgs" id="msgs"></div>
+    <form id="replyForm" class="row" style="margin-top:10px"><input id="replyText" placeholder="Paste or simulate a customer reply…" aria-label="Customer reply" required><button>Process reply</button></form>
+  </section>
+</main>
+<div id="toast" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let token = ""; try { token = localStorage.getItem("pn_token") || ""; } catch {}
+$("token").value = token;
+let detailInvoice = null;
+
+function toast(t){ const el=$("toast"); el.textContent=t; el.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>el.hidden=true,2500); }
+async function api(method, path, body){
+  const r = await fetch(path, { method, headers: { "content-type":"application/json", "x-admin-token": token }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(j.error || ("HTTP "+r.status));
+  return j;
+}
+const money = (c, cur) => { try { return new Intl.NumberFormat(undefined,{style:"currency",currency:cur}).format(c/100); } catch { return (c/100).toFixed(2)+" "+cur; } };
+const el = (tag, props={}, ...kids) => { const n=document.createElement(tag); Object.assign(n, props); kids.forEach(k=>n.append(k)); return n; };
+
+async function load(){
+  if (!token) return;
+  try {
+    const meta = await api("GET","/api/meta");
+    $("setup").hidden = !!meta.business_name;
+    if (!$("langSel").options.length) for (const [k,v] of Object.entries(meta.langs)) $("langSel").append(el("option",{value:k,textContent:v.name}));
+    const [s, customers, invoices] = await Promise.all([api("GET","/api/summary"), api("GET","/api/customers"), api("GET","/api/invoices")]);
+    renderSummary(s); renderCustomers(customers); renderInvoices(invoices);
+  } catch (e) { toast(e.message); }
+}
+
+function renderSummary(s){
+  const k = $("kpis"); k.textContent = "";
+  const open = Object.entries(s.open_by_currency).map(([c,v])=>money(v,c)).join(" · ") || "0";
+  [["Open invoices", s.open_count], ["Outstanding", open], ["Avg. days to get paid", s.avg_days_to_pay ?? "–"], ["Paid invoices", s.paid_count]]
+    .forEach(([l,v]) => k.append(el("div",{className:"card kpi"}, el("b",{textContent:v}), el("span",{textContent:l}))));
+  const a = $("aging"); a.textContent = "";
+  const labels = { not_due:"Not due yet", "1-30":"1–30 days", "31-60":"31–60 days", "61-90":"61–90 days", "90+":"90+ days" };
+  for (const [b,v] of Object.entries(s.aging_cents)) a.append(el("div",{className:"kpi"}, el("b",{textContent:(v/100).toLocaleString()}), el("span",{textContent:labels[b]})));
+  const t = $("todo"); t.textContent = "";
+  if (!s.todo.length) t.append(el("li",{className:"muted",textContent:"Nothing to do right now."}));
+  for (const e of s.todo) {
+    const done = el("button",{type:"button",textContent:"Done"}); done.onclick = async()=>{ await api("POST",`/api/events/${e.id}/done`); load(); };
+    t.append(el("li",{}, el("div",{}, el("b",{textContent:`${e.customer_name} · ${e.number}`}), el("div",{textContent:e.detail}), el("small",{textContent:e.type.replace(/_/g," ")})), done));
+  }
+}
+
+function renderCustomers(list){
+  const s = $("custSel"); const v = s.value; s.textContent = "";
+  list.forEach(c => s.append(el("option",{value:c.id,textContent:`${c.name} (${c.lang})`})));
+  if (v) s.value = v;
+}
+
+function renderInvoices(list){
+  const tb = $("invRows"); tb.textContent = "";
+  if (!list.length) { tb.append(el("tr",{}, el("td",{colSpan:7,className:"muted",textContent:"No invoices yet. Add a customer, then an invoice."}))); return; }
+  for (const i of list) {
+    const actions = el("div",{className:"actions"});
+    const btn = (label, action) => { const b = el("button",{type:"button",textContent:label}); b.onclick = async()=>{ await api("POST",`/api/invoices/${i.id}/${action}`); toast(label+" ✓"); load(); }; actions.append(b); };
+    const msgs = el("button",{type:"button",textContent:"Messages"}); msgs.onclick = ()=>openDetail(i); actions.append(msgs);
+    if (i.status !== "paid") btn("Mark paid","paid");
+    if (i.status === "open") btn("Pause","pause");
+    if (["paused","disputed","claimed_paid","escalated"].includes(i.status)) btn("Resume","resume");
+    tb.append(el("tr",{},
+      el("td",{textContent:i.number}), el("td",{textContent:i.customer_name}), el("td",{textContent:money(i.amount_cents,i.currency)}),
+      el("td",{textContent:i.due_date + (i.promise_date?` (promised ${i.promise_date})`:"")}),
+      el("td",{}, el("span",{className:`pill s-${i.status}`,textContent:i.status.replace("_"," ")})),
+      el("td",{textContent:i.last_sent_at ? new Date(i.last_sent_at).toLocaleString() : "–"}),
+      el("td",{}, actions)));
+  }
+}
+
+async function openDetail(i){
+  detailInvoice = i; $("detail").hidden = false; $("detailTitle").textContent = `Messages · ${i.number} · ${i.customer_name}`;
+  const box = $("msgs"); box.textContent = "";
+  const list = await api("GET",`/api/invoices/${i.id}/messages`);
+  if (!list.length) box.append(el("p",{className:"muted",textContent:"No messages yet."}));
+  for (const m of list) box.append(el("div",{className:"m "+m.direction}, el("small",{textContent:`${m.direction==="out"?"Sent":"Received"} · ${m.channel}${m.step?" · "+m.step:""}${m.intent?" · "+m.intent:""} · ${m.status} · ${m.created_at}`}), document.createTextNode(m.body)));
+  $("detail").scrollIntoView({behavior:"smooth"});
+}
+
+$("saveToken").onclick = () => { token = $("token").value.trim(); try { localStorage.setItem("pn_token", token); } catch {} load(); };
+$("runNow").onclick = async () => { try { const r = await api("POST","/api/run-reminders"); toast(`${r.filter(x=>x.action==="sent").length} reminder(s) sent`); load(); } catch(e){ toast(e.message); } };
+$("settingsForm").onsubmit = async (e) => { e.preventDefault(); await api("POST","/api/settings",{business_name:$("bizName").value}); load(); };
+$("custForm").onsubmit = async (e) => { e.preventDefault(); const f = new FormData(e.target);
+  try { await api("POST","/api/customers",{ name:f.get("name"), phone:f.get("phone"), email:f.get("email"), lang:f.get("lang"), tz:f.get("tz"), whatsapp_consent: f.get("whatsapp_consent")==="on" }); e.target.reset(); toast("Customer added"); load(); } catch(err){ toast(err.message); } };
+$("invForm").onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+  try { await api("POST","/api/invoices",f); e.target.reset(); toast("Invoice added"); load(); } catch(err){ toast(err.message); } };
+$("replyForm").onsubmit = async (e) => { e.preventDefault(); if (!detailInvoice) return;
+  const r = await api("POST","/api/replies",{ customer_id: detailInvoice.customer_id, invoice_id: detailInvoice.id, text: $("replyText").value });
+  $("replyText").value = ""; toast("Understood as: " + r.intent); await load(); openDetail(detailInvoice); };
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<title>NRW Grocery Compare</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a shopping helper used in the store aisle
+   IDEA the German shelf price tag: yellow label, black condensed price
+   PICTURE store totals drawn as price-tag bars, the cheapest tag lit yellow
+   COLOUR white ground, near-black ink, shelf yellow #ffd400, deal green #0a8f4e
+   TYPE Archivo Narrow for prices and titles + Inter for text
+   LAYOUT laptop: list input left, result bars right; phone: tabs, input, bars stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f1f1f1);--mute:light-dark(#5d5d5d,#a9a9a9);--line:light-dark(#e3e3e3,#2e2e2e);--soft:light-dark(#f5f5f2,#1c1c1c);--tag:#ffd400;--tagink:#141414;--deal:light-dark(#0a8f4e,#3fcf86);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-block:12px 0}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:700 clamp(28px,5vw,40px)/1.05 "Archivo Narrow",sans-serif;letter-spacing:-.02em;margin:0}
+h1 span{background:var(--tag);color:var(--tagink);padding:0 .18em}
+.note{font-size:13px;color:var(--mute)}
+nav{display:flex;gap:4px;margin-top:10px}
+nav button{flex:1;max-width:180px;font:600 15px Inter,sans-serif;padding:10px 8px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mute);cursor:pointer;min-height:44px}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+main{padding-block:20px 48px}
+h2{font:700 26px/1.1 "Archivo Narrow",sans-serif;margin:0 0 6px;letter-spacing:-.01em}
+.grid{display:grid;gap:28px}
+@media(min-width:860px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+textarea,input[type=search],input[type=number]{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:10px;padding:12px}
+textarea{min-height:210px;resize:vertical;line-height:1.6}
+textarea:focus,input:focus{outline:2px solid var(--ink);outline-offset:1px}
+.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.ghost{background:none;color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font:500 13px Inter,sans-serif;padding:6px 10px;border-radius:99px;border:1.5px solid var(--line);background:none;color:var(--mute);cursor:pointer;min-height:34px}
+.chip[aria-pressed=true]{border-color:var(--ink);color:var(--ink);background:var(--soft)}
+.bars{display:grid;gap:8px;margin-top:14px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:10px;align-items:center}
+.bar .nm{font-weight:600;font-size:15px;white-space:nowrap}
+.track{height:34px;background:var(--soft);border-radius:4px;position:relative}
+.fill{height:100%;border-radius:4px;background:color-mix(in srgb,var(--ink) 22%,var(--bg))}
+.bar.best .fill{background:var(--tag)}
+.bar .val{font:700 20px "Archivo Narrow",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right;min-width:4.6em}
+.bar .miss{font-size:12px;color:var(--warn);display:block;font-family:Inter;font-weight:500}
+.verdict{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));margin-top:4px}
+.tagcard{background:var(--tag);color:var(--tagink);border-radius:6px;padding:12px 14px}
+.tagcard.plain{background:var(--soft);color:var(--ink);border:1.5px solid var(--line)}
+.tagcard b{display:block;font:700 34px/1 "Archivo Narrow",sans-serif;margin:4px 0}
+.tagcard small{font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.p{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.scroll{overflow-x:auto}
+.unm{color:var(--warn)}
+.card{border:1.5px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
+.card h3{margin:0;font:700 22px/1.15 "Archivo Narrow",sans-serif}
+.card .de{color:var(--mute);font-size:14px}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pr .st{font-weight:600}
+.pr .br{font-size:13px;color:var(--mute);display:block;font-weight:400}
+.pr .amt{font:700 22px "Archivo Narrow",sans-serif;white-space:nowrap;text-align:right}
+.pr .unit{font-size:12px;color:var(--mute);display:block;font-family:Inter;font-weight:400}
+.pr.first .amt{background:var(--tag);color:var(--tagink);padding:0 6px;border-radius:3px}
+.badge{font-size:11px;font-weight:600;padding:2px 6px;border-radius:4px;margin-left:6px;white-space:nowrap}
+.b-offer{background:var(--deal);color:#fff}.b-you{background:var(--ink);color:var(--bg)}
+.fix{font:500 13px Inter;background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;min-height:36px;padding:0 10px;cursor:pointer}
+.fixrow{grid-column:1/-1;display:flex;gap:8px}
+.fixrow input{max-width:9em}
+.offers{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));margin-top:12px}
+.off{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}
+.off.on{border-color:var(--deal);box-shadow:inset 0 0 0 1px var(--deal)}
+.off .amt{font:700 30px/1 "Archivo Narrow",sans-serif;background:var(--tag);color:var(--tagink);display:inline-block;padding:2px 6px;border-radius:3px;margin:6px 0}
+.off s{color:var(--mute);font-size:14px;margin-left:6px}
+.empty{color:var(--mute);padding:20px 0}
+@media(max-width:600px){.bar{grid-template-columns:5.6em minmax(0,1fr) auto}.bar .nm{font-size:14px}.track{height:28px}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+
+<header class="pad"><div class="wrap">
+  <div class="top"><h1>Grocery <span>Compare</span> NRW</h1><span class="note">Demo with example prices, not real store data</span></div>
+  <nav role="tablist">
+    <button role="tab" id="t-list" aria-selected="true">My list</button>
+    <button role="tab" id="t-search" aria-selected="false">Search</button>
+    <button role="tab" id="t-offers" aria-selected="false">Offers</button>
+  </nav>
+</div></header>
+
+<main class="pad"><div class="wrap">
+  <section id="v-list" class="grid">
+    <div>
+      <h2>Paste your shopping list</h2>
+      <p class="note">One item per line or separated by commas. "2 milk" or "2x Milch" counts two.</p>
+      <textarea id="listIn" aria-label="Shopping list"></textarea>
+      <div class="row"><button class="btn" id="go">Compare prices</button><button class="btn ghost" id="clear">Clear</button></div>
+      <p class="note" style="margin:16px 0 0">My stores (totals use only these):</p>
+      <div class="chips" id="storeChips"></div>
+    </div>
+    <div id="listOut"></div>
+  </section>
+
+  <section id="v-search" hidden>
+    <h2>Find a product</h2>
+    <input type="search" id="q" placeholder="e.g. milk, Butter, Kaffee, toilet paper" aria-label="Search products">
+    <div id="results"></div>
+  </section>
+
+  <section id="v-offers" hidden>
+    <h2>This week's offers in NRW</h2>
+    <p class="note">Items on your list are outlined in green.</p>
+    <div class="offers" id="offers"></div>
+  </section>
+</div></main>
+
+<script>
+{
+const STORES=["Aldi Süd","Aldi Nord","Lidl","Penny","Netto","Norma","Kaufland","Rewe","Edeka","dm","Rossmann"];
+// item: name (EN), de (German), size, unit for unit price, amount in that unit, keywords, prices {store:[ownBrand, price, offerPrice?]}
+const ITEMS=[
+ ["Whole milk 3.5%","Frische Vollmilch","1 L","L",1,"milk milch vollmilch",{"Aldi Süd":["Milsani",1.09],"Aldi Nord":["Milsani",1.09],"Lidl":["Milbona",1.09],"Penny":["Penny",1.09],"Netto":["Gut&Günstig",1.15],"Norma":["Milfina",1.05],"Kaufland":["K-Classic",1.09],"Rewe":["ja!",1.15],"Edeka":["Gut&Günstig",1.15]}],
+ ["Eggs, free range","Eier Bodenhaltung","10 pcs","pc",10,"eggs egg eier ei",{"Aldi Süd":["Landfreude",2.49],"Aldi Nord":["Landfreude",2.49],"Lidl":["Lidl",2.39,1.99],"Penny":["Penny",2.59],"Netto":["Netto",2.49],"Norma":["Norma",2.35],"Kaufland":["K-Classic",2.49],"Rewe":["ja!",2.69],"Edeka":["Gut&Günstig",2.69]}],
+ ["Butter","Deutsche Markenbutter","250 g","kg",.25,"butter",{"Aldi Süd":["Milsani",2.19],"Aldi Nord":["Milsani",2.19],"Lidl":["Milbona",2.19],"Penny":["Penny",1.99,1.69],"Netto":["Gut&Günstig",2.29],"Norma":["Milfina",2.15],"Kaufland":["K-Classic",2.19],"Rewe":["ja!",2.29],"Edeka":["Gut&Günstig",2.29]}],
+ ["Toast bread","Buttertoast","500 g","kg",.5,"toast bread brot toastbrot",{"Aldi Süd":["Goldähren",0.99],"Aldi Nord":["Goldähren",0.99],"Lidl":["Grafschafter",0.95],"Penny":["Penny",0.99],"Netto":["Gut&Günstig",1.09],"Norma":["Norma",0.95],"Kaufland":["K-Classic",0.99],"Rewe":["ja!",1.09],"Edeka":["Gut&Günstig",1.09]}],
+ ["Bananas","Bananen","1 kg","kg",1,"banana bananas banane bananen",{"Aldi Süd":["loose",1.39],"Aldi Nord":["loose",1.39],"Lidl":["loose",1.29],"Penny":["loose",1.39],"Netto":["loose",1.49],"Norma":["loose",1.35],"Kaufland":["loose",1.29,0.99],"Rewe":["loose",1.59],"Edeka":["loose",1.59]}],
+ ["Apples","Äpfel Elstar","1 kg","kg",1,"apple apples apfel äpfel",{"Aldi Süd":["bag",2.29],"Aldi Nord":["bag",2.29],"Lidl":["bag",2.19],"Penny":["bag",2.49],"Netto":["bag",2.39],"Kaufland":["loose",1.99],"Rewe":["loose",2.79],"Edeka":["loose",2.69]}],
+ ["Potatoes","Kartoffeln festkochend","2.5 kg","kg",2.5,"potato potatoes kartoffel kartoffeln",{"Aldi Süd":["bag",2.99],"Aldi Nord":["bag",2.99],"Lidl":["bag",2.89],"Penny":["bag",2.99],"Netto":["bag",3.19],"Norma":["bag",2.79],"Kaufland":["bag",2.79],"Rewe":["bag",3.49],"Edeka":["bag",3.39]}],
+ ["Spaghetti","Spaghetti","500 g","kg",.5,"spaghetti pasta nudeln noodles",{"Aldi Süd":["Cucina",0.79],"Aldi Nord":["Cucina",0.79],"Lidl":["Combino",0.79],"Penny":["Penny",0.79],"Netto":["Gut&Günstig",0.85],"Norma":["Norma",0.75],"Kaufland":["K-Classic",0.79],"Rewe":["ja!",0.85],"Edeka":["Gut&Günstig",0.85]}],
+ ["Long grain rice","Langkornreis","1 kg","kg",1,"rice reis",{"Aldi Süd":["Golden Sun",1.69],"Aldi Nord":["Golden Sun",1.69],"Lidl":["Golden Sun",1.65],"Penny":["Penny",1.79],"Netto":["Gut&Günstig",1.79],"Norma":["Norma",1.59],"Kaufland":["K-Classic",1.69],"Rewe":["ja!",1.89],"Edeka":["Gut&Günstig",1.89]}],
+ ["Sugar","Zucker","1 kg","kg",1,"sugar zucker",{"Aldi Süd":["Mühlengold",1.19],"Aldi Nord":["Mühlengold",1.19],"Lidl":["Belbake",1.19],"Penny":["Penny",1.19],"Netto":["Gut&Günstig",1.25],"Norma":["Norma",1.15],"Kaufland":["K-Classic",1.19],"Rewe":["ja!",1.25],"Edeka":["Gut&Günstig",1.25]}],
+ ["Wheat flour 405","Weizenmehl Type 405","1 kg","kg",1,"flour mehl",{"Aldi Süd":["Mühlengold",0.79],"Aldi Nord":["Mühlengold",0.79],"Lidl":["Belbake",0.75],"Penny":["Penny",0.79],"Netto":["Gut&Günstig",0.85],"Norma":["Norma",0.75],"Kaufland":["K-Classic",0.79],"Rewe":["ja!",0.89],"Edeka":["Gut&Günstig",0.89]}],
+ ["Gouda cheese, sliced","Gouda Scheiben","400 g","kg",.4,"cheese käse kaese gouda",{"Aldi Süd":["Milsani",2.89],"Aldi Nord":["Milsani",2.89],"Lidl":["Milbona",2.79],"Penny":["Penny",2.99,2.49],"Netto":["Gut&Günstig",2.99],"Norma":["Milfina",2.79],"Kaufland":["K-Classic",2.89],"Rewe":["ja!",3.19],"Edeka":["Gut&Günstig",3.19]}],
+ ["Natural yoghurt 3.5%","Naturjoghurt","500 g","kg",.5,"yoghurt yogurt joghurt",{"Aldi Süd":["Milsani",0.75],"Aldi Nord":["Milsani",0.75],"Lidl":["Milbona",0.75],"Penny":["Penny",0.79],"Netto":["Gut&Günstig",0.79],"Norma":["Milfina",0.72],"Kaufland":["K-Classic",0.75],"Rewe":["ja!",0.79],"Edeka":["Gut&Günstig",0.79]}],
+ ["Ground coffee","Röstkaffee gemahlen","500 g","kg",.5,"coffee kaffee",{"Aldi Süd":["Barissimo",4.99],"Aldi Nord":["Markus",4.99],"Lidl":["Bellarom",4.79],"Penny":["Penny",4.99],"Netto":["Gut&Günstig",5.29],"Norma":["Norma",4.89],"Kaufland":["K-Classic",4.99,3.99],"Rewe":["ja!",5.29],"Edeka":["Gut&Günstig",5.29]}],
+ ["Passata (sieved tomatoes)","Tomaten passiert","500 g","kg",.5,"tomato tomatoes passata tomaten",{"Aldi Süd":["Cucina",0.65],"Aldi Nord":["Cucina",0.65],"Lidl":["Baresa",0.65],"Penny":["Penny",0.69],"Netto":["Gut&Günstig",0.69],"Norma":["Norma",0.62],"Kaufland":["K-Classic",0.65],"Rewe":["ja!",0.69],"Edeka":["Gut&Günstig",0.69]}],
+ ["Chicken breast fillet","Hähnchenbrustfilet","1 kg","kg",1,"chicken hähnchen haehnchen huhn",{"Aldi Süd":["Meine Metzgerei",8.99],"Aldi Nord":["Meine Metzgerei",8.99],"Lidl":["Metzgerfrisch",8.79,6.99],"Penny":["Penny",8.99],"Netto":["Netto",9.29],"Kaufland":["K-Purland",8.49],"Rewe":["ja!",9.49],"Edeka":["Gut&Günstig",9.49]}],
+ ["Still water","Mineralwasser still","6 × 1.5 L","L",9,"water wasser mineralwasser",{"Aldi Süd":["Quellbrunn",1.74],"Aldi Nord":["Quellbrunn",1.74],"Lidl":["Saskia",1.74],"Penny":["Penny",1.74],"Netto":["Netto",1.79],"Norma":["Norma",1.74],"Kaufland":["K-Classic",1.74],"Rewe":["ja!",1.89],"Edeka":["Gut&Günstig",1.89]}],
+ ["Oat flakes","Haferflocken zart","500 g","kg",.5,"oats oat haferflocken hafer porridge",{"Aldi Süd":["Golden Bridge",0.69],"Aldi Nord":["Golden Bridge",0.69],"Lidl":["Crownfield",0.69],"Penny":["Penny",0.75],"Netto":["Gut&Günstig",0.75],"Norma":["Norma",0.65],"Kaufland":["K-Classic",0.69],"Rewe":["ja!",0.79],"Edeka":["Gut&Günstig",0.79],"dm":["dmBio",1.15],"Rossmann":["enerBio",1.09]}],
+ ["Toilet paper, 3-ply","Toilettenpapier 3-lagig","8 rolls","roll",8,"toilet paper toilettenpapier klopapier",{"Aldi Süd":["Kokett",2.79],"Aldi Nord":["Kokett",2.79],"Lidl":["Floralys",2.75],"Penny":["Penny",2.89],"Netto":["Netto",2.95],"Norma":["Norma",2.69],"Kaufland":["K-Classic",2.79],"Rewe":["ja!",2.99],"Edeka":["Gut&Günstig",2.99],"dm":["Profissimo",2.65],"Rossmann":["Domol",2.59,2.29]}],
+ ["Toothpaste","Zahnpasta","75 ml","100ml",.75,"toothpaste zahnpasta zahncreme",{"Aldi Süd":["Mivolis",0.65],"Lidl":["Dentalux",0.65],"Penny":["Penny",0.69],"Kaufland":["K-Classic",0.69],"Rewe":["ja!",0.75],"Edeka":["Gut&Günstig",0.75],"dm":["Dontodent",0.55],"Rossmann":["Perlodent",0.55]}],
+ ["Dish soap","Spülmittel","500 ml","L",.5,"dish soap spülmittel spuelmittel washing up",{"Aldi Süd":["Tandil",0.69],"Aldi Nord":["Tandil",0.69],"Lidl":["W5",0.69],"Penny":["Penny",0.75],"Netto":["Netto",0.79],"Kaufland":["K-Classic",0.69],"Rewe":["ja!",0.79],"Edeka":["Gut&Günstig",0.79],"dm":["Denkmit",0.65],"Rossmann":["Domol",0.65]}],
+ ["Onions","Speisezwiebeln","2 kg","kg",2,"onion onions zwiebel zwiebeln",{"Aldi Süd":["bag",1.79],"Aldi Nord":["bag",1.79],"Lidl":["bag",1.69],"Penny":["bag",1.79],"Netto":["bag",1.89],"Norma":["bag",1.69],"Kaufland":["bag",1.59],"Rewe":["bag",1.99],"Edeka":["bag",1.99]}]
+].map(([name,de,size,unit,amt,kw,p],id)=>({id,name,de,size,unit,amt,kw:kw.split(" "),p}));
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur=n=>"€"+n.toFixed(2).replace(".",",");
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let fixes=load("gc-fixes",{});           // "itemId|store" -> price
+let mine=load("gc-mine",STORES.slice());
+const UNIT_LABEL={L:"L",kg:"kg",pc:"egg",roll:"roll","100ml":"100 ml"};
+
+// current price of an item at a store: family fix > offer > shelf
+function price(it,st){
+  const r=it.p[st]; if(!r) return null;
+  const f=fixes[it.id+"|"+st];
+  if(f!=null) return {v:f,brand:r[0],src:"you"};
+  if(r[2]!=null) return {v:r[2],was:r[1],brand:r[0],src:"offer"};
+  return {v:r[1],brand:r[0],src:"shelf"};
+}
+const norm=s=>s.toLowerCase().normalize("NFC").replace(/[^a-zäöüß0-9 ]/g," ");
+function match(text){
+  const words=norm(text).split(/\s+/).filter(Boolean);
+  let best=null,score=0;
+  for(const it of ITEMS){
+    let s=0; for(const w of words){ if(it.kw.includes(w)) s+=3; else if(w.length>3&&it.kw.some(k=>k.startsWith(w)||w.startsWith(k))) s+=1; }
+    if(s>score){score=s;best=it}
+  }
+  return best;
+}
+function parseList(txt){
+  return txt.split(/[\n,;]+/).map(l=>l.trim()).filter(Boolean).map(line=>{
+    const m=line.match(/^(\d+)\s*[x×]?\s+(.*)$/i)||line.match(/^(\d+)[x×](.*)$/i);
+    const qty=m?Math.max(1,+m[1]):1, rest=m?m[2]:line;
+    return {line,qty,item:match(rest)};
+  });
+}
+
+// ---------- My list ----------
+function renderList(){
+  const lines=parseList($("listIn").value), out=$("listOut");
+  if(!lines.length){out.innerHTML='<p class="empty">Paste a list on the left to see which store is cheapest.</p>';return}
+  const found=lines.filter(l=>l.item), stores=STORES.filter(s=>mine.includes(s));
+  const tot=stores.map(st=>{let sum=0,miss=0;for(const l of found){const p=price(l.item,st);if(p)sum+=p.v*l.qty;else miss++}return{st,sum,miss}});
+  const full=tot.filter(t=>!t.miss).sort((a,b)=>a.sum-b.sum), part=tot.filter(t=>t.miss).sort((a,b)=>a.miss-b.miss||a.sum-b.sum);
+  const ranked=[...full,...part], max=Math.max(...ranked.map(t=>t.sum),1), best=full[0];
+  // cheapest split across two stores (each item bought where cheaper)
+  let split=null;
+  for(let i=0;i<stores.length;i++)for(let j=i+1;j<stores.length;j++){
+    let sum=0,ok=true,a=0,b=0;
+    for(const l of found){const pa=price(l.item,stores[i]),pb=price(l.item,stores[j]);if(!pa&&!pb){ok=false;break}
+      if(pa&&(!pb||pa.v<=pb.v)){sum+=pa.v*l.qty;a++}else{sum+=pb.v*l.qty;b++}}
+    if(ok&&a&&b&&(!split||sum<split.sum))split={sum,s:[stores[i],stores[j]],n:[a,b]};
+  }
+  const save2=best&&split&&best.sum-split.sum>=0.3?best.sum-split.sum:0;
+  const worst=full[full.length-1];
+  const rows=found.map(l=>{const ps=stores.map(s=>[s,price(l.item,s)]).filter(x=>x[1]).sort((a,b)=>a[1].v-b[1].v);const c=ps[0];
+    return `<tr><td>${esc(l.line)}<br><span class="note">${esc(l.item.name)}, ${esc(l.item.size)}</span></td><td>${c?esc(c[0]):"–"}</td><td class="p">${c?eur(c[1].v*l.qty):"–"}</td></tr>`}).join("");
+  const unm=lines.filter(l=>!l.item);
+  out.innerHTML=`
+   <div class="verdict">
+    ${best?`<div class="tagcard"><small>Cheapest in one store</small><b>${eur(best.sum)}</b><small>${esc(best.st)}${worst&&worst!==best?`, ${eur(worst.sum-best.sum)} less than ${esc(worst.st)}`:""}</small></div>`:`<div class="tagcard plain"><small>No single store in your selection has every item.</small></div>`}
+    ${save2?`<div class="tagcard plain"><small>Split between 2 stores</small><b>${eur(split.sum)}</b><small>${esc(split.s[0])} (${split.n[0]} items) + ${esc(split.s[1])} (${split.n[1]}), saves ${eur(save2)}</small></div>`:`<div class="tagcard plain"><small>Split between 2 stores</small><b>–</b><small>No split saves 30 ct or more. One trip is best.</small></div>`}
+   </div>
+   <h2 style="margin-top:22px">Total per store</h2>
+   <p class="note">${found.length} items matched${unm.length?`, <span class="unm">${unm.length} not found</span>`:""}. Offers and family corrections included.</p>
+   <div class="bars">${ranked.map(t=>`<div class="bar${t===best?" best":""}"><span class="nm">${esc(t.st)}</span><div class="track"><div class="fill" style="width:${(t.sum/max*100).toFixed(1)}%"></div></div><span class="val">${eur(t.sum)}${t.miss?`<span class="miss">${t.miss} missing</span>`:""}</span></div>`).join("")}</div>
+   <h2 style="margin-top:26px">Item by item</h2>
+   <div class="scroll"><table><thead><tr><th>Your item</th><th>Cheapest at</th><th class="p">Price</th></tr></thead><tbody>${rows}</tbody></table></div>
+   ${unm.length?`<p class="unm" style="margin-top:10px">Not found: ${unm.map(l=>esc(l.line)).join(", ")}. Try another word, e.g. the German name.</p>`:""}`;
+}
+function renderChips(){
+  $("storeChips").innerHTML=STORES.map(s=>`<button class="chip" aria-pressed="${mine.includes(s)}" data-s="${esc(s)}">${esc(s)}</button>`).join("");
+}
+$("storeChips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const s=b.dataset.s;
+  mine=mine.includes(s)?mine.filter(x=>x!==s):[...mine,s]; if(!mine.length)mine=[s]; save("gc-mine",mine);renderChips();renderList()});
+$("go").addEventListener("click",renderList);
+$("listIn").addEventListener("input",()=>{save("gc-list",$("listIn").value);renderList()});
+$("clear").addEventListener("click",()=>{$("listIn").value="";save("gc-list","");renderList();$("listIn").focus()});
+
+// ---------- Search ----------
+function renderSearch(){
+  const q=norm($("q").value).trim(), res=$("results");
+  const words=q.split(/\s+/).filter(Boolean);
+  const hits=words.length?ITEMS.filter(it=>words.every(w=>it.kw.some(k=>k.startsWith(w))||norm(it.name+" "+it.de).includes(w))):ITEMS.slice(0,4);
+  if(!hits.length){res.innerHTML=`<p class="empty">Nothing found for "${esc($("q").value)}". The demo has about 20 everyday products; try milk, eggs, coffee or rice.</p>`;return}
+  res.innerHTML=(words.length?"":'<p class="note" style="margin-top:12px">Popular products:</p>')+hits.map(it=>{
+    const ps=STORES.map(s=>[s,price(it,s)]).filter(x=>x[1]).sort((a,b)=>a[1].v-b[1].v);
+    return `<div class="card"><h3>${esc(it.name)}</h3><div class="de">${esc(it.de)}, ${esc(it.size)} · similar own-brand products compared</div>
+     ${ps.map(([s,p],i)=>`<div class="pr${i===0?" first":""}"><span class="st">${esc(s)}${p.src==="offer"?'<span class="badge b-offer">Offer</span>':""}${p.src==="you"?'<span class="badge b-you">Family price</span>':""}<span class="br">${esc(p.brand)}${p.was?` · normally ${eur(p.was)}`:""}</span></span>
+       <button class="fix" data-i="${it.id}" data-s="${esc(s)}">Fix</button>
+       <span class="amt">${eur(p.v)}<span class="unit">${eur(p.v/it.amt)} / ${UNIT_LABEL[it.unit]}</span></span></div>`).join("")}</div>`}).join("");
+}
+$("q").addEventListener("input",renderSearch);
+$("results").addEventListener("click",e=>{
+  const b=e.target.closest(".fix"); if(b){const pr=b.closest(".pr");if(pr.querySelector(".fixrow"))return;
+    const d=document.createElement("div");d.className="fixrow";
+    d.innerHTML=`<input type="number" step="0.01" min="0" inputmode="decimal" placeholder="Price in €" aria-label="Correct price"><button class="btn" data-save>Save</button><button class="btn ghost" data-reset>Reset</button>`;
+    d.dataset.k=b.dataset.i+"|"+b.dataset.s;pr.appendChild(d);d.querySelector("input").focus();return}
+  const fr=e.target.closest(".fixrow"); if(!fr)return;
+  if(e.target.matches("[data-save]")){const v=parseFloat(fr.querySelector("input").value.replace(",","."));if(!(v>0)){fr.querySelector("input").focus();return}fixes[fr.dataset.k]=Math.round(v*100)/100}
+  else if(e.target.matches("[data-reset]")) delete fixes[fr.dataset.k];
+  else return;
+  save("gc-fixes",fixes);renderSearch();renderList();renderOffers();
+});
+
+// ---------- Offers ----------
+function renderOffers(){
+  const onList=new Set(parseList($("listIn").value).filter(l=>l.item).map(l=>l.item.id));
+  const offs=[];for(const it of ITEMS)for(const s of STORES){const r=it.p[s];if(r&&r[2]!=null)offs.push({it,s,r})}
+  offs.sort((a,b)=>(onList.has(b.it.id)-onList.has(a.it.id))||((b.r[1]-b.r[2])/b.r[1]-(a.r[1]-a.r[2])/a.r[1]));
+  $("offers").innerHTML=offs.map(o=>`<div class="off${onList.has(o.it.id)?" on":""}"><strong>${esc(o.s)}</strong>${onList.has(o.it.id)?'<span class="badge b-offer">On your list</span>':""}<div>${esc(o.it.name)}, ${esc(o.it.size)}</div><span class="amt">${eur(o.r[2])}</span><s>${eur(o.r[1])}</s><div class="note">−${Math.round((1-o.r[2]/o.r[1])*100)}% · ${esc(o.r[0])} · until Saturday</div></div>`).join("");
+}
+
+// ---------- Tabs ----------
+const TABS=["list","search","offers"];
+function show(t){TABS.forEach(x=>{$("t-"+x).setAttribute("aria-selected",x===t);$("v-"+x).hidden=x!==t});if(t==="offers")renderOffers();if(t==="search")renderSearch()}
+TABS.forEach(t=>$("t-"+t).addEventListener("click",()=>show(t)));
+
+$("listIn").value=load("gc-list",null)??"2 Milch\neggs\nbutter\ntoast bread\nbananas\n2x Spaghetti\npassata\ncoffee\ntoilet paper\nchicken";
+renderChips();renderList();renderSearch();renderOffers();
+}
+</script>

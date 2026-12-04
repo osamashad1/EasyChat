@@ -38,7 +38,7 @@ GERMAN_NOT_NEEDED = [
 ]
 SENIOR = r"\b(senior|lead|head of|principal|director|leiter|leitung|teamleitung|manager(in)?\b(?! ?trainee)|mehrjährige|several years|\b[3-9]\+? years)"
 ENTRY_TERMS = r"(junior|entry[- ]level|einstieg|berufseinsteiger|trainee|quereinsteiger|no experience|keine (berufs)?erfahrung|ohne vorkenntnisse|graduate|absolvent)"
-HANDS_ON = r"(lager|kommission|logistik|picker|packer|versand|warehouse|fulfil|hub|zusteller|fahrrad|rider|reinigung|produktionshelfer)"
+HANDS_ON = r"(lager|kommission|logistik|picker|packer|versand|warehouse|fulfil|hub|zusteller|fahrrad|rider|reinigung|produktionshelfer|helfer|aushilfe|verpack|inventur|sortier|warenverr)"
 GERMANY = r"(germany|deutschland|deutschlandweit|nrw|nordrhein|berlin|hamburg|münchen|munich|köln|cologne|düsseldorf|frankfurt|duisburg|essen|dortmund)"
 NOT_FOR_YOU = r"(schülerpraktikum|schulpraktikum|ausbildung\b|azubi|auszubildende|duales studium|freiwilliges soziales)"
 CAREER_RELEVANT = r"(logisti|supply chain|scm|spedition|lager|warehouse|operations|einkauf|procurement|transport|mobilit|it[- ]support|helpdesk|marketing|social media|video|grafik|design|e-commerce|data|excel)"
@@ -88,6 +88,7 @@ def prescreen(job):
             starts_now = starts_now or (dt.date.fromisoformat(job["start_from"][:10]) - dt.date.today()).days <= 14
         except ValueError:
             pass
+    score += 8 if starts_now else 0  # the candidate needs work quickly
     job["pre"] = {
         "starts_now": starts_now,
         "score": max(0, min(100, score)),

@@ -49,6 +49,10 @@ STUDENT_KW = ["Werkstudent Logistik", "Werkstudent Supply Chain", "Werkstudent O
 PARTTIME_KW = ["Lager", "Logistik", "Kommissionierer", "Aushilfe", "Minijob", "Customer Service English"]
 SHIFT_KW = ["Lager", "Logistik", "Kommissionierer", "Paket", "Sortierung", "Produktionshelfer"]
 ENGLISH_KW = ["Working Student", "English speaking", "Werkstudent Logistik", "Lagerhelfer Englisch"]
+# Jobs that hire within days: helpers, temp staff, seasonal and stock-take work
+URGENT_KW = ["Aushilfe ab sofort", "Lagerhelfer", "Helfer Logistik", "Produktionshelfer", "Verpackungshelfer",
+             "Inventurhelfer", "Aushilfe Weihnachten", "Paketsortierer", "Zeitarbeit Helfer", "Warenverräumer"]
+CITY_KW = ["Lagerhelfer", "Aushilfe", "Working Student"]
 
 
 def apply_settings(cfg, s):
@@ -68,12 +72,15 @@ def apply_settings(cfg, s):
         searches.append({"where": home_wo, "radius_km": radius, "offer_types": ["job"], "hours": hours, "keywords": PARTTIME_KW + extra})
     if "shifts" in types:
         searches.append({"where": home_wo, "radius_km": radius, "offer_types": ["job"], "hours": ["shifts"], "keywords": SHIFT_KW + extra})
+    if types & {"minijob", "parttime", "shifts"}:
+        hours = [h for h, t in (("part_time", "parttime"), ("minijob", "minijob"), ("shifts", "shifts")) if t in types]
+        searches.append({"where": home_wo, "radius_km": min(radius + 10, 80), "offer_types": ["job"], "hours": hours, "keywords": URGENT_KW})
     if s.get("nrwWide"):
         hl = cfg.get("home")
         for city, (lat, lon) in NRW_CITIES.items():
             if hl and _km((hl["lat"], hl["lon"]), (lat, lon)) < radius:
                 continue  # already covered by the home search
-            searches.append({"where": city, "radius_km": 20, "offer_types": ["job", "internship_or_working_student"], "keywords": ENGLISH_KW + extra})
+            searches.append({"where": city, "radius_km": 20, "offer_types": ["job", "internship_or_working_student"], "keywords": CITY_KW + extra})
     if s.get("homeOffice", True):
         searches.append({"where": "", "offer_types": ["job", "internship_or_working_student"], "hours": ["home_office"],
                          "keywords": ["Working Student", "Werkstudent Marketing", "Customer Support English"] + extra})

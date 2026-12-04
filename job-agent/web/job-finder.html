@@ -59,6 +59,10 @@ label.check { display: inline-flex; gap: 6px; align-items: center; font-size: 14
 .list { display: grid; gap: 10px }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; grid-template-columns: auto 1fr }
 .card.ready { border-color: var(--ok) }
+.today { border: 2px solid var(--ok); background: var(--surface); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px }
+.today h2 { font-size: 18px; font-weight: 700 }
+.big { font-size: 16px; padding: 10px 18px }
+.qbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 600 }
 .card .sel { padding-top: 3px }
 .card .sel input { width: 18px; height: 18px; cursor: pointer }
 .card .body { min-width: 0; display: grid; gap: 6px }
@@ -156,7 +160,7 @@ ul.gaps { color: var(--warn) }
       <label class="check" for="radius">within</label>
       <select id="radius" aria-label="Maximum distance">
         <option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option>
-        <option value="20">20 km</option><option value="30">30 km</option><option value="50">50 km</option>
+        <option value="20">20 km</option><option value="30">30 km</option><option value="40">40 km</option><option value="50">50 km</option><option value="60">60 km (≈ 1.5 h)</option>
         <option value="0">any distance</option>
       </select>
       <label class="check"><input type="checkbox" id="english"> English OK / no German required</label>
@@ -197,7 +201,7 @@ ul.gaps { color: var(--warn) }
       <div class="field"><label for="s-wo">Exact postcode or district (optional)</label><input type="text" id="s-wo" placeholder="e.g. 47057 Duisburg or 50667 Köln"></div>
       <div class="field"><label for="s-radius">Search radius around home</label>
         <select id="s-radius" style="width:100%"><option value="10">10 km</option><option value="20">20 km</option><option value="30">30 km</option>
-          <option value="40">40 km</option><option value="50">50 km</option><option value="80">80 km</option></select></div>
+          <option value="40">40 km (≈ 1 h)</option><option value="50">50 km</option><option value="60">60 km (≈ 1.5 h)</option><option value="80">80 km</option></select></div>
       <div class="field"><label for="s-kw">Extra search words (comma-separated, optional)</label><input type="text" id="s-kw" placeholder="e.g. Amazon, Versand, Customer Service"></div>
     </div>
     <div class="field"><label>Job types</label>
@@ -253,7 +257,7 @@ ul.gaps { color: var(--warn) }
   ];
   const state = { jobs: [], profile: null, meta: null, filter: "todo", q: "", sort: "score", english: false,
                   selected: new Set(), open: new Set(), busy: new Set(), loaded: false,
-                  emailOnly: false, shiftOnly: false, startNow: false, kitDrafts: {}, settings: null, compose: new Set(), drafts: {}, sending: new Set() };
+                  emailOnly: false, shiftOnly: false, startNow: false, quick: false, qi: 0, kitDrafts: {}, settings: null, compose: new Set(), drafts: {}, sending: new Set() };
   const SHIFT_RX = /schicht|shift|nachtarbeit|frühsortierung|spätschicht|nachtschicht|abendsortierung|wochenende|samstag|weekend|night|evening|abend/i;
   const START_RX = /ab sofort|sofort|nächstmöglichen|naechstmoeglichen|immediately|asap|as soon as possible|start now/i;
   const startsNow = (j) => j.startsNow === true || START_RX.test(str(j.description).slice(0, 5000));
@@ -379,6 +383,11 @@ ul.gaps { color: var(--warn) }
   $("shiftonly").addEventListener("change", (e) => { state.shiftOnly = e.target.checked; render(); });
   $("startnow").addEventListener("change", (e) => { state.startNow = e.target.checked; render(); });
   // Fastest hire: can start now, English OK, short simple roles, close by, already prepared
+  // Rough door-to-door time by public transport around the Ruhr area
+  function travel(km) {
+    const m = Math.round((15 + km * 1.2) / 5) * 5;
+    return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+  }
   function fastKey(j) {
     let k = (distOf(j) ?? 80);
     if (startsNow(j)) k -= 40;
@@ -402,6 +411,8 @@ ul.gaps { color: var(--warn) }
       : (state.loaded ? `${state.jobs.length} jobs` : "Loading your jobs…");
 
     const list = $("list"); list.replaceChildren();
+    if (state.quick) { renderQuick(list); $("selbar").hidden = true; return; }
+    if (state.loaded && ["todo", "ready"].includes(state.filter)) list.append(todayPanel());
     if (c.queued && (state.filter === "queued" || state.filter === "todo")) list.append(queuePanel(c.queued));
     const items = visible();
     if (!items.length) {
@@ -412,6 +423,64 @@ ul.gaps { color: var(--warn) }
     for (const j of items) list.append(card(j));
     $("selcount").textContent = `${state.selected.size} selected`;
     $("selbar").hidden = $("view-jobs").hidden || state.selected.size === 0;
+  }
+
+  // ---------- Apply today: the quickest way through the ready applications
+  function quickList() {
+    return state.jobs.filter((j) => ["ready", "queued"].includes(statusOf(j)) && j.kit && !j.closed && j.verdict !== "skip")
+      .sort((a, b) => fastKey(a) - fastKey(b));
+  }
+  function fastNew() {
+    const r = (state.settings?.radiusKm || 30) + 10;
+    return state.jobs.filter((j) => statusOf(j) === "new" && !j.kit && !j.closed && j.langReq !== "german" && !j.preparedAt
+        && (startsNow(j) || /minijob|aushilfe|helfer|lager|kommission|sortier|verpack|inventur|produktion/i.test(str(j.title)))
+        && (distOf(j) == null ? j.remote : distOf(j) <= r))
+      .sort((a, b) => fastKey(a) - fastKey(b));
+  }
+  function todayPanel() {
+    const q = quickList(), byMail = q.filter((j) => jobEmails(j).length).length, more = fastNew();
+    return el("section", { class: "today", "aria-label": "Apply today" },
+      el("h2", { text: q.length ? `⚡ Apply today: ${q.length} applications are ready` : "⚡ Apply today" }),
+      el("p", { class: "small", text: q.length
+        ? `Claude wrote them already. Go through them one by one, quickest hires first: check or edit, then send${byMail ? ` (${byMail} go out by email with one click)` : ""}. Aim for 5 a day.`
+        : "No applications are waiting. Let Claude prepare the quickest-hire jobs near you." }),
+      el("div", { class: "actions" },
+        q.length ? el("button", { class: "btn go big", onclick: () => { state.quick = true; state.qi = 0; render(); window.scrollTo(0, 0); }, text: `Start quick apply (${q.length})` }) : null,
+        more.length && sample ? el("button", { class: "btn primary", onclick: () => prepareMany(more.slice(0, 5).map((j) => j.id)),
+          text: `Prepare ${Math.min(5, more.length)} more quick-hire jobs` }) : null,
+        mcp ? el("button", { class: "btn", onclick: refreshJobs, text: "Find new jobs now" }) : null));
+  }
+  function renderQuick(list) {
+    const q = quickList();
+    if (!q.length) {
+      list.append(el("div", { class: "today" }, el("h2", { text: "All done for now 🎉" }),
+        el("p", { class: "small", text: "Every ready application is sent or skipped. New jobs arrive every morning; you can also let Claude prepare more." }),
+        el("div", { class: "actions" }, el("button", { class: "btn go", onclick: () => { state.quick = false; state.filter = "todo"; render(); }, text: "Back to all jobs" }))));
+      return;
+    }
+    state.qi = Math.max(0, Math.min(state.qi, q.length - 1));
+    const j = q[state.qi];
+    state.open.add(j.id);
+    if (jobEmails(j).length && !state.sending.has(j.id)) state.compose.add(j.id);
+    list.append(el("div", { class: "qbar" },
+      el("span", { text: `Quick apply · job ${state.qi + 1} of ${q.length}` }),
+      el("div", { class: "row" },
+        el("button", { class: "btn", disabled: state.qi === 0, onclick: () => { state.qi--; render(); }, text: "← Previous" }),
+        el("button", { class: "btn", disabled: state.qi >= q.length - 1, onclick: () => { state.qi++; render(); window.scrollTo(0, 0); }, text: "Later →" }),
+        el("button", { class: "btn", onclick: () => { state.quick = false; render(); }, text: "Exit" }))));
+    list.append(el("p", { class: "small muted", text: jobEmails(j).length
+      ? "Check the email below (edit if you like), then press Send. The next job opens by itself."
+      : "Three steps: copy your application, open the company's form and paste it in, then press “I applied”. The next job opens by itself." }));
+    if (!jobEmails(j).length) {
+      const site = safeUrl(j.applyUrl) || safeUrl(j.url);
+      const cp = el("button", { class: "btn primary big", text: "1. Copy my application" });
+      cp.addEventListener("click", () => copy(fullKitText(j), cp));
+      list.append(el("div", { class: "actions" }, cp,
+        site ? el("a", { class: "btn primary big", href: site, target: "_blank", rel: "noopener", text: "2. Open the application" + (j.applyVia ? " on " + str(j.applyVia, 30) : "") }) : null,
+        el("button", { class: "btn go big", onclick: () => markApplied(j), text: "3. I applied ✓" }),
+        el("button", { class: "btn", onclick: () => setStatus(j.id, "skip"), text: "Not for me" })));
+    }
+    list.append(card(j));
   }
 
   function card(j) {
@@ -441,7 +510,7 @@ ul.gaps { color: var(--warn) }
     const applyUrl = safeUrl(j.applyUrl) || url;
     const dist = distOf(j);
     const placeName = (PLACES[state.from] || PLACES.home)[0].replace(/ \(.*\)/, "");
-    const metaBits = [j.company, j.location, dist != null ? `${dist} km from ${placeName}` : (j.remote ? "home office" : null), j.posted ? `posted ${j.posted}` : null, j.source].filter(Boolean).join(" · ");
+    const metaBits = [j.company, j.location, dist != null ? `${dist} km from ${placeName} (≈ ${travel(dist)} by train/bus)` : (j.remote ? "home office" : null), j.posted ? `posted ${j.posted}` : null, j.source].filter(Boolean).join(" · ");
     const statusLabel = { new: null, saved: "Saved", ready: "Ready to send", queued: "In apply queue", applied: "Applied", skip: "Skipped" }[s];
     const prepared = !!j.kit;
 
@@ -890,6 +959,8 @@ ${str(j.description, 7000) || "(No description available. Judge from the title a
     document.querySelectorAll(".s-type").forEach((c) => (c.checked = (st.jobTypes || []).includes(c.value)));
     $("s-kw").value = (st.extraKeywords || []).join(", ");
     // Distances follow the chosen home
+    // The job list shows everything within the travel distance chosen here
+    if (state.radius && st.radiusKm > state.radius) { state.radius = st.radiusKm; $("radius").value = String(st.radiusKm); }
     PLACES.home = [NRW[st.homeName] ? st.homeName : st.homeName || DEFAULT_SETTINGS.homeName, st.homeLat, st.homeLon];
     const opt = $("from").querySelector('option[value="home"]'); if (opt) opt.textContent = "Home (" + str(st.homeWo || st.homeName) + ")";
   }

@@ -257,7 +257,7 @@ ul.gaps { color: var(--warn) }
   ];
   const state = { jobs: [], profile: null, meta: null, filter: "todo", q: "", sort: "score", english: false,
                   selected: new Set(), open: new Set(), busy: new Set(), loaded: false,
-                  emailOnly: false, shiftOnly: false, startNow: false, quick: false, qi: 0, kitDrafts: {}, settings: null, compose: new Set(), drafts: {}, sending: new Set() };
+                  emailOnly: false, shiftOnly: false, startNow: false, quick: false, qi: 0, bulk: false, bulkSkip: new Set(), bulkRun: null, kitDrafts: {}, settings: null, compose: new Set(), drafts: {}, sending: new Set() };
   const SHIFT_RX = /schicht|shift|nachtarbeit|frühsortierung|spätschicht|nachtschicht|abendsortierung|wochenende|samstag|weekend|night|evening|abend/i;
   const START_RX = /ab sofort|sofort|nächstmöglichen|naechstmoeglichen|immediately|asap|as soon as possible|start now/i;
   const startsNow = (j) => j.startsNow === true || START_RX.test(str(j.description).slice(0, 5000));
@@ -411,6 +411,7 @@ ul.gaps { color: var(--warn) }
       : (state.loaded ? `${state.jobs.length} jobs` : "Loading your jobs…");
 
     const list = $("list"); list.replaceChildren();
+    if (state.bulk) { renderBulk(list); $("selbar").hidden = true; return; }
     if (state.quick) { renderQuick(list); $("selbar").hidden = true; return; }
     if (state.loaded && ["todo", "ready"].includes(state.filter)) list.append(todayPanel());
     if (c.queued && (state.filter === "queued" || state.filter === "todo")) list.append(queuePanel(c.queued));
@@ -428,7 +429,60 @@ ul.gaps { color: var(--warn) }
   // ---------- Apply today: the quickest way through the ready applications
   function quickList() {
     return state.jobs.filter((j) => ["ready", "queued"].includes(statusOf(j)) && j.kit && !j.closed && j.verdict !== "skip")
-      .sort((a, b) => fastKey(a) - fastKey(b));
+      .sort((a, b) => (jobEmails(b).length ? 1 : 0) - (jobEmails(a).length ? 1 : 0) || fastKey(a) - fastKey(b));
+  }
+  function emailList() { return quickList().filter((j) => jobEmails(j).length && !j.sentAt); }
+  function draftFor(j) {
+    const k = j.kit || {};
+    return state.drafts[j.id] || (state.drafts[j.id] = {
+      to: jobEmails(j)[0] || "", subject: str(k.email_subject) || `Application: ${str(j.title)}`, body: str(k.cover_letter || k.email_body) });
+  }
+  // One click: send every checked email application, one after another
+  async function sendAll() {
+    const list = emailList().filter((j) => !state.bulkSkip.has(j.id));
+    if (!list.length) return;
+    state.bulkRun = { done: 0, ok: 0, total: list.length, failed: [] }; render();
+    for (const j of list) {
+      draftFor(j);
+      const ok = await sendEmail(j, true);
+      state.bulkRun.done++; if (ok) state.bulkRun.ok++; else state.bulkRun.failed.push(j);
+      render();
+      if (!ok && state.lastSendError && !["tool_error"].includes(state.lastSendError)) break; // connection problem: stop
+    }
+    const r = state.bulkRun; r.finished = true;
+    notice(r.ok === r.total ? `All ${r.ok} applications sent. Confirmations are on their way to your inbox.`
+      : `${r.ok} of ${r.total} sent. ${state.lastSendErrorText || ""}`, r.ok === r.total ? "info" : undefined);
+    render();
+  }
+  function renderBulk(list) {
+    const q = emailList(), run = state.bulkRun, p = state.profile || {};
+    const picked = q.filter((j) => !state.bulkSkip.has(j.id));
+    list.append(el("div", { class: "qbar" },
+      el("span", { text: run ? (run.finished ? `Done: ${run.ok} of ${run.total} sent` : `Sending… ${run.done} of ${run.total}`) : `📧 One-click email applications: ${picked.length} selected` }),
+      el("div", { class: "row" }, el("button", { class: "btn", disabled: !!(run && !run.finished), onclick: () => { state.bulk = false; state.bulkRun = null; render(); }, text: "Back" }))));
+    if (!q.length) {
+      list.append(el("div", { class: "today" }, el("h2", { text: run ? `Done: ${run.ok} sent 🎉` : "No email applications waiting" }),
+        el("p", { class: "small", text: "Each one is in Gmail → Sent, and a confirmation went to your inbox. Next: Quick apply for the website applications." }),
+        el("div", { class: "actions" }, el("button", { class: "btn go", onclick: () => { state.bulk = false; state.bulkRun = null; state.quick = !!quickList().length; state.qi = 0; render(); }, text: quickList().length ? "Continue with Quick apply" : "Back to all jobs" }))));
+      return;
+    }
+    list.append(el("p", { class: "small", text: `Each email goes from your Gmail with your CV attached and the cover letter Claude wrote. Untick any you don't want, or open one to read or edit it first. Then press Send.` }));
+    for (const j of q) {
+      const d = draftFor(j), dist = distOf(j);
+      list.append(el("div", { class: "card" },
+        el("div", { class: "sel" }, el("input", { type: "checkbox", "aria-label": "Send to " + j.company, checked: !state.bulkSkip.has(j.id), disabled: !!(run && !run.finished),
+          onchange: (e) => { e.target.checked ? state.bulkSkip.delete(j.id) : state.bulkSkip.add(j.id); render(); } })),
+        el("div", { class: "body" },
+          el("div", { class: "head" }, el("h3", { text: j.title }), el("span", { class: "score " + (score(j) >= 4 ? "hi" : "mid"), text: typeof j.aiScore === "number" ? j.aiScore.toFixed(1) + "/5" : "" })),
+          el("p", { class: "meta", text: [j.company, j.location, dist != null ? `${dist} km (≈ ${travel(dist)})` : null].filter(Boolean).join(" · ") }),
+          el("p", { class: "small", text: `To: ${d.to} · Subject: ${d.subject}` }),
+          state.sending.has(j.id) ? el("p", { class: "small", text: "Sending…" }) : null,
+          el("div", { class: "actions" }, el("button", { class: "btn", onclick: () => { state.bulk = false; state.quick = true; state.qi = quickList().indexOf(j); render(); window.scrollTo(0, 0); }, text: "Read / edit" })))));
+    }
+    list.append(el("div", { class: "actions" },
+      el("button", { class: "btn go big", disabled: !picked.length || !!(run && !run.finished) || !mcp || !p.cvPdfUrl, onclick: sendAll,
+        text: run && !run.finished ? `Sending ${run.done} of ${run.total}…` : `Send ${picked.length} application${picked.length === 1 ? "" : "s"} now` })),
+      !mcp ? el("p", { class: "small", text: "Sending needs Gmail connected on claude.ai (Settings → Connectors)." }) : null);
   }
   function fastNew() {
     const r = (state.settings?.radiusKm || 30) + 10;
@@ -438,14 +492,15 @@ ul.gaps { color: var(--warn) }
       .sort((a, b) => fastKey(a) - fastKey(b));
   }
   function todayPanel() {
-    const q = quickList(), byMail = q.filter((j) => jobEmails(j).length).length, more = fastNew();
+    const q = quickList(), byMail = emailList().length, more = fastNew();
     return el("section", { class: "today", "aria-label": "Apply today" },
       el("h2", { text: q.length ? `⚡ Apply today: ${q.length} applications are ready` : "⚡ Apply today" }),
       el("p", { class: "small", text: q.length
         ? `Claude wrote them already. Go through them one by one, quickest hires first: check or edit, then send${byMail ? ` (${byMail} go out by email with one click)` : ""}. Aim for 5 a day.`
         : "No applications are waiting. Let Claude prepare the quickest-hire jobs near you." }),
       el("div", { class: "actions" },
-        q.length ? el("button", { class: "btn go big", onclick: () => { state.quick = true; state.qi = 0; render(); window.scrollTo(0, 0); }, text: `Start quick apply (${q.length})` }) : null,
+        byMail ? el("button", { class: "btn go big", onclick: () => { state.bulk = true; state.bulkRun = null; render(); window.scrollTo(0, 0); }, text: `📧 Send ${byMail} email application${byMail === 1 ? "" : "s"} in one click` }) : null,
+        q.length ? el("button", { class: (byMail ? "btn primary big" : "btn go big"), onclick: () => { state.quick = true; state.qi = 0; render(); window.scrollTo(0, 0); }, text: `Start quick apply (${q.length})` }) : null,
         more.length && sample ? el("button", { class: "btn primary", onclick: () => prepareMany(more.slice(0, 5).map((j) => j.id)),
           text: `Prepare ${Math.min(5, more.length)} more quick-hire jobs` }) : null,
         mcp ? el("button", { class: "btn", onclick: refreshJobs, text: "Find new jobs now" }) : null));
@@ -471,6 +526,13 @@ ul.gaps { color: var(--warn) }
     list.append(el("p", { class: "small muted", text: jobEmails(j).length
       ? "Check the email below (edit if you like), then press Send. The next job opens by itself."
       : "Three steps: copy your application, open the company's form and paste it in, then press “I applied”. The next job opens by itself." }));
+    if (jobEmails(j).length) {
+      const d = draftFor(j);
+      list.append(el("div", { class: "actions" },
+        el("button", { class: "btn go big", disabled: state.sending.has(j.id) || !mcp, onclick: () => sendEmail(j),
+          text: state.sending.has(j.id) ? "Sending…" : `📧 Send now to ${str(d.to, 40)}` }),
+        el("button", { class: "btn", onclick: () => setStatus(j.id, "skip"), text: "Not for me" })));
+    }
     if (!jobEmails(j).length) {
       const site = safeUrl(j.applyUrl) || safeUrl(j.url);
       const cp = el("button", { class: "btn primary big", text: "1. Copy my application" });
@@ -725,12 +787,14 @@ ul.gaps { color: var(--warn) }
     }
   }
 
-  async function sendEmail(j) {
+  async function sendEmail(j, quiet) {
     const d = state.drafts[j.id] || {}, p = state.profile || {};
-    if (j.sentAt) { notice("This application was already sent on " + j.sentAt + "."); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.to || "")) { notice("Enter a valid email address in To."); return; }
-    if (!str(d.body).trim() || !str(d.subject).trim()) { notice("Add a subject and a message."); return; }
+    state.lastSendError = null; state.lastSendErrorText = "";
+    if (j.sentAt) { if (!quiet) notice("This application was already sent on " + j.sentAt + "."); return false; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.to || "")) { if (!quiet) notice("Enter a valid email address in To."); return false; }
+    if (!str(d.body).trim() || !str(d.subject).trim()) { if (!quiet) notice("Add a subject and a message."); return false; }
     state.sending.add(j.id); render();
+    let ok = false;
     try {
       const blob = await (await fetch(p.cvPdfUrl)).blob();
       const content = await blobToBase64(blob);
@@ -743,15 +807,18 @@ ul.gaps { color: var(--warn) }
         gmailId: str(res && res.payload && res.payload.id, 80) };
       Object.assign(j, patch); state.compose.delete(j.id);
       await db.doc("jobs/" + j.id).update(patch);
-      notice(`Sent to ${d.to}. Your application to ${str(j.company, 60)} is on its way.`, "info");
-      if (await sendConfirmation(j, `Email application sent to ${d.to} with your CV attached`))
+      ok = true;
+      if (!quiet) notice(`Sent to ${d.to}. Your application to ${str(j.company, 60)} is on its way.`, "info");
+      if (await sendConfirmation(j, `Email application sent to ${d.to} with your CV attached`) && !quiet)
         notice(`Sent to ${d.to}. A confirmation is on its way to your inbox (${str(p.email)}).`, "info");
     } catch (e) {
+      state.lastSendError = (e && e.code) || "unknown"; state.lastSendErrorText = mcpErrorText(e);
       if (e && e.code === "server_unavailable" || e && e.code === "upstream_error") {
         await db.doc("jobs/" + j.id).update({ sendUnclear: new Date().toISOString().slice(0, 10) }).catch(() => {});
       }
-      notice(mcpErrorText(e));
+      if (!quiet) notice(mcpErrorText(e));
     } finally { state.sending.delete(j.id); render(); }
+    return ok;
   }
 
   // A short confirmation email to yourself, so every application shows up on your phone.

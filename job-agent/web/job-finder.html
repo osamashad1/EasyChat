@@ -808,6 +808,12 @@ ul.gaps { color: var(--warn) }
       Object.assign(j, patch); state.compose.delete(j.id);
       await db.doc("jobs/" + j.id).update(patch);
       ok = true;
+      // A combined agency email also counts as the application for every job it lists.
+      for (const r of (Array.isArray(j.combinedJobs) ? j.combinedJobs : []).slice(0, 40)) {
+        const id = String(r).startsWith("ba_") || String(r).startsWith("an_") ? String(r) : "ba_" + r;
+        if (id === j.id) continue;
+        await db.doc("jobs/" + id).update({ status: "applied", appliedAt: today, sentAt: today, sentTo: d.to, viaCombined: j.id }).catch(() => {});
+      }
       if (!quiet) notice(`Sent to ${d.to}. Your application to ${str(j.company, 60)} is on its way.`, "info");
       if (await sendConfirmation(j, `Email application sent to ${d.to} with your CV attached`) && !quiet)
         notice(`Sent to ${d.to}. A confirmation is on its way to your inbox (${str(p.email)}).`, "info");

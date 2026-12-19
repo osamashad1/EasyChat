@@ -53,6 +53,9 @@ ENGLISH_KW = ["Working Student", "English speaking", "Werkstudent Logistik", "La
 URGENT_KW = ["Aushilfe ab sofort", "Lagerhelfer", "Helfer Logistik", "Produktionshelfer", "Verpackungshelfer",
              "Inventurhelfer", "Aushilfe Weihnachten", "Paketsortierer", "Zeitarbeit Helfer", "Warenverräumer"]
 CITY_KW = ["Lagerhelfer", "Aushilfe", "Working Student"]
+# Minijob-only search: small employers here often ask for applications by email (one-click send)
+MINIJOB_KW = ["Minijob", "Aushilfe", "Lager", "Versand", "Reinigungskraft", "Spülkraft", "Küchenhilfe",
+              "Verpackung", "Kommissionierer", "Warenverräumer", "Hilfskraft", "Helfer"]
 
 
 def apply_settings(cfg, s):
@@ -75,6 +78,8 @@ def apply_settings(cfg, s):
     if types & {"minijob", "parttime", "shifts"}:
         hours = [h for h, t in (("part_time", "parttime"), ("minijob", "minijob"), ("shifts", "shifts")) if t in types]
         searches.append({"where": home_wo, "radius_km": min(radius + 10, 80), "offer_types": ["job"], "hours": hours, "keywords": URGENT_KW})
+    if "minijob" in types:
+        searches.append({"where": home_wo, "radius_km": radius, "offer_types": ["job"], "hours": ["minijob"], "keywords": MINIJOB_KW})
     if s.get("nrwWide"):
         hl = cfg.get("home")
         for city, (lat, lon) in NRW_CITIES.items():

@@ -755,7 +755,7 @@ ul.gaps { color: var(--warn) }
         emails.length > 1 ? el("p", { class: "small muted", text: "Other addresses in the job ad: " + emails.slice(1).join(", ") }) : null),
       el("div", { class: "field" }, el("label", { for: "sub-" + j.id, text: "Subject" }), subj),
       el("div", { class: "field" }, el("label", { for: "body-" + j.id, text: "Message (your cover letter)" }), body),
-      el("p", { class: "attach", text: p.cvPdfUrl ? "Attached: your CV (PDF)" : "No CV PDF found in your profile: add one before sending." }),
+      el("p", { class: "attach", text: p.cvPdfUrl ? "Attached: your CV (PDF) – German Lebenslauf for German emails, English CV for English emails" : "No CV PDF found in your profile: add one before sending." }),
       el("div", { class: "actions" },
         el("button", { class: "btn go", disabled: sending || !canSend, onclick: () => sendEmail(j),
           text: sending ? "Sending…" : "Send application" }),
@@ -796,9 +796,11 @@ ul.gaps { color: var(--warn) }
     state.sending.add(j.id); render();
     let ok = false;
     try {
-      const blob = await (await fetch(p.cvPdfUrl)).blob();
+      // German email -> German CV (Lebenslauf), otherwise the English CV.
+      const german = !!p.cvPdfUrlDe && /Sehr geehrte|Mit freundlichen Grüßen|Liebes? |Hallo |Bewerbung/.test(str(d.body) + " " + str(d.subject)) && !/\bDear\b/.test(str(d.body));
+      const blob = await (await fetch(german ? p.cvPdfUrlDe : p.cvPdfUrl)).blob();
       const content = await blobToBase64(blob);
-      const filename = "CV_" + str(p.name || "CV").replace(/[^A-Za-z0-9]+/g, "_") + ".pdf";
+      const filename = (german ? "Lebenslauf_" : "CV_") + str(p.name || "CV").replace(/[^A-Za-z0-9]+/g, "_") + ".pdf";
       const res = await mcp.callTool("Gmail", "send_message", {
         to: [d.to], subject: d.subject, body: d.body,
         attachments: [{ content, filename, mimeType: "application/pdf" }] });

@@ -7,7 +7,9 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import { writeCards, demoMode } from "./content.js";
+import { writeCards, demoMode, writeVideo, planMonth } from "./content.js";
+import { TOPICS, topicOf } from "./formats.js";
+import { PLATFORMS, connected, mergeSocial, publishTo } from "./publish.js";
 import { renderReel, cleanBrand } from "./render.js";
 import { narration, voiceProvider, duration } from "./voice.js";
 import { pickSceneFootage, listLibrary, addToLibrary, removeFromLibrary, creditsFor, onlineSources } from "./broll.js";
@@ -19,8 +21,10 @@ import { createAuth, readCookie } from "./auth.js";
 const run = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const id = () => crypto.randomBytes(8).toString("hex");
+// Cover picture for a video (phones show it before playing). Never fails the job.
+const thumb = (mp4) => run("ffmpeg", ["-loglevel", "error", "-y", "-ss", "2.5", "-i", mp4, "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", mp4.replace(/\.mp4$/, ".jpg")]).catch(() => {});
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
   const app = express();
   app.set("trust proxy", "loopback, uniquelocal"); // behind Caddy/HTTPS proxy: real client IP and https flag
   app.disable("x-powered-by");
@@ -63,7 +67,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   app.get("/files/:batch/:name", async (req, res) => {
     if (!(await whoIs(req))) return res.status(401).send("login required");
     const { batch, name } = req.params;
-    if (!/^[a-f0-9]{16}$/.test(batch) || !/^[a-z0-9-]+\.(mp4|txt|csv|zip|wav)$/.test(name)) return res.status(404).send("not found");
+    if (!/^[a-f0-9]{16}$/.test(batch) || !/^[a-z0-9-]+\.(mp4|txt|csv|zip|wav|jpg)$/.test(name)) return res.status(404).send("not found");
     const f = path.join(batchDir(batch), name);
     if (!existsSync(f)) return res.status(404).send("not found");
     res.sendFile(f);
@@ -92,9 +96,10 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     try { res.json({ ok: await auth.removeUser(req.params.id) }); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
   });
 
-  app.get("/api/status", (req, res) => res.json({ demo: demoMode(), voiceProvider: voiceProvider(), online: onlineSources(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
+  app.get("/api/status", (req, res) => res.json({ topics: Object.fromEntries(Object.entries(TOPICS).map(([k, t]) => [k, { label: t.label, review: t.review }])), platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, p.label])), publicUrl: Boolean(publicUrl), postTz, demo: demoMode(), voiceProvider: voiceProvider(), online: onlineSources(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
 
-  app.get("/api/clients", async (req, res) => res.json(await clients()));
+  const safe = (c) => { const { social, ...rest } = c; return { ...rest, connected: connected(social) }; };
+  app.get("/api/clients", async (req, res) => res.json((await clients()).map(safe)));
 
   const cleanClient = (body, old = {}) => ({
     ...old,
@@ -110,7 +115,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const list = await clients();
     const item = { id: id(), used: [], created: new Date().toISOString(), ...c };
     list.push(item); await writeJson(clientsFile, list);
-    res.status(201).json(item);
+    res.status(201).json(safe(item));
   });
 
   app.put("/api/clients/:id", async (req, res) => {
@@ -118,7 +123,15 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     if (i < 0) return res.status(404).json({ error: "not found" });
     list[i] = cleanClient(req.body || {}, list[i]);
     if (!list[i].name) return res.status(400).json({ error: "name required" });
-    await writeJson(clientsFile, list); res.json(list[i]);
+    await writeJson(clientsFile, list); res.json(safe(list[i]));
+  });
+
+  // Social accounts for automatic posting (owner only). Empty fields keep the saved value.
+  app.put("/api/clients/:id/social", ownerOnly, async (req, res) => {
+    const list = await clients(), c = list.find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    c.social = mergeSocial(c.social, req.body || {});
+    await writeJson(clientsFile, list); res.json(safe(c));
   });
 
   app.get("/api/clients/:id/batches", async (req, res) => {
@@ -203,6 +216,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
         }));
       }
       await render(it.card, path.join(dir, `${it.name}.mp4`), opts);
+      await thumb(path.join(dir, `${it.name}.mp4`));
       await fs.writeFile(path.join(dir, `${it.name}.txt`), it.caption + "\n");
       it.rendered = true; meta.done = i + 1; await save();
     }
@@ -284,7 +298,199 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     res.json({ ok: await removeFromLibrary(dataDir, req.params.id, req.params.name) });
   });
 
-  app.whenIdle = () => queue;
+
+  // ------------------------------------------------------------------------------------------
+  // 30-day autopilot: AI plans ideas → you edit → it makes every video → posts each on its day.
+  const planDir = (p) => path.join(dataDir, "plans", p);
+  const planFile = (p) => path.join(planDir(p), "plan.json");
+  const loadPlan = async (p) => (/^[a-f0-9]{16}$/.test(p) ? readJson(planFile(p), null) : null);
+  const savePlan = (pl) => writeJson(planFile(pl.id), pl);
+  let planQueue = Promise.resolve();
+  const AUTO_PLATFORMS = ["youtube", "facebook", "instagram"];
+
+  app.get("/api/clients/:id/plans", async (req, res) => {
+    const root = path.join(dataDir, "plans");
+    const ids = existsSync(root) ? await fs.readdir(root) : [];
+    const all = (await Promise.all(ids.map((p) => readJson(planFile(p), null)))).filter((x) => x && x.client === req.params.id);
+    res.json(all.sort((a, b) => b.created.localeCompare(a.created)));
+  });
+  app.get("/api/plans/:id", async (req, res) => { const pl = await loadPlan(req.params.id); return pl ? res.json(pl) : res.status(404).json({ error: "not found" }); });
+
+  app.post("/api/clients/:id/plans", async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    const b = req.body || {};
+    const topics = (Array.isArray(b.topics) ? b.topics : []).filter((t) => TOPICS[t]);
+    if (!topics.length) return res.status(400).json({ error: "Choose at least one kind of video" });
+    const days = Math.min(31, Math.max(1, Number(b.days) || 30));
+    const start = /^\d{4}-\d{2}-\d{2}$/.test(b.start || "") ? b.start : new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    const time = /^\d{2}:\d{2}$/.test(b.time || "") ? b.time : "19:00";
+    const platforms = (Array.isArray(b.platforms) ? b.platforms : []).filter((x) => PLATFORMS[x]);
+    const pl = { id: id(), client: c.id, created: new Date().toISOString(), by: req.user.username, status: "planning", progress: "AI is planning the month", error: null,
+      topics, days, start, time, platforms, lang: b.lang === "en" ? "en" : "bn", voice: b.voice === "none" ? "none" : "ai", series: String(b.series || "").trim().slice(0, 30),
+      auto: Boolean(b.auto), background: ["auto", "library", "stock", "animated"].includes(b.background) ? b.background : "auto", items: [] };
+    await savePlan(pl);
+    planQueue = planQueue.then(async () => {
+      try {
+        const ideas = await planner({ topics, count: days, avoid: (c.usedIdeas || []).slice(-150) });
+        pl.items = ideas.slice(0, days).map((x, i) => {
+          const d = new Date(start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
+          return { n: i, date: d.toISOString().slice(0, 10), time, topic: x.topic, title: String(x.title).slice(0, 90), angle: String(x.angle || "").slice(0, 200), state: "idea", posts: {} };
+        });
+        pl.status = "review-ideas"; pl.progress = "Check the ideas, then press Make all videos";
+      } catch (err) { pl.status = "failed"; pl.error = String(err.message || err).slice(0, 300); }
+      await savePlan(pl);
+    }).catch(() => {});
+    res.status(202).json(pl);
+  });
+
+  // Edit one day: new title, other topic, other date/time, or skip it.
+  app.put("/api/plans/:id/items/:n", async (req, res) => {
+    const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
+    if (!it) return res.status(404).json({ error: "not found" });
+    const b = req.body || {};
+    if (b.title !== undefined && String(b.title).trim()) { it.title = String(b.title).trim().slice(0, 90); if (it.state !== "idea") { it.state = "idea"; delete it.video; } }
+    if (TOPICS[b.topic]) it.topic = b.topic;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(b.date || "")) it.date = b.date;
+    if (/^\d{2}:\d{2}$/.test(b.time || "")) it.time = b.time;
+    if (b.skip !== undefined) it.state = b.skip ? "skipped" : it.video ? (topicOf(it.topic).review ? "needs_review" : "ready") : "idea";
+    await savePlan(pl); res.json(pl);
+  });
+
+  app.put("/api/plans/:id", async (req, res) => {
+    const pl = await loadPlan(req.params.id);
+    if (!pl) return res.status(404).json({ error: "not found" });
+    if (req.body?.auto !== undefined) pl.auto = Boolean(req.body.auto);
+    if (Array.isArray(req.body?.platforms)) pl.platforms = req.body.platforms.filter((x) => PLATFORMS[x]);
+    await savePlan(pl); res.json(pl);
+  });
+
+  // Make every video that is still an idea (or failed). Rules/law videos wait for a person's approval.
+  app.post("/api/plans/:id/make", async (req, res) => {
+    const pl = await loadPlan(req.params.id);
+    if (!pl) return res.status(404).json({ error: "not found" });
+    if (pl.status === "making" || pl.status === "planning") return res.status(409).json({ error: "Already working on it" });
+    pl.status = "making"; pl.progress = "Waiting"; await savePlan(pl);
+    planQueue = planQueue.then(() => makePlan(pl.id)).catch(() => {});
+    res.status(202).json(pl);
+  });
+
+  async function makePlan(planId) {
+    const pl = await loadPlan(planId);
+    const c = (await clients()).find((x) => x.id === pl.client);
+    const todo = pl.items.filter((x) => x.state === "idea" || x.state === "failed");
+    for (const [k, it] of todo.entries()) {
+      try {
+        const t = topicOf(it.topic);
+        pl.progress = `Writing ${k + 1} of ${todo.length}: ${it.title}`; it.state = "writing"; await savePlan(pl);
+        const name = `${String(it.n + 1).padStart(2, "0")}-${slug(it.title).slice(0, 40) || "video"}`;
+        const file = path.join(planDir(pl.id), `${name}.mp4`);
+        const badge = pl.series ? `${pl.series} · Day ${it.n + 1}` : "";
+        if (t.format === "vocab") {
+          const [card] = await cards({ pack: t.pack, words: [it.title] });
+          pl.progress = `Making video ${k + 1} of ${todo.length}`; it.state = "making"; await savePlan(pl);
+          const broll = await pickSceneFootage(card, { dataDir, clientId: c.id, mode: pl.background });
+          await render(card, file, { brand: c.brand, pack: packOf(t.pack), voice: pl.voice === "ai", badge, broll });
+          it.video = { title: `${card.word}: ${card.meaning_en}`, caption: card.caption, hashtags: card.hashtags || [], sources: [], review_note: "" };
+        } else {
+          const v = await videos({ topic: it.topic, idea: `${it.title}. ${it.angle}`, lang: pl.lang, series: pl.series });
+          pl.progress = `Making video ${k + 1} of ${todo.length}`; it.state = "making"; await savePlan(pl);
+          const broll = await pickSceneFootage(v, { dataDir, clientId: c.id, mode: pl.background, scenes: Math.min(6, v.beats.length) + 2 });
+          await render(null, file, { brand: c.brand, voice: pl.voice === "ai", badge, broll, video: v });
+          it.video = { title: v.title, caption: v.caption, hashtags: v.hashtags || [], sources: v.sources || [], review_note: v.review_note || "", script: v };
+        }
+        const tags = it.video.hashtags.map((h) => "#" + String(h).replace(/^#/, "").replace(/\s+/g, "")).join(" ");
+        const src = it.video.sources.length ? `\n\nSources: ${it.video.sources.map((x) => x.url).join(" ")}` : "";
+        await thumb(file);
+        it.caption = `${badge ? badge + "\n" : ""}${it.video.caption}${src}\n\n${tags}`;
+        it.file = `${name}.mp4`;
+        await fs.writeFile(path.join(planDir(pl.id), `${name}.txt`), `${it.video.title}\n\n${it.caption}\n`);
+        it.state = t.review ? "needs_review" : "ready"; it.error = null;
+      } catch (err) { it.state = "failed"; it.error = String(err.message || err).slice(0, 300); }
+      await savePlan(pl);
+    }
+    const list = await clients(), cc = list.find((x) => x.id === pl.client);
+    if (cc) { cc.usedIdeas = [...new Set([...(cc.usedIdeas || []), ...pl.items.map((x) => x.title)])].slice(-500); await writeJson(clientsFile, list); }
+    const dir = planDir(pl.id), made = pl.items.filter((x) => x.file);
+    const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    await fs.writeFile(path.join(dir, "calendar.csv"), "\ufeffdate,time,kind,title,video,caption\n" + made.map((x) => [x.date, x.time, topicOf(x.topic).label, x.video.title, x.file, x.caption].map(q).join(",")).join("\n") + "\n");
+    await fs.rm(path.join(dir, "videos.zip"), { force: true });
+    if (made.length) await run("zip", ["-q", "-j", path.join(dir, "videos.zip"), ...made.flatMap((x) => [path.join(dir, x.file), path.join(dir, x.file.replace(/\.mp4$/, ".txt"))]), path.join(dir, "calendar.csv")]);
+    pl.status = "scheduled"; pl.progress = pl.auto ? "Posting automatically on each day" : "Ready: turn on automatic posting or download"; await savePlan(pl);
+  }
+
+  // A person checks a rules/law video (or any video) and approves it for posting.
+  app.post("/api/plans/:id/items/:n/approve", async (req, res) => {
+    const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
+    if (!it?.file) return res.status(404).json({ error: "not found" });
+    it.state = "ready"; it.approvedBy = req.user.username; it.approvedAt = new Date().toISOString();
+    await savePlan(pl); res.json(pl);
+  });
+
+  app.post("/api/plans/:id/items/:n/post-now", async (req, res) => {
+    const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
+    if (!it?.file) return res.status(404).json({ error: "not found" });
+    if (it.state === "needs_review") return res.status(409).json({ error: "Approve this video first: it is about rules and laws" });
+    await postItem(pl, it); await savePlan(pl); res.json(pl);
+  });
+
+  app.get("/pfiles/:plan/:name", async (req, res) => {
+    if (!(await whoIs(req))) return res.status(401).send("Log in first");
+    if (!/^[a-f0-9]{16}$/.test(req.params.plan) || !/^[\w.-]+\.(mp4|txt|csv|zip|jpg)$/.test(req.params.name)) return res.status(404).end();
+    const f = path.join(planDir(req.params.plan), req.params.name);
+    return existsSync(f) ? res.sendFile(f) : res.status(404).end();
+  });
+
+  // Temporary public link for Instagram (it downloads the video itself). Signed, valid 3 hours.
+  const pubKey = crypto.createHash("sha256").update(`pub|${token || "x"}`).digest();
+  const pubSig = (plan, name, exp) => crypto.createHmac("sha256", pubKey).update(`${plan}/${name}/${exp}`).digest("hex").slice(0, 32);
+  app.get("/pub/:plan/:name", (req, res) => {
+    const { plan, name } = req.params, exp = Number(req.query.e), sig = String(req.query.s || "");
+    if (!/^[a-f0-9]{16}$/.test(plan) || !/^[\w.-]+\.mp4$/.test(name) || !(exp > Date.now()) || sig.length !== 32
+      || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(pubSig(plan, name, exp)))) return res.status(404).end();
+    const f = path.join(planDir(plan), name);
+    return existsSync(f) ? res.sendFile(f) : res.status(404).end();
+  });
+
+  async function postItem(pl, it) {
+    const c = (await clients()).find((x) => x.id === pl.client);
+    const file = path.join(planDir(pl.id), it.file);
+    const post = { title: it.video.title, caption: it.caption, hashtags: it.video.hashtags };
+    const exp = Date.now() + 3 * 3600e3;
+    const link = publicUrl ? `${publicUrl.replace(/\/$/, "")}/pub/${pl.id}/${it.file}?e=${exp}&s=${pubSig(pl.id, it.file, exp)}` : "";
+    for (const p of pl.platforms.filter((x) => AUTO_PLATFORMS.includes(x))) {
+      if (it.posts[p]?.status === "posted") continue;
+      if (!connected(c?.social)[p]) { it.posts[p] = { status: "not-connected", at: new Date().toISOString() }; continue; }
+      try { const r = await publish(p, c.social[p], { file, publicUrl: link, post }); it.posts[p] = { status: "posted", url: r.url, id: r.id, at: new Date().toISOString() }; }
+      catch (err) { it.posts[p] = { status: "failed", error: String(err.message || err).slice(0, 300), at: new Date().toISOString(), tries: (it.posts[p]?.tries || 0) + 1 }; }
+    }
+    const results = pl.platforms.filter((x) => AUTO_PLATFORMS.includes(x)).map((p) => it.posts[p]?.status);
+    if (results.length && results.every((x) => x === "posted")) it.state = "posted";
+  }
+
+  // Local date+time in the posting time zone, e.g. "2026-12-23 19:00".
+  const nowIn = (tz) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`; };
+  let ticking = false;
+  app.tick = async () => {
+    if (ticking) return; ticking = true;
+    try {
+      const root = path.join(dataDir, "plans"), now = nowIn(postTz);
+      for (const p of existsSync(root) ? await fs.readdir(root) : []) {
+        const pl = await loadPlan(p);
+        if (!pl?.auto) continue;
+        let changed = false;
+        for (const it of pl.items) {
+          if (it.state !== "ready" || `${it.date} ${it.time}` > now) continue;
+          const retry = pl.platforms.some((x) => AUTO_PLATFORMS.includes(x) && it.posts[x]?.status !== "posted" && (it.posts[x]?.tries || 0) < 3);
+          if (!retry) continue;
+          await postItem(pl, it); changed = true;
+        }
+        if (changed) await savePlan(pl);
+      }
+    } finally { ticking = false; }
+  };
+
+  app.whenIdle = () => Promise.all([queue, planQueue]);
   return app;
 }
 
@@ -298,5 +504,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const f = path.join(root, b, "meta.json");
     try { const m = JSON.parse(await fs.readFile(f, "utf8")); if (m.status === "running" || m.status === "queued") { m.status = m.voice === "own" && m.items?.length ? "script" : "failed"; m.error = m.status === "failed" ? "Server restarted: make the batch again" : null; m.progress = "Stopped by restart"; await fs.writeFile(f, JSON.stringify(m, null, 1)); } } catch {}
   }
-  createApp({ dataDir }).listen(port, "0.0.0.0", () => console.log(`ReelDesk on port ${port}${demoMode() ? " (DEMO: sample words, no AI)" : ""}`));
+  const pr = path.join(dataDir, "plans");
+  if (existsSync(pr)) for (const p of await fs.readdir(pr)) {
+    const f = path.join(pr, p, "plan.json");
+    try { const m = JSON.parse(await fs.readFile(f, "utf8")); if (m.status === "making" || m.status === "planning") { m.status = m.items?.length ? "review-ideas" : "failed"; m.progress = "Stopped by restart: press Make all videos again"; for (const it of m.items || []) if (it.state === "writing" || it.state === "making") it.state = "idea"; await fs.writeFile(f, JSON.stringify(m, null, 1)); } } catch {}
+  }
+  const app = createApp({ dataDir });
+  setInterval(() => app.tick().catch((e) => console.error("posting:", e.message)), 60_000);
+  app.listen(port, "0.0.0.0", () => console.log(`ReelDesk on port ${port}${demoMode() ? " (DEMO: sample words, no AI)" : ""}`));
 }

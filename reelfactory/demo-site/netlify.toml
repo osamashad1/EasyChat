@@ -1,8 +1,18 @@
 [build]
   publish = "."
 
-# All demo batches show the same 3 sample reels.
+# Demo: every batch and plan shows the sample videos made by the real engine.
 [[redirects]]
   from = "/files/:batch/:name"
+  to = "/samples/:name"
+  status = 200
+
+[[redirects]]
+  from = "/pfiles/:plan/calendar.csv"
+  to = "/samples/plan-calendar.csv"
+  status = 200
+
+[[redirects]]
+  from = "/pfiles/:plan/:name"
   to = "/samples/:name"
   status = 200

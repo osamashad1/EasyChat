@@ -1,14 +1,15 @@
-node_modules/
-screenshots/
-run-report.json
-__pycache__/
-.venv/
-.env
 # job-agent: personal data never goes in this public repo
-job-agent/**/cv.md
-job-agent/**/agent-profile.yml
-job-results/
-reelfactory/data/
-reelfactory/out/
-reelfactory/demo-site/samples/reels.zip
+.env
 .netlify
+.venv/
+__pycache__/
+job-agent/**/agent-profile.yml
+job-agent/**/cv.md
+job-results/
+node_modules/
+reelfactory/data/
+reelfactory/demo-site/samples/*.zip
+reelfactory/demo-site/samples/reels.zip
+reelfactory/out/
+run-report.json
+screenshots/

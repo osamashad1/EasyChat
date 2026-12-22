@@ -140,6 +140,10 @@ async function download(link, fetchImpl, dest) {
 
 // ---------- choosing footage for a reel ----------
 export const sceneQueries = (card) => {
+  if (Array.isArray(card.beats)) { // any-topic video: hook, one per beat, ending
+    const q = card.beats.slice(0, 6).map((b) => b.query || b.text || "");
+    return [q[0] || card.title || "", ...q, q[q.length - 1] || card.title || ""];
+  }
   const general = card.broll || card.meaning_en || "";
   const place = card.scenario?.place_query || general;
   return [general, general, general, place, general, general];
@@ -160,7 +164,7 @@ export async function pickSceneFootage(card, { dataDir, clientId, mode = "auto",
     const ranked = lib.map((x) => [score(x, q), x]).filter(([s, x]) => (anyOk || s > 0) && (reuse || !used.has(x.name))).sort((a, b) => b[0] - a[0]);
     if (!ranked.length) return null;
     const top = ranked.filter(([s]) => s === ranked[0][0]);
-    return top[seed(card.word + q + used.size) % top.length][1];
+    return top[seed((card.word || card.title || "") + q + used.size) % top.length][1];
   };
   const take = (item) => { used.add(item.name); return path.join(libraryDir(dataDir, clientId), item.name); };
   const online = mode !== "library" && (process.env.PEXELS_API_KEY || process.env.PIXABAY_API_KEY);
@@ -191,7 +195,7 @@ export async function pickSceneFootage(card, { dataDir, clientId, mode = "auto",
     }
     if (mode !== "stock" && lib.length) {
       // a matching clip again (it gets a different crop and look) beats an unrelated one
-      const any = pickLib(q, false, true) || pickLib(q, true) || lib[seed(card.word + i) % lib.length];
+      const any = pickLib(q, false, true) || pickLib(q, true) || lib[seed((card.word || card.title || "") + i) % lib.length];
       out[i] = path.join(libraryDir(dataDir, clientId), any.name);
       used.add(any.name);
     }

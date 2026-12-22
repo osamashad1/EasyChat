@@ -25,6 +25,15 @@ words / topic → Claude writes each card (meaning, Bangla pronunciation, exampl
               → out/<word>.mp4 + out/<word>.txt (caption) + out/<word>.json
 ```
 
+## 30-day autopilot (any kind of video)
+
+Pick the kinds of videos (life hacks, life & study in Germany, immigration rules, tech hacks, mini documentaries,
+stories with recurring characters, German or English word reels). The AI plans one idea per day, you edit the ideas,
+ReelDesk writes and renders every video (hook, beats, ending, voice, footage, brand), and posts each one on its day to
+YouTube Shorts, Facebook Reels and Instagram Reels (`src/publish.js`). TikTok: download and upload by hand.
+Immigration videos are researched on official government sites only (`OFFICIAL_DOMAINS` in `src/formats.js`) and wait for a person's approval.
+Code: `src/formats.js` (types), `writeVideo`/`planMonth` in `src/content.js`, `videoScenes` in `src/render.js`, plans + scheduler in `src/server.js`.
+
 ## Run
 
 ```bash

@@ -96,6 +96,40 @@ export function scenes(c, brandIn = {}, pack = packOf("de")) {
   ].map((s) => ({ ...s, brand: b }));
 }
 
+// Any-topic videos (tips, steps, explainer, story, documentary): hook, one scene per beat, ending.
+export function videoScenes(v, brandIn = {}) {
+  const b = cleanBrand(typeof brandIn === "string" ? { name: brandIn } : brandIn);
+  const beats = (Array.isArray(v.beats) ? v.beats : []).slice(0, 6);
+  const fmt = v.format || "tips";
+  const len = (t) => Math.min(5.2, 2.6 + String(t || "").length / 28);
+  const beat = (x, i) => {
+    const head = fmt === "documentary" ? ["year", esc(x.label), 0, "drop"]
+      : fmt === "story" ? ["place", esc(x.label), 0, "pop"]
+      : fmt === "explainer" ? ["label", `⚖️ ${esc(x.label)}`, 0, "pop"]
+      : ["num", esc(x.label || `${i + 1}`), 0, "pop"];
+    const quote = /^[„"“«]/.test(String(x.text || "").trim());
+    return { d: len(x.text) + (x.sub ? 0.6 : 0), flash: i === 0, sfx: [[0.05, "pop"], [0.35, "pop"]],
+      els: [head, [quote ? "bubble left btextq" : "btext", quote ? `<span class="say">${esc(x.text)}</span>` : esc(x.text), 0.25, "up"],
+        ...(x.sub ? [["bsub", esc(x.sub), 0.7, "up"]] : [])] };
+  };
+  const src = (v.sources || []).slice(0, 2).map((x) => esc(x.title || x.url)).join(" · ");
+  const end = [["question", `💬 ${esc(v.question_bn || "আপনার মতামত কমেন্টে লিখুন")}`, 0.05, "pop"], ["cta", esc(v.cta_bn || b.cta), 0.7, "drop"]];
+  if (src) end.push(["srcline", `সূত্র: ${src}`, 1.0, "up"]);
+  if (fmt === "explainer") end.push(["srcline", "আইনি পরামর্শ নয় · নিজের ক্ষেত্রে অফিসিয়াল পেজ দেখুন", 1.2, "up"]);
+  return [
+    { d: 2.4, flash: true, shake: true, sfx: [[0, "whoosh"], [0.08, "pop"], [0.5, "pop"]],
+      els: [["emoji", esc(v.emoji || "👀"), 0.5, "bounce"], ["hook", esc(v.hook_bn || v.title), 0.05, "pop"], ...(v.hook_sub ? [["hooksub", esc(v.hook_sub), 0.9, "up"]] : [])] },
+    ...beats.map(beat),
+    { d: 3.2, sfx: [[0.1, "pop"], [0.8, "pop"]], els: end },
+  ].map((x) => ({ ...x, brand: b }));
+}
+
+// What the narrator says per scene of an any-topic video.
+export function videoNarration(v) {
+  const L = v.lang === "en" ? "en" : "bn";
+  return [[[L, v.hook_bn || v.title]], ...(v.beats || []).slice(0, 6).map((x) => [[L, x.say || x.text]]), [[L, v.question_bn || ""]]];
+}
+
 const FONTS = `@font-face{font-family:Inter;font-weight:400;src:url(${font("inter", "inter-latin-400-normal.woff2")})}
 @font-face{font-family:Inter;font-weight:800;src:url(${font("inter", "inter-latin-800-normal.woff2")})}
 @font-face{font-family:NotoBn;font-weight:400;src:url(${font("noto-sans-bengali", "noto-sans-bengali-bengali-400-normal.woff2")})}
@@ -135,6 +169,12 @@ body{color:#fff;font-family:Inter,NotoBn,"Noto Color Emoji",sans-serif;display:f
 .bubble .say mark{background:#111;color:#fff;padding:0 12px;border-radius:10px}
 .bubble .tr{font:700 46px/1.35 NotoBn,sans-serif;opacity:.8}
 .question{font:700 70px/1.35 NotoBn,Inter,"Noto Color Emoji",sans-serif;background:#fff;color:#111;padding:30px 40px;border-radius:30px;text-shadow:none}
+.num{font:800 64px/1 Inter,NotoBn,sans-serif;background:${b.accent};color:#111;padding:18px 40px;border-radius:50px;text-shadow:none}
+.year{font:800 120px/1 Inter,NotoBn,sans-serif;color:${b.accent}}
+.btext{font:700 84px/1.3 NotoBn,Inter,"Noto Color Emoji",sans-serif}
+.btextq{align-self:center}.btextq .say{font:700 72px/1.3 NotoBn,Inter,sans-serif}
+.bsub{font:700 54px/1.35 NotoBn,Inter,sans-serif;background:rgba(0,0,0,.45);padding:12px 30px;border-radius:30px}
+.srcline{font:400 36px/1.35 Inter,NotoBn,sans-serif;opacity:.9;background:rgba(0,0,0,.45);padding:8px 22px;border-radius:20px}
 .cta{font:700 52px NotoBn,Inter,sans-serif;background:${b.accent};color:#111;padding:22px 44px;border-radius:50px;text-shadow:none}
 </style><body>${body}</body>`;
 }
@@ -205,18 +245,19 @@ export function footageFilter(L, tint, accent) {
 
 export const TRANSITIONS = ["zoomin", "slideleft", "circleopen", "slideup", "fade"];
 
-export async function renderReel(card, outFile, { brand, music, workDir, pack, voice = true, audioFiles = null, broll = null, badge = "", sfx = true } = {}) {
+export async function renderReel(card, outFile, { brand, music, workDir, pack, voice = true, audioFiles = null, broll = null, badge = "", sfx = true, video = null } = {}) {
   const { chromium } = require("playwright");
   const dir = workDir || (await fs.mkdtemp(path.join(path.dirname(outFile), ".frames-")));
   const pk = pack || packOf("de");
-  const list = scenes(card, brand, pk), b = list[0].brand;
+  const list = video ? videoScenes(video, brand) : scenes(card, brand, pk), b = list[0].brand;
+  const key = video ? video.title || "video" : card.word;
 
   // 1. Voice decides how long each scene stays on screen.
   const audio = [];
   if (Array.isArray(audioFiles)) audioFiles.slice(0, list.length).forEach((a, i) => { audio[i] = a || null; });
-  else if (voice && voiceProvider() !== "none") for (const [i, lines] of narration(card, pk).entries()) audio[i] = await sceneAudio(lines, path.join(dir, `a${i}.wav`));
+  else if (voice && voiceProvider() !== "none") for (const [i, lines] of (video ? videoNarration(video) : narration(card, pk)).entries()) audio[i] = await sceneAudio(lines, path.join(dir, `a${i}.wav`));
   list.forEach((s, i) => { if (audio[i]) s.d = Math.max(s.d, audio[i].seconds + 0.5 + (i < list.length - 1 ? FADE : 0)); });
-  list[1].els.forEach((e) => { if (e[4] && e[1] === "1") e[4] = [e[4][0], list[1].d]; }); // last digit stays to the end
+  if (!video) list[1].els.forEach((e) => { if (e[4] && e[1] === "1") e[4] = [e[4][0], list[1].d]; }); // last digit stays to the end
 
   // 2. Cut every text line out as a transparent PNG and remember where it sits.
   const browser = await chromium.launch();
@@ -258,7 +299,7 @@ export async function renderReel(card, outFile, { brand, music, workDir, pack, v
     const d = s.d.toFixed(3), tint = i % 2 ? b.secondary : b.primary;
     const clip = perScene[i], clipLen = clip ? infos[clip] : 0;
     if (clip && clipLen > 1) {
-      const look = footageLook(`${card.word}|${i}`, clipLen, s.d);
+      const look = footageLook(`${key}|${i}`, clipLen, s.d);
       args.push("-ss", look.start, "-stream_loop", "-1", "-t", (s.d * look.speed + 0.5).toFixed(3), "-i", clip);
       f.push(`[${input++}:v]${footageFilter(look, tint, b.accent)}[bg${i}]`);
     } else {

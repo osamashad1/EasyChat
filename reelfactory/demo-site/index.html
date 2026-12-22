@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1f5fbf">
+<meta name="theme-color" content="#6d28d9">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -13,89 +13,159 @@
 <script src="/demo-data.js"></script>
 <script src="/mock.js"></script>
 <style>
-:root{--bg:#f3f4f6;--paper:#fff;--ink:#111827;--mute:#5b6472;--line:#dde1e7;--blue:#1f5fbf;--red:#b42318;--green:#177245}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1318;--paper:#19202a;--ink:#e8edf3;--mute:#9aa6b4;--line:#2e3744;--blue:#7fb0ff;--red:#ff8a80;--green:#6fdca1}}
+:root{--bg:#f5f3ff;--paper:#fff;--ink:#1e1b2e;--mute:#625d78;--line:#e6e1f5;--violet:#6d28d9;--pink:#db2777;--orange:#ea580c;--amber:#b45309;--green:#15803d;--blue:#1d4ed8;--red:#b91c1c;--soft:#ede9fe;
+  --grad:linear-gradient(120deg,#6d28d9 0%,#db2777 55%,#f97316 100%)}
+@media(prefers-color-scheme:dark){:root{--bg:#120f1c;--paper:#1c1828;--ink:#f1eefb;--mute:#a9a3c0;--line:#302a44;--violet:#a78bfa;--pink:#f472b6;--orange:#fb923c;--amber:#fbbf24;--green:#4ade80;--blue:#93c5fd;--red:#f87171;--soft:#2a2240}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:1200px;margin:0 auto;padding:20px max(4vw,16px) 60px}
-h1{font-size:32px;margin:0;letter-spacing:-.02em}
-h2{font-size:20px;margin:0 0 10px}
-.sub{color:var(--mute);margin:4px 0 16px}
-.banner{background:#9a5b00;color:#fff;padding:8px 12px;border-radius:6px;font-weight:600;margin-bottom:14px}
-.layout{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr);gap:18px;align-items:start}
-.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px}
-.list button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 2px;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
-.list button.on{font-weight:700;color:var(--blue)}
-.list small{display:block;color:var(--mute);font-weight:400}
-label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 3px}
-input,select,textarea{width:100%;font:16px system-ui;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
-input[type=color]{padding:2px;height:42px}
-textarea{min-height:64px}
-.r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.r3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.btn{font:600 15px system-ui;padding:9px 15px;border-radius:8px;border:1px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer;min-height:42px;text-decoration:none;display:inline-flex;align-items:center}
-.btn.ghost{background:transparent;color:var(--blue)}
-.btn:disabled{opacity:.55}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-.two{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:18px;align-items:start}
-.phone{width:230px;aspect-ratio:9/16;border-radius:18px;overflow:hidden;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;gap:8px;padding:30px 14px;border:6px solid #111}
-.phone .top{position:absolute;top:0;left:0;right:0;height:7px}
-.phone img{position:absolute;top:22px;max-height:38px;max-width:110px;background:#fff;border-radius:6px;padding:3px 6px}
-.phone .w{font-weight:800;font-size:30px;line-height:1.05}
-.phone .p{border-radius:5px;padding:3px 10px;color:#111;font-weight:700;font-size:15px}
-.phone .f{position:absolute;bottom:22px;font-size:11px;font-weight:700;opacity:.9;left:10px;right:10px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}
-.grid video{width:100%;aspect-ratio:9/16;border-radius:10px;background:#000}
-.grid .cap{font-size:13px;color:var(--mute)}
-.batch{border-top:1px solid var(--line);padding:14px 0}
-.batch:first-child{border-top:0}
-.prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0}
-.prog div{height:100%;background:var(--green)}
-.err{color:var(--red);font-size:14px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--violet)}
+.top{background:var(--grad);color:#fff;padding:14px max(4vw,16px) 64px}
+.top .in{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font:800 26px/1 system-ui;letter-spacing:-.02em}
+.logo span{background:#fff;color:var(--pink);border-radius:12px;width:40px;height:40px;display:grid;place-items:center;font-size:22px}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chipw{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:30px;padding:6px 14px;font:600 14px system-ui;cursor:pointer;text-decoration:none}
+.tag{max-width:1200px;margin:10px auto 0;opacity:.95;font-size:15px}
+main{max-width:1200px;margin:-46px auto 0;padding:0 max(4vw,16px) 60px}
+.banner{background:#1d4ed8;color:#fff;padding:10px 14px;border-radius:14px;font-weight:600;margin-bottom:14px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 10px 30px -18px rgba(76,29,149,.35)}
+h2{font-size:22px;margin:0 0 6px;letter-spacing:-.01em}
+h3{font-size:17px;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 14px}
 .note{font-size:13px;color:var(--mute)}
-.studio{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;background:var(--bg)}
-.studio h3{margin:0 0 8px;font-size:17px}
-.scene{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:12px;border-radius:8px;border:2px solid transparent;margin-top:8px;background:var(--paper)}
-.scene.next{border-color:var(--blue)}
-.scene .lbl{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.err{color:var(--red);font-size:14px}
+label{display:block;font-size:13px;font-weight:700;color:var(--mute);margin:12px 0 4px}
+input,select,textarea{width:100%;font:16px system-ui;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--violet)}
+input[type=color]{padding:3px;height:46px}
+textarea{min-height:70px}
+.r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.r3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.btn{font:700 15px system-ui;padding:10px 18px;border-radius:12px;border:0;background:var(--grad);color:#fff;cursor:pointer;min-height:44px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:0 6px 16px -8px rgba(219,39,119,.7)}
+.btn.ghost{background:var(--soft);color:var(--violet);box-shadow:none}
+.btn.green{background:var(--green)}
+.btn.small{min-height:34px;padding:4px 12px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+/* clients */
+.clients{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.cl{border:2px solid var(--line);background:var(--paper);color:var(--ink);border-radius:30px;padding:8px 16px;font:600 15px system-ui;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}
+.cl i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.cl.on{border-color:var(--violet);background:var(--soft)}
+.cl.add{border-style:dashed;color:var(--violet)}
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 18px}
+.step{border:0;border-radius:16px;padding:12px 10px;cursor:pointer;text-align:left;font:600 14px/1.25 system-ui;color:var(--ink);background:var(--paper);border:2px solid var(--line);display:flex;gap:10px;align-items:center;min-height:62px}
+.step b{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:15px}
+.step small{display:block;color:var(--mute);font-weight:500;font-size:12px}
+.step.on{border-color:transparent;box-shadow:0 0 0 3px var(--c) inset;background:var(--soft)}
+.step.done b::after{content:"✓"}
+.step.done b span{display:none}
+.howto{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.howto b{color:var(--violet)}
+/* brand */
+.two{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:22px;align-items:start}
+.phone{width:230px;aspect-ratio:9/16;border-radius:24px;overflow:hidden;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;gap:8px;padding:30px 14px;border:7px solid #111;box-shadow:0 20px 40px -20px rgba(0,0,0,.6)}
+.phone .tp{position:absolute;top:0;left:0;right:0;height:7px}
+.phone img{position:absolute;top:22px;max-height:38px;max-width:110px;background:#fff;border-radius:6px;padding:3px 6px}
+.phone .w{font-weight:800;font-size:24px;line-height:1.15}
+.phone .p{border-radius:8px;padding:4px 10px;color:#111;font-weight:700;font-size:14px;transform:rotate(-2deg)}
+.phone .f{position:absolute;bottom:22px;font-size:11px;font-weight:700;opacity:.9;left:10px;right:10px}
+/* kinds */
+.kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.kind{border:2px solid var(--line);border-radius:16px;padding:12px;cursor:pointer;background:var(--paper);text-align:left;color:var(--ink);font:600 15px/1.25 system-ui;display:flex;flex-direction:column;gap:6px;min-height:96px;position:relative}
+.kind .e{font-size:28px}
+.kind.on{border-color:var(--k);background:color-mix(in srgb,var(--k) 14%,var(--paper))}
+.kind.on::after{content:"✓";position:absolute;top:8px;right:10px;background:var(--k);color:#fff;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px}
+.kind small{font-weight:500;color:var(--mute);font-size:12px}
+.plats{display:flex;gap:8px;flex-wrap:wrap}
+.plat{border:2px solid var(--line);border-radius:30px;padding:8px 14px;cursor:pointer;background:var(--paper);color:var(--ink);font:600 14px system-ui;min-height:44px}
+.plat.on{border-color:var(--violet);background:var(--soft)}
+.plat em{font-style:normal;font-size:12px;color:var(--mute);margin-left:4px}
+.box{border:2px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
+.box>h3 .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--grad);color:#fff;font-size:14px;margin-right:6px}
+/* plan */
+.plan{margin-top:16px;border-radius:18px;border:2px solid var(--line);padding:16px}
+.plan-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.prog{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0}
+.prog div{height:100%;background:var(--grad)}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:12px}
+.day{border-radius:16px;padding:12px;background:var(--paper);border:2px solid var(--line);border-top:6px solid var(--k);display:flex;flex-direction:column;gap:6px}
+.day .d{font-size:12px;font-weight:700;color:var(--mute);display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.day .t{font-weight:700;font-size:15px;line-height:1.3}
+.day .t[contenteditable=true]{outline:2px dashed var(--violet);border-radius:6px;padding:2px}
+.day video{height:340px;max-width:100%;aspect-ratio:9/16;border-radius:12px;background:#000;align-self:center}
+.pill{display:inline-block;font:700 11px/1 system-ui;padding:5px 8px;border-radius:20px;color:#fff;white-space:nowrap}
+.s-idea{background:#7c7894}.s-writing,.s-making{background:var(--blue)}.s-needs_review{background:#d97706}.s-ready{background:var(--green)}.s-posted{background:var(--violet)}.s-failed{background:var(--red)}.s-skipped{background:#9ca3af}
+.kpill{display:inline-flex;gap:4px;align-items:center;font:700 12px system-ui;color:var(--k)}
+.review{background:#fef3c7;color:#78350f;border-radius:10px;padding:8px;font-size:13px}
+.posts{font-size:12px;display:flex;flex-direction:column;gap:2px}
+.toggle{display:inline-flex;align-items:center;gap:10px;font-weight:700;cursor:pointer}
+.toggle input{display:none}
+.toggle i{width:50px;height:28px;border-radius:20px;background:var(--line);position:relative;transition:.2s}
+.toggle i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+.toggle input:checked+i{background:var(--green)}
+.toggle input:checked+i::after{left:25px}
+.legend{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+/* batches, studio */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}
+.grid video{width:100%;aspect-ratio:9/16;border-radius:12px;background:#000}
+.grid .cap{font-size:13px;color:var(--mute)}
+.batch{border:2px solid var(--line);border-radius:18px;padding:14px;margin-top:12px}
+.studio{border-radius:16px;padding:14px;margin-top:12px;background:var(--soft)}
+.scene{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:12px;border-radius:14px;border:2px solid transparent;margin-top:8px;background:var(--paper)}
+.scene.next{border-color:var(--pink)}
+.scene .lbl{font-size:12px;font-weight:700;color:var(--pink);text-transform:uppercase;letter-spacing:.04em}
 .scene .say{font-size:22px;line-height:1.45;margin-top:4px}
 .scene .say>span{display:block}
 .scene .lang{display:inline-block;font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:8px;vertical-align:middle;color:var(--mute)}
 .scene .ctl{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 .scene audio{width:220px;max-width:100%;height:34px}
-.rec{background:var(--red);border-color:var(--red)}
+.rec{background:var(--red)}
 .rec.on{animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.6}}
 .done{color:var(--green);font-weight:700;font-size:13px}
+.row{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
+.conn{border:2px solid var(--line);border-radius:18px;padding:16px;margin-top:12px;border-left:8px solid var(--k)}
+.conn ol{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--mute)}
+.ok{color:var(--green);font-weight:700}
+@media(max-width:900px){.steps{grid-template-columns:repeat(5,minmax(150px,1fr));overflow-x:auto;padding-bottom:4px}.two{grid-template-columns:minmax(0,1fr)}.phone{margin:0 auto}}
 @media(max-width:700px){.scene{grid-template-columns:minmax(0,1fr)}.scene .ctl{align-items:flex-start}}
-@media(max-width:860px){.layout,.two{grid-template-columns:minmax(0,1fr)}.phone{margin:0 auto}}
-@media(max-width:560px){main{padding:14px 14px 40px}h1{font-size:26px}.r2,.r3{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.scene .say{font-size:19px}.btn{min-height:46px}}
+@media(max-width:560px){.card{padding:16px;border-radius:18px}.logo{font-size:22px}.r2,.r3{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.days{grid-template-columns:minmax(0,1fr)}.scene .say{font-size:19px}.btn{min-height:46px}.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
+<header class="top"><div class="in"><div class="logo"><span>▶</span>ReelDesk</div><div id="who" class="who" hidden></div></div>
+  <div class="tag">Make a month of videos in one go: life hacks, Germany tips, rules explained, tech hacks, mini documentaries, stories, word reels. AI writes, ReelDesk edits, and it posts every day for you.</div></header>
 <main>
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1>ReelDesk</h1><div id="who" class="note" hidden></div></div>
-  <p class="sub">Branded word-of-the-day reels for your clients: AI writes, the studio renders, you download a month of posts.</p>
-  <div id="demo" class="banner" hidden>DEMO mode: no API key, so every batch uses sample words. Set ANTHROPIC_API_KEY for real AI.</div>
-  <div id="login" class="card" hidden>
-    <h2>Log in</h2>
+  <div id="demo" class="banner" hidden>DEMO mode: no AI key yet, so sample content is used. Set ANTHROPIC_API_KEY on the server for real AI.</div>
+  <div id="login" class="card" hidden style="max-width:460px;margin:0 auto">
+    <h2>👋 Welcome back</h2><p class="sub">Log in to make and schedule your videos.</p>
     <form id="loginForm"><label for="lu">Username</label><input id="lu" autocomplete="username" autocapitalize="none" required>
     <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
-    <div class="bar"><button class="btn" type="submit">Log in</button></div></form><div class="err" id="loginErr"></div>
-    <p class="note" style="margin-top:10px">First time? The owner logs in as <b>owner</b> with the password chosen when the server was set up, then adds family members under <b>Account</b>.</p>
+    <div class="bar"><button class="btn" type="submit" style="width:100%;justify-content:center">Log in</button></div></form><div class="err" id="loginErr"></div>
+    <p class="note" style="margin-top:12px">First time? The owner logs in as <b>owner</b> with the password chosen when the server was set up, then adds family members under <b>Account</b>.</p>
   </div>
-  <div id="app" class="layout" hidden>
-    <aside class="card"><button class="btn" id="newC" style="width:100%">+ New client</button><div class="list" id="clients" style="margin-top:8px"></div></aside>
-    <section id="main" class="card"><p class="sub">Add your first client: a coaching centre, an agency or your own page.</p></section>
+  <div id="app" class="card" hidden>
+    <div class="clients" id="clients"></div>
+    <div id="main"></div>
   </div>
 </main>
 <script>
 {
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-let me = null;
-let packs = {}, clients = [], cur = null, timer = null, provider = "none", rec = null, online = {};
+let me = null, st = {}, packs = {}, clients = [], cur = null, tab = "plan", timer = null, provider = "none", rec = null, online = {};
+const KIND = {
+  life_hacks: ["💡", "#ea580c", "Save money, time, stress"], germany_life: ["🇩🇪", "#ca8a04", "Living & studying abroad"],
+  immigration: ["⚖️", "#7c3aed", "Visa & permit rules, checked by you"], tech_hacks: ["📱", "#2563eb", "Phone, PC & AI tricks"],
+  documentary: ["🎞️", "#0f766e", "True stories & history"], story: ["🎬", "#db2777", "Rafi & Nusrat series"],
+  vocab_de: ["🔤", "#16a34a", "One German word a day"], vocab_en: ["📝", "#0891b2", "One English/IELTS word a day"],
+};
+const STATE = { idea: "Idea", writing: "Writing…", making: "Making video…", needs_review: "Check & approve", ready: "Scheduled", posted: "Posted ✓", failed: "Failed", skipped: "Skipped" };
+const PLAT = { youtube: ["▶️", "#dc2626"], facebook: ["📘", "#1d4ed8"], instagram: ["📸", "#db2777"], tiktok: ["🎵", "#111827"] };
 
 async function api(method, url, body) {
   const r = await fetch(url, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -114,64 +184,59 @@ $("#loginForm").addEventListener("submit", async (ev) => {
 async function boot() {
   try { me = await api("GET", "/api/me"); } catch { return; }
   $("#who").hidden = false;
-  $("#who").innerHTML = `${esc(me.name)} · <a href="#" id="accBtn">Account</a> · <a href="#" id="outBtn">Log out</a>`;
+  $("#who").innerHTML = `<span class="chipw">👤 ${esc(me.name)}</span><a href="#" class="chipw" id="accBtn">Account</a><a href="#" class="chipw" id="outBtn">Log out</a>`;
   $("#outBtn").onclick = async (e) => { e.preventDefault(); await api("POST", "/api/logout"); showLogin(""); };
   $("#accBtn").onclick = (e) => { e.preventDefault(); showAccount(); };
-  try { const s = await api("GET", "/api/status"); packs = s.packs; provider = s.voiceProvider; online = s.online || {}; $("#demo").hidden = !s.demo; $("#login").hidden = true; $("#app").hidden = false; await loadClients(); }
-  catch (e) { if (e.message !== "401") showLogin(e.message); }
+  try {
+    st = await api("GET", "/api/status"); packs = st.packs; provider = st.voiceProvider; online = st.online || {};
+    $("#demo").hidden = !st.demo; $("#login").hidden = true; $("#app").hidden = false;
+    await loadClients();
+    if (!cur && clients.length) { cur = clients[0]; loadClients(); showClient(); } else if (!clients.length) newClient();
+  } catch (e) { if (e.message !== "401") showLogin(e.message); }
 }
 async function loadClients() {
   clients = await api("GET", "/api/clients");
-  $("#clients").innerHTML = clients.map((c) => `<button data-id="${esc(c.id)}" class="${cur?.id === c.id ? "on" : ""}">${esc(c.name)}<small>${esc(packs[c.pack] || "")}</small></button>`).join("") || `<p class="note">No clients yet.</p>`;
+  $("#clients").innerHTML = clients.map((c) => `<button class="cl ${cur?.id === c.id ? "on" : ""}" data-id="${esc(c.id)}"><i style="background:${esc(c.brand?.primary || "#6d28d9")}"></i>${esc(c.name)}</button>`).join("")
+    + `<button class="cl add" id="newC">＋ New brand / page</button>`;
+  $("#newC").onclick = newClient;
 }
 $("#clients").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (!b) return; cur = clients.find((c) => c.id === b.dataset.id); loadClients(); showClient(); });
-$("#newC").onclick = () => { cur = { id: null, name: "", pack: "de", topics: "", brand: { primary: "#0b5d3b", secondary: "#111827", accent: "#ffce00", cta: "Follow · প্রতিদিন একটি নতুন শব্দ", contact: "", logo: "" } }; showClient(); };
+function newClient() { cur = { id: null, name: "", pack: "de", topics: "", connected: {}, brand: { primary: "#6d28d9", secondary: "#111827", accent: "#facc15", cta: "Follow · প্রতিদিন নতুন ভিডিও", contact: "", logo: "" } }; tab = "brand"; showClient(); }
 
-function preview() {
-  const b = readBrand(), p = $("#pv");
-  p.style.background = b.primary;
-  p.innerHTML = `<div class="top" style="background:${esc(b.accent)}"></div>${b.logo ? `<img src="${esc(b.logo)}" alt="">` : ""}<div class="w">${$("#f-pack").value === "en" ? "significant" : "der Termin"}</div><div class="p" style="background:${esc(b.accent)}">উচ্চারণ</div><div class="f">${esc($("#f-name").value)}${b.contact ? " · " + esc(b.contact) : ""}</div>`;
-}
-function readBrand() {
-  return { name: $("#f-name").value.trim(), primary: $("#f-primary").value, secondary: $("#f-secondary").value, accent: $("#f-accent").value, contact: $("#f-contact").value.trim(), cta: $("#f-cta").value.trim(), logo: cur.brand.logo || "" };
-}
-
+// ---------- steps ----------
+const STEPS = [
+  ["brand", "Your brand", "Name, colours, logo", "#7c3aed"],
+  ["plan", "30-day autopilot", "Plan, make, review", "#db2777"],
+  ["words", "Word reels & voice", "Record your own voice", "#16a34a"],
+  ["footage", "Footage", "Your videos & photos", "#ea580c"],
+  ["connect", "Connect accounts", "YouTube, Facebook, Instagram", "#2563eb"],
+];
 function showClient() {
   clearTimeout(timer);
+  if (!cur.id) tab = "brand";
+  const conn = cur.connected || {};
+  const done = { brand: Boolean(cur.id), plan: Boolean(cur._hasPlan), connect: Object.values(conn).some(Boolean) };
+  $("#main").innerHTML = `<div class="steps">${STEPS.map(([k, t, s, c], i) => `<button class="step ${tab === k ? "on" : ""} ${done[k] ? "done" : ""}" data-tab="${k}" style="--c:${c}" ${!cur.id && k !== "brand" ? "disabled" : ""}><b style="background:${c}"><span>${i + 1}</span></b><span>${t}<small>${s}</small></span></button>`).join("")}</div><div id="pane"></div>`;
+  $$(".step").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; showClient(); }));
+  ({ brand: paneBrand, plan: panePlan, words: paneWords, footage: paneFootage, connect: paneConnect })[tab]();
+}
+function howto(html) { return `<div class="howto">💡<div>${html}</div></div>`; }
+
+// ---------- 1 brand ----------
+function paneBrand() {
   const c = cur, b = c.brand;
-  $("#main").innerHTML = `<div class="two"><div>
-      <h2>${c.id ? esc(c.name) : "New client"}</h2>
-      <div class="r2"><div><label for="f-name">Client / page name</label><input id="f-name" value="${esc(c.name)}"></div>
-      <div><label for="f-pack">What the reels teach</label><select id="f-pack">${Object.entries(packs).map(([k, l]) => `<option value="${k}" ${c.pack === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div></div>
+  $("#pane").innerHTML = `${howto("<b>Step 1.</b> Give your page a name and colours. Every video gets this look, your logo and your contact line.")}
+    <div class="two"><div>
+      <h2>${c.id ? esc(c.name) : "New brand / page"}</h2>
+      <div class="r2"><div><label for="f-name">Page or client name</label><input id="f-name" value="${esc(c.name)}" placeholder="Bangla Abroad"></div>
+      <div><label for="f-pack">Language for word reels</label><select id="f-pack">${Object.entries(packs).map(([k, l]) => `<option value="${k}" ${c.pack === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div></div>
       <div class="r3"><div><label for="f-primary">Main colour</label><input type="color" id="f-primary" value="${esc(b.primary)}"></div><div><label for="f-secondary">Second colour</label><input type="color" id="f-secondary" value="${esc(b.secondary)}"></div><div><label for="f-accent">Highlight</label><input type="color" id="f-accent" value="${esc(b.accent)}"></div></div>
-      <div class="r2"><div><label for="f-contact">Contact line on every reel</label><input id="f-contact" value="${esc(b.contact)}" placeholder="01711-000000 · Dhanmondi"></div><div><label for="f-cta">Last-scene button</label><input id="f-cta" value="${esc(b.cta)}"></div></div>
+      <div class="r2"><div><label for="f-contact">Contact line on every video</label><input id="f-contact" value="${esc(b.contact)}" placeholder="@banglaabroad · 01711-000000"></div><div><label for="f-cta">Follow button text</label><input id="f-cta" value="${esc(b.cta)}"></div></div>
       <label for="f-logo">Logo (PNG or JPG, under 1 MB)</label><input id="f-logo" type="file" accept="image/png,image/jpeg,image/webp">
-      <label for="f-topics">Default topics</label><input id="f-topics" value="${esc(c.topics)}" placeholder="e.g. visa interview, daily life in Germany, A1 exam">
-      <div class="bar"><button class="btn" id="saveC">${c.id ? "Save" : "Create client"}</button><span class="err" id="cErr"></span></div>
-    </div><div><div class="phone" id="pv"></div><p class="note" style="text-align:center">Preview of the look</p></div></div>
-    ${c.id ? `<hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-    <h2>Make a batch</h2>
-    <div class="r2"><div><label for="b-topic">Topic (AI picks the words)</label><input id="b-topic" value="${esc(c.topics)}"></div><div><label for="b-count">How many reels</label><select id="b-count">${[7, 14, 30].map((n) => `<option>${n}</option>`).join("")}</select></div></div>
-    <label for="b-words">Or exact words, one per line (overrides topic)</label><textarea id="b-words" placeholder="Termin&#10;Miete&#10;Krankenkasse"></textarea>
-    <div class="r2"><div><label for="b-start">First post date</label><input id="b-start" type="date" value="${new Date().toISOString().slice(0, 10)}"></div><div><label for="b-time">Post time</label><input id="b-time" type="time" value="19:00"></div></div>
-    <div class="r2"><div><label for="b-series">Series name (shows "Day N", builds a habit)</label><input id="b-series" placeholder="30 দিনে জার্মান"></div><div><label for="b-sstart">Start at day</label><input id="b-sstart" type="number" min="1" value="1"></div></div>
-    <label for="b-bg">Background</label><select id="b-bg">
-      <option value="auto">Auto: my footage library → AI finds matching footage online → animated</option>
-      <option value="library">Only my footage library</option>
-      <option value="stock" ${online.pexels || online.pixabay ? "" : "disabled"}>Only online footage (${online.pexels || online.pixabay ? [online.pexels && "Pexels", online.pixabay && "Pixabay"].filter(Boolean).join(" + ") : "add a Pexels or Pixabay key"})</option>
-      <option value="animated">Animated brand colours</option></select>
-    <p class="note">Every clip is re-cut for each scene (own crop, pan, speed, colour grade, grain, brand tint) and covered by your text, scenario and voice, so the result is new content. Online clips come only from Pexels/Pixabay, whose licences allow editing and commercial use; a credits list is added to the ZIP.</p>
-    <label for="b-voice">Voice</label><select id="b-voice">
-      <option value="own">My own voice: AI writes the script, I record it here</option>
-      <option value="ai" ${provider === "none" ? "disabled" : ""}>AI voice${provider === "espeak" ? " (test voice, robotic: add an Azure key for natural Bangla)" : provider === "none" ? " (not set up)" : ` (${esc(provider)})`}</option>
-      <option value="none">No voice</option></select>
-    <div class="bar"><button class="btn" id="go">Make reels</button><span class="note">AI writes the scripts first. With your own voice, you then record each part below.</span><span class="err" id="bErr"></span></div>
-    <h2 style="margin-top:22px">Footage library</h2>
-    <p class="note">Upload many videos or pictures at once: the client's classroom and students, your own city footage, illustrated European scenes, your story characters. AI looks at each one and tags it, so the right footage is matched to every scene. Pictures get slow camera motion. Footage the AI finds online is saved here too.</p>
-    <div class="r2"><div><label for="l-file">Videos or pictures (several at once)</label><input id="l-file" type="file" multiple accept="video/*,image/png,image/jpeg,image/webp"></div><div><label for="l-tag">Extra tag words (optional)</label><input id="l-tag" placeholder="berlin office"></div></div>
-    <div class="bar"><button class="btn ghost" id="l-up">Upload</button><span class="note" id="l-st"></span></div><div id="lib" class="note" style="margin-top:8px"></div>
-    <h2 style="margin-top:22px">Batches</h2><div id="batches"></div>` : ""}`;
-  ["f-name", "f-primary", "f-secondary", "f-accent", "f-contact", "f-pack"].forEach((i) => $("#" + i).addEventListener("input", preview));
+      <label for="f-topics">What your page is about (helps the AI)</label><input id="f-topics" value="${esc(c.topics)}" placeholder="life in Germany, student tips, visa news">
+      <div class="bar"><button class="btn" id="saveC">${c.id ? "Save" : "Create and continue →"}</button><span class="err" id="cErr"></span></div>
+    </div><div><div class="phone" id="pv"></div><p class="note" style="text-align:center">Live preview</p></div></div>`;
+  ["f-name", "f-primary", "f-secondary", "f-accent", "f-contact"].forEach((i) => $("#" + i).addEventListener("input", preview));
   $("#f-logo").onchange = () => {
     const f = $("#f-logo").files?.[0]; if (!f) return;
     if (f.size > 1_000_000) { $("#cErr").textContent = "Logo must be under 1 MB."; return; }
@@ -180,113 +245,270 @@ function showClient() {
   $("#saveC").onclick = async () => {
     $("#cErr").textContent = "";
     const body = { name: $("#f-name").value.trim(), pack: $("#f-pack").value, topics: $("#f-topics").value.trim(), brand: readBrand() };
-    try { cur = c.id ? await api("PUT", `/api/clients/${c.id}`, body) : await api("POST", "/api/clients", body); await loadClients(); showClient(); }
+    const isNew = !c.id;
+    try { cur = c.id ? await api("PUT", `/api/clients/${c.id}`, body) : await api("POST", "/api/clients", body); await loadClients(); if (isNew) tab = "plan"; showClient(); }
     catch (e) { $("#cErr").textContent = e.message; }
   };
-  if (c.id) {
-    $("#go").onclick = async () => {
-      $("#bErr").textContent = "";
-      const words = $("#b-words").value.split("\n").map((w) => w.trim()).filter(Boolean);
-      const topic = $("#b-topic").value.trim();
-      if (!words.length && !topic) { $("#bErr").textContent = "Give a topic or some words."; return; }
-      try { await api("POST", `/api/clients/${c.id}/batches`, { words, topic, count: Number($("#b-count").value), start: $("#b-start").value, time: $("#b-time").value, voice: $("#b-voice").value, background: $("#b-bg").value, series: $("#b-series").value.trim(), seriesStart: Number($("#b-sstart").value) || 1 }); loadBatches(); }
-      catch (e) { $("#bErr").textContent = e.message; }
-    };
-    loadBatches(); loadLib();
-    $("#l-up").onclick = async () => {
-      const files = [...($("#l-file").files || [])]; if (!files.length) return;
-      $("#l-up").disabled = true; let ok = 0;
-      for (const [k, f] of files.entries()) {
-        $("#l-st").textContent = `Uploading and tagging ${k + 1} of ${files.length}: ${f.name}…`;
-        try {
-          const tag = $("#l-tag").value || f.name.replace(/\.[^.]+$/, "");
-          const r = await fetch(`/api/clients/${c.id}/broll?tag=${encodeURIComponent(tag)}`, { method: "POST", headers: { "content-type": f.type || "application/octet-stream" }, body: f });
-          const d = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(d.error || "Upload failed");
-          ok++;
-        } catch (e) { alertIn($("#l-up"), `${f.name}: ${e.message}`); }
-      }
-      $("#l-st").textContent = `Added ${ok} of ${files.length}.`; $("#l-file").value = ""; $("#l-up").disabled = false; loadLib();
-    };
-  }
   preview();
 }
+function readBrand() { return { name: $("#f-name").value.trim(), primary: $("#f-primary").value, secondary: $("#f-secondary").value, accent: $("#f-accent").value, contact: $("#f-contact").value.trim(), cta: $("#f-cta").value.trim(), logo: cur.brand.logo || "" }; }
+function preview() {
+  const b = readBrand(), p = $("#pv");
+  p.style.background = `linear-gradient(160deg,${b.primary},${b.secondary})`;
+  p.innerHTML = `<div class="tp" style="background:${esc(b.accent)}"></div>${b.logo ? `<img src="${esc(b.logo)}" alt="">` : ""}<div style="font-size:34px">💡</div><div class="p" style="background:${esc(b.accent)}">মাসে ৫০০০ টাকা বাঁচান</div><div class="w">3 life hacks</div><div class="f">${esc($("#f-name").value)}${b.contact ? " · " + esc(b.contact) : ""}</div>`;
+}
 
+// ---------- 2 autopilot ----------
+let pick = { kinds: new Set(["life_hacks", "germany_life", "tech_hacks", "story"]), plats: new Set() };
+async function panePlan() {
+  const conn = cur.connected || {};
+  const topics = st.topics || {};
+  $("#pane").innerHTML = `${howto("<b>Step 2.</b> Pick the kinds of videos, choose when to post, then press <b>Plan my month</b>. The AI suggests one idea per day; you can change any idea. Then press <b>Make all videos</b>, check them, and switch on <b>Post automatically</b>.")}
+    <div class="box"><h3><span class="n">1</span>What kinds of videos?</h3><p class="note">Pick as many as you like: the month mixes them.</p>
+      <div class="kinds">${Object.entries(topics).map(([k, t]) => { const [e, col, s] = KIND[k] || ["🎥", "#6d28d9", ""]; return `<button class="kind ${pick.kinds.has(k) ? "on" : ""}" data-kind="${k}" style="--k:${col}"><span class="e">${e}</span>${esc(t.label.replace(/ \(.*\)/, ""))}<small>${esc(s)}</small></button>`; }).join("")}</div>
+      ${topics.immigration ? `<p class="note" style="margin-top:8px">⚖️ Rules & law videos are researched on official government sites only, and are <b>never posted until a person approves them</b>.</p>` : ""}</div>
+    <div class="box"><h3><span class="n">2</span>When?</h3>
+      <div class="r3"><div><label for="p-start">First day</label><input id="p-start" type="date" value="${new Date(Date.now() + 864e5).toISOString().slice(0, 10)}"></div>
+      <div><label for="p-days">How many days</label><select id="p-days">${[7, 14, 30].map((n) => `<option ${n === 30 ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      <div><label for="p-time">Post time (${esc(st.postTz || "")})</label><input id="p-time" type="time" value="19:00"></div></div>
+      <div class="r3"><div><label for="p-lang">Language</label><select id="p-lang"><option value="bn">বাংলা Bangla</option><option value="en">English</option></select></div>
+      <div><label for="p-voice">Voice</label><select id="p-voice"><option value="ai" ${provider === "none" ? "disabled" : ""}>AI voice${provider === "espeak" ? " (test voice)" : ""}</option><option value="none" ${provider === "none" ? "selected" : ""}>No voice (music & text)</option></select></div>
+      <div><label for="p-series">Series name (optional)</label><input id="p-series" placeholder="30 দিনে জার্মানি"></div></div>
+      <label for="p-bg">Background footage</label><select id="p-bg"><option value="auto">Auto: my footage → matching free stock footage → animated</option><option value="library">Only my footage</option><option value="stock">Only free stock footage</option><option value="animated">Animated brand colours</option></select></div>
+    <div class="box"><h3><span class="n">3</span>Where to post?</h3>
+      <div class="plats">${Object.entries(st.platforms || {}).map(([k, l]) => `<button class="plat ${pick.plats.has(k) ? "on" : ""}" data-plat="${k}">${PLAT[k]?.[0] || ""} ${esc(l)}<em>${k === "tiktok" ? "download" : conn[k] ? "✓ connected" : "not connected"}</em></button>`).join("")}</div>
+      <p class="note" style="margin-top:8px">Not connected yet? That's fine: plan and make first, connect in step 5. TikTok only lets approved apps post, so TikTok videos are ready to download and upload.</p></div>
+    <div class="bar"><button class="btn" id="planGo">✨ Plan my month</button><span class="err" id="pErr"></span></div>
+    <div id="plans"></div>`;
+  $$("[data-kind]").forEach((b) => (b.onclick = () => { const k = b.dataset.kind; pick.kinds.has(k) ? pick.kinds.delete(k) : pick.kinds.add(k); b.classList.toggle("on"); }));
+  $$("[data-plat]").forEach((b) => (b.onclick = () => { const k = b.dataset.plat; pick.plats.has(k) ? pick.plats.delete(k) : pick.plats.add(k); b.classList.toggle("on"); }));
+  $("#planGo").onclick = async () => {
+    $("#pErr").textContent = "";
+    if (!pick.kinds.size) { $("#pErr").textContent = "Pick at least one kind of video."; return; }
+    try { await api("POST", `/api/clients/${cur.id}/plans`, { topics: [...pick.kinds], days: Number($("#p-days").value), start: $("#p-start").value, time: $("#p-time").value, lang: $("#p-lang").value, voice: $("#p-voice").value, series: $("#p-series").value.trim(), background: $("#p-bg").value, platforms: [...pick.plats], auto: false }); loadPlans(true); }
+    catch (e) { $("#pErr").textContent = e.message; }
+  };
+  loadPlans();
+}
+let editing = false;
+async function loadPlans(scroll) {
+  if (tab !== "plan" || editing) return;
+  const plans = await api("GET", `/api/clients/${cur.id}/plans`);
+  cur._hasPlan = plans.length > 0;
+  const el = $("#plans"); if (!el) return;
+  el.innerHTML = plans.map((pl) => {
+    const made = pl.items.filter((x) => x.file).length, posted = pl.items.filter((x) => x.state === "posted").length, review = pl.items.filter((x) => x.state === "needs_review").length;
+    const busy = pl.status === "planning" || pl.status === "making";
+    const pct = pl.status === "planning" ? 10 : pl.items.length ? (made / pl.items.length) * 100 : 0;
+    return `<div class="plan" data-plan="${esc(pl.id)}"><div class="plan-h"><div><h2 style="margin:0">📅 ${esc(pl.series || "Plan")} · ${pl.days} days from ${esc(pl.start)}</h2>
+        <div class="note">${pl.topics.map((t) => `${KIND[t]?.[0] || ""} ${esc(st.topics?.[t]?.label.replace(/ \(.*\)/, "") || t)}`).join(" · ")} · posts at ${esc(pl.time)} · ${pl.platforms.map((p) => PLAT[p]?.[0] || p).join(" ") || "no platforms chosen"}</div></div>
+        <label class="toggle"><input type="checkbox" data-auto ${pl.auto ? "checked" : ""}><i></i>Post automatically</label></div>
+      <div class="prog"><div style="width:${pct}%"></div></div>
+      <div class="note"><b>${esc(pl.progress || "")}</b> · ${made}/${pl.items.length} made · ${posted} posted${review ? ` · <b style="color:#d97706">${review} waiting for your check</b>` : ""}</div>
+      ${pl.error ? `<div class="err">${esc(pl.error)}</div>` : ""}
+      <div class="bar">${pl.items.some((x) => x.state === "idea" || x.state === "failed") && !busy ? `<button class="btn" data-make>🎬 Make all videos</button>` : ""}
+        ${made ? `<a class="btn ghost" href="/pfiles/${pl.id}/videos.zip">⬇ Download all (ZIP)</a><a class="btn ghost" href="/pfiles/${pl.id}/calendar.csv">🗓 Calendar (CSV)</a>` : ""}</div>
+      <div class="days">${pl.items.map((it) => dayCard(pl, it)).join("")}</div></div>`;
+  }).join("");
+  if (scroll) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  clearTimeout(timer);
+  if (plans.some((p) => p.status === "planning" || p.status === "making")) timer = setTimeout(() => loadPlans(), 3000);
+}
+function dayCard(pl, it) {
+  const [e, col] = KIND[it.topic] || ["🎥", "#6d28d9"];
+  const posts = Object.entries(it.posts || {}).map(([p, r]) => `<span>${PLAT[p]?.[0] || p} ${r.status === "posted" ? (r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">posted</a>` : "posted") : r.status === "not-connected" ? "not connected" : r.status === "simulated" ? "demo only, not really posted" : `<span class="err">${esc(r.status)}${r.error ? ": " + esc(r.error) : ""}</span>`}</span>`).join("");
+  const canEdit = ["idea", "failed", "ready", "needs_review"].includes(it.state);
+  return `<div class="day" data-n="${it.n}" style="--k:${col}">
+    <div class="d"><span>Day ${it.n + 1} · ${esc(it.date)} ${esc(it.time)}</span><span class="pill s-${esc(it.state)}">${STATE[it.state] || esc(it.state)}</span></div>
+    <span class="kpill">${e} ${esc(st.topics?.[it.topic]?.label.replace(/ \(.*\)/, "") || it.topic)}</span>
+    <div class="t" data-title>${esc(it.video?.title || it.title)}</div>
+    ${it.file ? `<video src="/pfiles/${pl.id}/${esc(it.file)}" poster="/pfiles/${pl.id}/${esc(it.file.replace(/\.mp4$/, ".jpg"))}" controls preload="metadata" playsinline></video>` : it.angle ? `<div class="note">${esc(it.angle)}</div>` : ""}
+    ${it.state === "needs_review" ? `<div class="review">⚖️ <b>Check before posting:</b> ${esc(it.video?.review_note || "Check every rule and number.")}${(it.video?.sources || []).map((s) => `<br>🔗 <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)}</a>`).join("")}</div>` : ""}
+    ${it.error ? `<div class="err">${esc(it.error)}</div>` : ""}
+    ${posts ? `<div class="posts">${posts}</div>` : ""}
+    <div class="bar" style="margin-top:4px">
+      ${it.state === "needs_review" ? `<button class="btn green small" data-approve>✓ Approve</button>` : ""}
+      ${canEdit ? `<button class="btn ghost small" data-edit>✏️ Change idea</button>` : ""}
+      ${it.file && (it.state === "ready") ? `<button class="btn ghost small" data-postnow>🚀 Post now</button>` : ""}
+      ${it.file ? `<a class="btn ghost small" href="/pfiles/${pl.id}/${esc(it.file)}" download>⬇</a>` : ""}
+      ${it.state !== "posted" ? `<button class="btn ghost small" data-skip="${it.state === "skipped" ? 0 : 1}">${it.state === "skipped" ? "Undo skip" : "Skip"}</button>` : ""}
+    </div></div>`;
+}
+
+// ---------- 3 word reels ----------
+function paneWords() {
+  const c = cur;
+  $("#pane").innerHTML = `${howto("<b>Word reels</b> teach one word per video (quiz, countdown, real-life scene, tip). Choose <b>My own voice</b> to read the script yourself right here: the AI writes it, you tap Record for each part.")}
+    <div class="box"><h3><span class="n">1</span>Which words?</h3>
+    <div class="r2"><div><label for="b-topic">Topic (AI picks the words)</label><input id="b-topic" value="${esc(c.topics)}"></div><div><label for="b-count">How many reels</label><select id="b-count">${[7, 14, 30].map((n) => `<option>${n}</option>`).join("")}</select></div></div>
+    <label for="b-words">Or exact words, one per line</label><textarea id="b-words" placeholder="Termin&#10;Miete&#10;Krankenkasse"></textarea></div>
+    <div class="box"><h3><span class="n">2</span>When & how?</h3>
+    <div class="r2"><div><label for="b-start">First post date</label><input id="b-start" type="date" value="${new Date().toISOString().slice(0, 10)}"></div><div><label for="b-time">Post time</label><input id="b-time" type="time" value="19:00"></div></div>
+    <div class="r2"><div><label for="b-series">Series name (shows "Day N")</label><input id="b-series" placeholder="30 দিনে জার্মান"></div><div><label for="b-sstart">Start at day</label><input id="b-sstart" type="number" min="1" value="1"></div></div>
+    <div class="r2"><div><label for="b-bg">Background</label><select id="b-bg">
+      <option value="auto">Auto: my footage → stock → animated</option><option value="library">Only my footage</option>
+      <option value="stock" ${online.pexels || online.pixabay ? "" : "disabled"}>Only free stock footage</option><option value="animated">Animated brand colours</option></select></div>
+    <div><label for="b-voice">Voice</label><select id="b-voice">
+      <option value="own">🎙 My own voice (record here)</option>
+      <option value="ai" ${provider === "none" ? "disabled" : ""}>🤖 AI voice${provider === "espeak" ? " (test voice)" : ""}</option>
+      <option value="none">No voice</option></select></div></div></div>
+    <div class="bar"><button class="btn" id="go">🎬 Make reels</button><span class="err" id="bErr"></span></div>
+    <h2 style="margin-top:22px">Your batches</h2><div id="batches"></div>`;
+  $("#go").onclick = async () => {
+    $("#bErr").textContent = "";
+    const words = $("#b-words").value.split("\n").map((w) => w.trim()).filter(Boolean);
+    const topic = $("#b-topic").value.trim();
+    if (!words.length && !topic) { $("#bErr").textContent = "Give a topic or some words."; return; }
+    try { await api("POST", `/api/clients/${c.id}/batches`, { words, topic, count: Number($("#b-count").value), start: $("#b-start").value, time: $("#b-time").value, voice: $("#b-voice").value, background: $("#b-bg").value, series: $("#b-series").value.trim(), seriesStart: Number($("#b-sstart").value) || 1 }); loadBatches(); }
+    catch (e) { $("#bErr").textContent = e.message; }
+  };
+  loadBatches();
+}
+
+// ---------- 4 footage ----------
+function paneFootage() {
+  $("#pane").innerHTML = `${howto("<b>Footage.</b> Upload your own videos and photos (your city, classroom, characters). AI tags each one and uses the best match in every scene. Without footage, ReelDesk uses free stock footage or animated colours.")}
+    <div class="box"><div class="r2"><div><label for="l-file">Videos or pictures (several at once)</label><input id="l-file" type="file" multiple accept="video/*,image/png,image/jpeg,image/webp"></div><div><label for="l-tag">Extra tag words (optional)</label><input id="l-tag" placeholder="berlin street"></div></div>
+    <div class="bar"><button class="btn" id="l-up">⬆ Upload</button><span class="note" id="l-st"></span></div></div><div id="lib" style="margin-top:12px"></div>`;
+  $("#l-up").onclick = async () => {
+    const files = [...($("#l-file").files || [])]; if (!files.length) return;
+    $("#l-up").disabled = true; let ok = 0;
+    for (const [k, f] of files.entries()) {
+      $("#l-st").textContent = `Uploading and tagging ${k + 1} of ${files.length}: ${f.name}…`;
+      try {
+        const tag = $("#l-tag").value || f.name.replace(/\.[^.]+$/, "");
+        const r = await fetch(`/api/clients/${cur.id}/broll?tag=${encodeURIComponent(tag)}`, { method: "POST", headers: { "content-type": f.type || "application/octet-stream" }, body: f });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || "Upload failed");
+        ok++;
+      } catch (e) { alertIn($("#l-up"), `${f.name}: ${e.message}`); }
+    }
+    $("#l-st").textContent = `Added ${ok} of ${files.length}.`; $("#l-file").value = ""; $("#l-up").disabled = false; loadLib();
+  };
+  loadLib();
+}
+async function loadLib() {
+  const lib = await api("GET", `/api/clients/${cur.id}/broll`);
+  $("#lib").innerHTML = lib.length ? `<b>${lib.length} clips</b>` + lib.map((x) => `<div class="row"><span class="pill" style="background:${x.source === "upload" ? "#ea580c" : "#2563eb"}">${esc(x.source.toUpperCase())}</span><span style="flex:1">${esc(x.description || x.tag)}<br><span class="note">${esc(x.tag)}${x.credit ? ` · by ${esc(x.credit)}` : ""}</span></span><button class="btn ghost small" data-dl="${esc(x.name)}">Remove</button></div>`).join("") : `<p class="note">No footage yet.</p>`;
+  $$("#lib [data-dl]").forEach((b) => (b.onclick = async () => { await api("DELETE", `/api/clients/${cur.id}/broll/${encodeURIComponent(b.dataset.dl)}`); loadLib(); }));
+}
+
+// ---------- 5 connect ----------
+const GUIDE = {
+  youtube: ["YouTube Shorts", [["clientId", "OAuth client ID"], ["clientSecret", "OAuth client secret"], ["refreshToken", "Refresh token"]],
+    ["Google Cloud Console → new project → enable <b>YouTube Data API v3</b>.", "Create an <b>OAuth client</b> (Web) and copy the ID and secret.", "Get a <b>refresh token</b> for your channel with scope youtube.upload (e.g. Google OAuth Playground with your own client).", "New API projects upload as <b>private</b> until Google's audit is passed: apply for the audit in the console."]],
+  facebook: ["Facebook Reels", [["pageId", "Facebook Page ID"], ["pageToken", "Page access token (long-lived)"]],
+    ["developers.facebook.com → create a Business app.", "Add your Page; give the app <b>pages_manage_posts</b>, <b>pages_read_engagement</b>, <b>publish_video</b>.", "Make a <b>long-lived Page token</b> (Graph API Explorer → your Page) and paste it here."]],
+  instagram: ["Instagram Reels", [["igUserId", "Instagram business account ID"], ["pageToken", "Page access token (long-lived)"]],
+    ["Your Instagram must be a <b>Business or Creator</b> account linked to your Facebook Page.", "Same app as Facebook, plus <b>instagram_basic</b> and <b>instagram_content_publish</b>.", "Instagram downloads the video from your server, so the server needs <b>PUBLIC_URL</b> set (your https address)."]],
+};
+function paneConnect() {
+  const conn = cur.connected || {}, owner = me.role === "owner";
+  $("#pane").innerHTML = `${howto("<b>Step 5.</b> Connect your accounts once. Keys are stored only on your server and never shown again. Each video is posted on its day at its time, and you can always post one immediately with 🚀.")}
+    ${!owner ? `<p class="err">Only an owner can connect accounts.</p>` : ""}
+    ${!st.publicUrl ? `<p class="note">ℹ️ Instagram needs the server's PUBLIC_URL setting (ask whoever runs the server).</p>` : ""}
+    ${Object.entries(GUIDE).map(([k, [label, fields, steps]]) => `<div class="conn" style="--k:${PLAT[k][1]}"><h3>${PLAT[k][0]} ${label} ${conn[k] ? `<span class="ok">✓ connected</span>` : `<span class="note">not connected</span>`}</h3>
+      <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol>
+      ${owner ? `<div class="r3">${fields.map(([f, l]) => `<div><label for="s-${k}-${f}">${l}</label><input id="s-${k}-${f}" data-sk="${k}" data-sf="${f}" type="password" autocomplete="off" placeholder="${conn[k] ? "saved: leave empty to keep" : ""}"></div>`).join("")}</div>
+      <div class="bar"><button class="btn small" data-save="${k}">Save</button>${conn[k] ? `<button class="btn ghost small" data-rm="${k}">Disconnect</button>` : ""}<span class="note" data-st="${k}"></span></div>` : ""}</div>`).join("")}
+    <div class="conn" style="--k:#111827"><h3>🎵 TikTok</h3><p class="note">TikTok only lets apps it has approved post publicly. Download the ZIP from your plan and upload in the TikTok app (captions are in the .txt files).</p></div>`;
+  $$("[data-save]").forEach((b) => (b.onclick = async () => {
+    const k = b.dataset.save, body = { [k]: {} };
+    $$(`[data-sk="${k}"]`).forEach((i) => (body[k][i.dataset.sf] = i.value));
+    try { cur = await api("PUT", `/api/clients/${cur.id}/social`, body); await loadClients(); showClient(); } catch (e) { $(`[data-st="${k}"]`).textContent = e.message; }
+  }));
+  $$("[data-rm]").forEach((b) => (b.onclick = async () => { cur = await api("PUT", `/api/clients/${cur.id}/social`, { [b.dataset.rm]: "remove" }); await loadClients(); showClient(); }));
+}
+
+// ---------- account ----------
 async function showAccount() {
-  cur = null; loadClients();
+  cur = null; loadClients(); clearTimeout(timer);
   const isOwner = me.role === "owner";
   const users = isOwner ? await api("GET", "/api/users") : [];
-  $("#main").innerHTML = `<h2>Account</h2><p>Logged in as <b>${esc(me.name)}</b> (${esc(me.username)}, ${esc(me.role)}).</p>
-    ${me.id !== "admin" ? `<label for="np">New password (8+ characters)</label><input id="np" type="password" autocomplete="new-password"><div class="bar"><button class="btn ghost" id="npBtn">Change password</button><span class="note" id="npSt"></span></div>` : ""}
-    ${isOwner ? `<h2 style="margin-top:22px">Family & team</h2><p class="note">Everyone gets their own login and can use ReelDesk from a phone or a computer. Members can make reels; only owners can add or remove people.</p>
-    <div id="ulist">${users.map((u) => `<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0"><span style="flex:1"><b>${esc(u.name)}</b> <span class="note">${esc(u.username)} · ${esc(u.role)}</span></span>${u.id === me.id ? "" : `<button class="btn ghost" data-ru="${esc(u.id)}">Remove</button>`}</div>`).join("")}</div>
+  $("#main").innerHTML = `<h2>👤 Account</h2><p>Logged in as <b>${esc(me.name)}</b> (${esc(me.username)}, ${esc(me.role)}).</p>
+    ${me.id !== "admin" ? `<div class="box"><label for="np">New password (8+ characters)</label><input id="np" type="password" autocomplete="new-password"><div class="bar"><button class="btn ghost" id="npBtn">Change password</button><span class="note" id="npSt"></span></div></div>` : ""}
+    ${isOwner ? `<div class="box"><h3>👨‍👩‍👧 Family & team</h3><p class="note">Everyone gets their own login, on phone or computer. Members can make and approve videos; only owners add people and connect accounts.</p>
+    <div id="ulist">${users.map((u) => `<div class="row"><span style="flex:1"><b>${esc(u.name)}</b> <span class="note">${esc(u.username)} · ${esc(u.role)}</span></span>${u.id === me.id ? "" : `<button class="btn ghost small" data-ru="${esc(u.id)}">Remove</button>`}</div>`).join("")}</div>
     <h3 style="margin-top:14px">Add a person</h3>
     <div class="r2"><div><label for="un">Name</label><input id="un" placeholder="Ammu"></div><div><label for="uu">Username</label><input id="uu" autocapitalize="none" placeholder="ammu"></div></div>
     <div class="r2"><div><label for="upw">Password (8+ characters)</label><input id="upw" type="text" autocomplete="off"></div><div><label for="ur">Role</label><select id="ur"><option value="member">Member</option><option value="owner">Owner</option></select></div></div>
     <div class="bar"><button class="btn" id="uAdd">Add</button><span class="err" id="uErr"></span></div>
-    <p class="note">Send them the web address, their username and password. On a phone: open it, then "Add to Home Screen" to use it like an app.</p>` : ""}`;
+    <p class="note">Send them the web address, username and password. On a phone: open it, then "Add to Home Screen".</p></div>` : ""}`;
   const np = $("#npBtn"); if (np) np.onclick = async () => { try { await api("PUT", "/api/me/password", { password: $("#np").value }); $("#npSt").textContent = "Changed."; $("#np").value = ""; } catch (e) { $("#npSt").textContent = e.message; } };
   const ua = $("#uAdd"); if (ua) ua.onclick = async () => { $("#uErr").textContent = ""; try { await api("POST", "/api/users", { name: $("#un").value, username: $("#uu").value, password: $("#upw").value, role: $("#ur").value }); showAccount(); } catch (e) { $("#uErr").textContent = e.message; } };
-  document.querySelectorAll("[data-ru]").forEach((b) => (b.onclick = async () => { if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Tap again"; return; } await api("DELETE", `/api/users/${b.dataset.ru}`); showAccount(); }));
+  $$("[data-ru]").forEach((b) => (b.onclick = async () => { if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Tap again"; return; } await api("DELETE", `/api/users/${b.dataset.ru}`); showAccount(); }));
 }
 
-async function loadLib() {
-  if (!cur?.id) return;
-  const lib = await api("GET", `/api/clients/${cur.id}/broll`);
-  $("#lib").innerHTML = lib.length ? `<b>${lib.length} clips</b>` + lib.map((x) => `<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0"><span style="font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 5px">${esc(x.source.toUpperCase())}</span><span style="flex:1">${esc(x.description || x.tag)}<br><span class="note">${esc(x.tag)}${x.credit ? ` · by ${esc(x.credit)}` : ""}</span></span><button class="btn ghost" style="min-height:30px;padding:0 10px" data-dl="${esc(x.name)}">Remove</button></div>`).join("") : "No footage yet: reels use online footage (if a key is set) or animated colours.";
-  $("#lib").querySelectorAll("[data-dl]").forEach((b) => (b.onclick = async () => { await api("DELETE", `/api/clients/${cur.id}/broll/${encodeURIComponent(b.dataset.dl)}`); loadLib(); }));
-}
+// ---------- word batches & recording studio ----------
 const SCENES = ["1 · Hook (say it with energy!)", "2 · The word (say it twice)", "3 · Meaning (the reveal)", "4 · Real-life scenario (both lines, then Bangla)", "5 · Bonus tip", "6 · Question to viewers"];
-let batches = [];
 async function loadBatches() {
-  if (!cur?.id || rec) return; // never redraw in the middle of a recording
-  batches = await api("GET", `/api/clients/${cur.id}/batches`);
+  if (!cur?.id || rec || tab !== "words") return;
+  const batches = await api("GET", `/api/clients/${cur.id}/batches`);
   const f = (b, n) => `/files/${b.id}/${n}`;
-  $("#batches").innerHTML = batches.map((b) => {
-    const recCount = b.items.reduce((a, x) => a + (x.recorded || []).filter(Boolean).length, 0), recTotal = b.items.length * 5;
-    const voiceLbl = b.voice === "own" ? "your voice" : b.voice === "none" ? "no voice" : `AI voice (${esc(b.voiceProvider || "")})`;
-    return `<div class="batch" data-b="${esc(b.id)}"><b>${esc(b.created.slice(0, 16).replace("T", " "))}</b> · ${b.total} reels · ${voiceLbl}${b.demo ? " · demo words" : ""} · ${esc(b.progress)}
+  const el = $("#batches"); if (!el) return;
+  el.innerHTML = batches.map((b) => {
+    const recCount = b.items.reduce((a, x) => a + (x.recorded || []).filter(Boolean).length, 0), recTotal = b.items.length * 6;
+    const voiceLbl = b.voice === "own" ? "🎙 your voice" : b.voice === "none" ? "no voice" : `🤖 AI voice`;
+    return `<div class="batch" data-b="${esc(b.id)}"><b>${esc(b.created.slice(0, 16).replace("T", " "))}</b> · ${b.total} reels · ${voiceLbl}${b.series ? ` · ${esc(b.series)}` : ""} · <b>${esc(b.progress)}</b>
     <div class="prog"><div style="width:${b.status === "script" ? (recCount / Math.max(1, recTotal)) * 100 : b.total ? (b.done / b.total) * 100 : 0}%"></div></div>
     ${b.error ? `<div class="err">${esc(b.error)}</div>` : ""}
     ${b.voice === "own" && b.items.length && b.status !== "running" && b.status !== "queued" ? studio(b, recCount, recTotal) : ""}
-    ${b.status === "done" ? `<div class="bar"><a class="btn" href="${f(b, "reels.zip")}">Download all (ZIP)</a><a class="btn ghost" href="${f(b, "calendar.csv")}">Posting calendar (CSV)</a></div>
-    <div class="grid">${b.items.map((x) => `<div><video src="${f(b, x.name + ".mp4")}" controls preload="metadata" playsinline></video><div class="cap"><b>${esc(x.word)}</b> · ${esc(x.date)}</div></div>`).join("")}</div>` : ""}</div>`;
+    ${b.status === "done" ? `<div class="bar"><a class="btn" href="${f(b, "reels.zip")}">⬇ Download all (ZIP)</a><a class="btn ghost" href="${f(b, "calendar.csv")}">🗓 Calendar (CSV)</a></div>
+    <div class="grid">${b.items.map((x) => `<div><video src="${f(b, x.name + ".mp4")}" poster="${f(b, x.name + ".jpg")}" controls preload="metadata" playsinline></video><div class="cap"><b>${esc(x.word)}</b> · ${esc(x.date)}</div></div>`).join("")}</div>` : ""}</div>`;
   }).join("") || `<p class="note">No batches yet.</p>`;
   markNext();
   clearTimeout(timer);
   if (batches.some((b) => b.status === "running" || b.status === "queued")) timer = setTimeout(loadBatches, 3000);
 }
-
 function studio(b, done, total) {
-  return `<div class="studio"><h3>Recording studio · ${done} of ${total} parts recorded</h3>
-    <p class="note">Read each part aloud. Tap <b>Record</b>, speak, tap <b>Stop</b>. Quiet room, phone close to your mouth. Press <b>R</b> to record the highlighted part. Parts you skip stay silent.</p>
+  return `<div class="studio"><h3>🎙 Recording studio · ${done} of ${total} parts recorded</h3>
+    <p class="note">Read each part aloud: tap <b>Record</b>, speak, tap <b>Stop</b>. Quiet room, phone close to your mouth. Press <b>R</b> to record the highlighted part. Skipped parts stay silent.</p>
     ${b.items.map((it, n) => `<div style="margin-top:14px"><b>Reel ${n + 1}: ${esc(it.word)}</b> <span class="note">· ${esc(it.meaning)} · posts ${esc(it.date)}</span>
       ${(it.script || []).map((lines, sc) => `<div class="scene" data-n="${n}" data-s="${sc}"><div><div class="lbl">${SCENES[sc]}</div><div class="say">${lines.map(([lang, text]) => `<span><span class="lang">${esc(lang.toUpperCase())}</span>${esc(text)}</span>`).join("")}</div></div>
         <div class="ctl">${it.recorded?.[sc] ? `<span class="done">✓ Recorded</span><audio controls preload="none" src="/files/${b.id}/rec-${n}-${sc}.wav?v=${Date.now()}"></audio>` : ""}
         <div class="bar" style="margin:0"><button class="btn rec" data-rec>${it.recorded?.[sc] ? "Record again" : "● Record"}</button>${it.recorded?.[sc] ? `<button class="btn ghost" data-del>Delete</button>` : ""}</div></div></div>`).join("")}</div>`).join("")}
-    <div class="bar"><button class="btn" data-render>${b.status === "script" ? "Make videos" : "Make videos again"}</button><span class="note">${total - done ? `${total - done} parts not recorded yet will be silent.` : "All parts recorded."}</span></div></div>`;
+    <div class="bar"><button class="btn" data-render>${b.status === "script" ? "🎬 Make videos" : "Make videos again"}</button><span class="note">${total - done ? `${total - done} parts not recorded yet will be silent.` : "All parts recorded."}</span></div></div>`;
 }
-
 function markNext() {
-  document.querySelectorAll(".scene.next").forEach((e) => e.classList.remove("next"));
-  const nx = [...document.querySelectorAll(".scene")].find((e) => !e.querySelector(".done"));
+  $$(".scene.next").forEach((e) => e.classList.remove("next"));
+  const nx = $$(".scene").find((e) => !e.querySelector(".done"));
   if (nx) nx.classList.add("next");
 }
-
-document.addEventListener("click", async (e) => {
-  const r = e.target.closest("[data-rec]"), d = e.target.closest("[data-del]"), m = e.target.closest("[data-render]");
-  if (r) return toggleRec(r.closest(".scene"));
-  const bid = e.target.closest("[data-b]")?.dataset.b;
-  if (d) { const sc = d.closest(".scene"); await api("DELETE", `/api/batches/${bid}/items/${sc.dataset.n}/scenes/${sc.dataset.s}/audio`); return loadBatches(); }
-  if (m) { m.disabled = true; try { await api("POST", `/api/batches/${bid}/render`); } catch (err) { alertIn(m, err.message); } loadBatches(); }
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key.toLowerCase() !== "r" || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
-  const sc = rec ? rec.scene : document.querySelector(".scene.next");
-  if (sc) { e.preventDefault(); toggleRec(sc); }
-});
 function alertIn(el, msg) { const n = document.createElement("span"); n.className = "err"; n.textContent = msg; el.parentElement.append(n); }
 
+document.addEventListener("click", async (e) => {
+  const t = e.target;
+  // word batches
+  const r = t.closest("[data-rec]"), d = t.closest("[data-del]"), m = t.closest("[data-render]");
+  if (r) return toggleRec(r.closest(".scene"));
+  const bid = t.closest("[data-b]")?.dataset.b;
+  if (d) { const sc = d.closest(".scene"); await api("DELETE", `/api/batches/${bid}/items/${sc.dataset.n}/scenes/${sc.dataset.s}/audio`); return loadBatches(); }
+  if (m) { m.disabled = true; try { await api("POST", `/api/batches/${bid}/render`); } catch (err) { alertIn(m, err.message); } return loadBatches(); }
+  // plans
+  const pid = t.closest("[data-plan]")?.dataset.plan, day = t.closest(".day"), n = day?.dataset.n;
+  if (!pid) return;
+  try {
+    if (t.closest("[data-make]")) { t.closest("[data-make]").disabled = true; await api("POST", `/api/plans/${pid}/make`); return loadPlans(); }
+    if (t.closest("[data-approve]")) { await api("POST", `/api/plans/${pid}/items/${n}/approve`); return loadPlans(); }
+    if (t.closest("[data-postnow]")) { const b = t.closest("[data-postnow]"); b.disabled = true; b.textContent = "Posting…"; await api("POST", `/api/plans/${pid}/items/${n}/post-now`); return loadPlans(); }
+    if (t.closest("[data-skip]")) { await api("PUT", `/api/plans/${pid}/items/${n}`, { skip: t.closest("[data-skip]").dataset.skip === "1" }); return loadPlans(); }
+    if (t.closest("[data-edit]")) {
+      const b = t.closest("[data-edit]"), ti = day.querySelector("[data-title]");
+      if (b.dataset.on) { editing = false; await api("PUT", `/api/plans/${pid}/items/${n}`, { title: ti.textContent.trim() }); return loadPlans(); }
+      editing = true; b.dataset.on = "1"; b.textContent = "💾 Save idea"; ti.contentEditable = "true"; ti.focus();
+    }
+  } catch (err) { alertIn(t, err.message); }
+});
+document.addEventListener("change", async (e) => {
+  const a = e.target.closest("[data-auto]"); if (!a) return;
+  const pid = a.closest("[data-plan]").dataset.plan;
+  try { await api("PUT", `/api/plans/${pid}`, { auto: a.checked }); loadPlans(); } catch (err) { a.checked = !a.checked; alertIn(a.parentElement, err.message); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() !== "r" || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable) return;
+  const sc = rec ? rec.scene : $(".scene.next");
+  if (sc) { e.preventDefault(); toggleRec(sc); }
+});
 async function toggleRec(scene) {
   const btn = scene.querySelector("[data-rec]");
   if (rec) { if (rec.scene === scene) rec.mr.stop(); return; }
@@ -309,7 +531,7 @@ async function toggleRec(scene) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Upload failed");
       rec = null; await loadBatches();
-      document.querySelector(".scene.next")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      $(".scene.next")?.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (err) { rec = null; btn.disabled = false; btn.textContent = "● Record"; alertIn(btn, err.message); }
   };
   mr.start(250); btn.classList.add("on"); btn.textContent = "■ Stop (0s)";

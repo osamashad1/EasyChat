@@ -1,7 +1,7 @@
 // Online demo: answers the dashboard's API calls inside the browser, so everything can be tried without a server.
 // Data is kept in this browser only. Videos are pre-made samples from the real ReelDesk engine.
 (() => {
-  const D = window.DEMO_DATA, KEY = "reeldesk-demo-v1";
+  const D = window.DEMO_DATA, KEY = "reeldesk-demo-v2";
   const now = () => Date.now();
   const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
@@ -9,8 +9,9 @@
     users: [{ id: "u-owner", username: "demo", name: "Demo owner", role: "owner", password: "demo1234", created: new Date().toISOString() }],
     session: null,
     clients: [{ id: "c0demo0000000001", name: "Dhaka German Centre", pack: "de", topics: "visa interview, daily life in Germany", brand: { ...D.brand, cta: "Follow · প্রতিদিন একটি নতুন শব্দ", logo: "" }, used: [] }],
-    batches: [], broll: {},
+    batches: [], broll: {}, plans: [], social: {},
   };
+  S.plans ||= []; S.social ||= {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
   const recs = {}; // recording blob URLs (this tab only)
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -33,6 +34,39 @@
     return out;
   }
 
+  const TOPICS = {
+    life_hacks: { label: "Life hacks", review: false }, germany_life: { label: "Life & study in Germany", review: false },
+    immigration: { label: "Immigration rules (checked by a person)", review: true }, tech_hacks: { label: "Tech & phone hacks", review: false },
+    documentary: { label: "Mini documentary", review: false }, story: { label: "Story with characters", review: false },
+    vocab_de: { label: "German word of the day", review: false }, vocab_en: { label: "English/IELTS word of the day", review: false } };
+  const IDEAS = {
+    life_hacks: ["3 hacks to save money every month", "Cook for a whole week in 2 hours", "Never lose your keys again", "Make your phone battery last all day"],
+    germany_life: ["First week in Germany: 3 must-dos", "Find a room in Germany without scams", "Cheapest way to travel across Germany", "Grocery shopping in Germany on a budget"],
+    immigration: ["Student job hours in Germany", "What is the Opportunity Card?", "Blue Card basics", "Extending your residence permit"],
+    tech_hacks: ["Translate any sign with your phone camera", "Free AI tools for students", "Scan documents with your phone", "Stop apps tracking your location"],
+    documentary: ["How the Berlin Wall fell in one night", "The first Bangladeshis in Germany", "The story of the Autobahn", "Why Germans love bread"],
+    story: ["Rafi's first day at the Ausländerbehörde (Part 1)", "Rafi finds a flat (Part 2)", "Rafi's first German exam (Part 3)", "Nusrat's secret job tip (Part 4)"],
+    vocab_de: ["der Termin", "die Kündigung", "Danke schön"], vocab_en: ["significant", "nevertheless"] };
+  const SAMPLE = { life_hacks: "life_hacks", germany_life: "germany_life", immigration: "immigration", tech_hacks: "tech_hacks", documentary: "documentary", story: "story", vocab_de: "vocab_de", vocab_en: "vocab_de" };
+  const SAMPLE_TITLE = { life_hacks: "3 hacks to save money every month", germany_life: "First week in Germany: 3 must-dos", immigration: "Student job hours in Germany", tech_hacks: "Translate any sign with your phone camera", documentary: "How the Berlin Wall fell in one night", story: "Rafi's first day at the Ausländerbehörde (Part 1)" };
+  // Plans progress with time, like the real server: planning ~2.5 s, then ~1.5 s per video.
+  function planView(pl) {
+    const v = JSON.parse(JSON.stringify(pl));
+    if (v.status === "planning") { if (now() - v.plannedAt > 2500) { v.status = "review-ideas"; v.progress = "Check the ideas, then press Make all videos"; } else v.progress = "AI is planning the month"; }
+    if (v.status === "making") {
+      const k = Math.floor((now() - v.makeAt) / 1500);
+      (v.queue || []).forEach((n, j) => {
+        const it = v.items[n];
+        if (j < k) { it.file = SAMPLE[it.topic] + ".mp4"; it.video = { title: SAMPLE_TITLE[it.topic] ? `${it.title}` : it.title, review_note: TOPICS[it.topic].review ? "Demo: check the current rules and numbers on the official page before posting." : "", sources: TOPICS[it.topic].review ? [{ title: "Make it in Germany", url: "https://www.make-it-in-germany.com" }] : [] }; it.state = TOPICS[it.topic].review ? "needs_review" : "ready"; }
+        else if (j === k) it.state = "making";
+      });
+      v.progress = k < v.queue.length ? `Making video ${k + 1} of ${v.queue.length} (demo: shows a sample video for each kind)` : "Ready: turn on automatic posting or download";
+      if (k >= v.queue.length) v.status = "scheduled";
+    }
+    if (v.status === "scheduled") v.progress = v.auto ? "Posting automatically on each day" : "Ready: turn on automatic posting or download";
+    return v;
+  }
+
   async function handle(method, url, body) {
     const u = new URL(url, location.href), p = u.pathname;
     const body_ = () => (typeof body === "string" ? JSON.parse(body || "{}") : {});
@@ -53,7 +87,7 @@
       if (pw.length < 8) return json({ error: "Password needs at least 8 characters" }, 400);
       user.password = pw; save(); return json({ ok: true });
     }
-    if (p === "/api/status") return json({ demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs });
+    if (p === "/api/status") return json({ demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: TOPICS, platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin" });
     if (p === "/api/users") {
       if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
       if (method === "GET") return json(S.users.map(pub));
@@ -68,7 +102,41 @@
       if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
       S.users = S.users.filter((x) => x.id !== r[1] || x.id === user.id); save(); return json({ ok: true });
     }
-    if (p === "/api/clients" && method === "GET") return json(S.clients);
+    if (p === "/api/clients" && method === "GET") return json(S.clients.map((c) => ({ ...c, connected: S.social[c.id] || {} })));
+    if ((r = m(/^\/api\/clients\/([^/]+)\/social$/))) {
+      if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
+      const b = body_(), cn = (S.social[r[1]] ||= {});
+      for (const [k, v] of Object.entries(b)) { if (v === "remove") delete cn[k]; else if (v && Object.values(v).some((x) => String(x).length > 3)) cn[k] = true; }
+      save(); const c = S.clients.find((x) => x.id === r[1]); return json({ ...c, connected: cn });
+    }
+    if ((r = m(/^\/api\/clients\/([^/]+)\/plans$/))) {
+      if (method === "GET") return json(S.plans.filter((x) => x.client === r[1]).map(planView).sort((a, b) => b.created.localeCompare(a.created)));
+      const b = body_(), topics = (b.topics || []).filter((t) => TOPICS[t]);
+      if (!topics.length) return json({ error: "Choose at least one kind of video" }, 400);
+      const days = Math.min(31, Math.max(1, Number(b.days) || 30)), start = b.start || new Date().toISOString().slice(0, 10), time = b.time || "19:00";
+      const items = Array.from({ length: days }, (_, i) => {
+        const topic = topics[i % topics.length], pool = IDEAS[topic], d = new Date(start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
+        return { n: i, date: d.toISOString().slice(0, 10), time, topic, title: pool[Math.floor(i / topics.length) % pool.length], angle: "", state: "idea", posts: {} };
+      });
+      const pl = { id: rid(), client: r[1], created: new Date().toISOString(), plannedAt: now(), status: "planning", topics, days, start, time, platforms: b.platforms || [], series: String(b.series || "").trim(), auto: false, items };
+      S.plans.push(pl); save(); return json(planView(pl), 202);
+    }
+    if ((r = m(/^\/api\/plans\/([^/]+)(\/.*)?$/))) {
+      const pl = S.plans.find((x) => x.id === r[1]); if (!pl) return json({ error: "not found" }, 404);
+      const rest = r[2] || "", v = planView(pl); Object.assign(pl, { status: v.status, items: v.items });
+      let q;
+      if (!rest && method === "PUT") { const b = body_(); if (b.auto !== undefined) pl.auto = !!b.auto; }
+      else if (rest === "/make") { pl.status = "making"; pl.makeAt = now(); pl.queue = pl.items.filter((x) => x.state === "idea" || x.state === "failed").map((x) => x.n); }
+      else if ((q = rest.match(/^\/items\/(\d+)(\/\w[\w-]*)?$/))) {
+        const it = pl.items[+q[1]], act = q[2] || ""; if (!it) return json({ error: "not found" }, 404);
+        if (act === "/approve") it.state = "ready";
+        else if (act === "/post-now") {
+          if (it.state === "needs_review") return json({ error: "Approve this video first: it is about rules and laws" }, 409);
+          for (const pf of pl.platforms.filter((x) => x !== "tiktok")) it.posts[pf] = (S.social[pl.client] || {})[pf] ? { status: "simulated" } : { status: "not-connected" };
+        } else { const b = body_(); if (b.title) { it.title = String(b.title).slice(0, 90); it.state = "idea"; delete it.file; delete it.video; } if (b.skip !== undefined) it.state = b.skip ? "skipped" : it.file ? "ready" : "idea"; }
+      }
+      save(); return json(planView(pl));
+    }
     if (p === "/api/clients" && method === "POST") {
       const b = body_();
       if (!String(b.name || "").trim()) return json({ error: "name required" }, 400);
@@ -147,7 +215,7 @@
     const n = document.createElement("div");
     n.className = "banner";
     n.style.background = "#1f5fbf";
-    n.innerHTML = "ONLINE DEMO · log in with <b>demo</b> / <b>demo1234</b> · everything you do stays in this browser · each batch shows 3 pre-made sample reels from the real engine (the full version makes new ones on your server)";
+    n.innerHTML = "ONLINE DEMO · log in with <b>demo</b> / <b>demo1234</b> · everything you do stays in this browser · videos are samples made by the real engine, one per kind (the full version makes new ones and posts them from your server)";
     const main = document.querySelector("main");
     main.insertBefore(n, main.children[1]);
   });

@@ -60,6 +60,21 @@ It installs Docker, adds extra memory, asks you for:
 
 Members can make reels for every client; only owners can add or remove people.
 
+## Automatic posting (30-day autopilot)
+
+1. In the app: **5 Connect accounts**. Each card lists the steps to get the keys:
+   - **YouTube Shorts**: Google Cloud project with YouTube Data API v3, an OAuth client and a refresh token.
+     New projects upload as *private* until Google approves the project (apply for the API audit in the console).
+   - **Facebook Reels** and **Instagram Reels**: a Meta developer app, your Page, a long-lived Page token.
+     Instagram must be a Business/Creator account linked to the Page.
+   - **TikTok**: TikTok only lets approved apps post, so download the ZIP and upload in the TikTok app.
+2. **2 30-day autopilot**: pick kinds of videos → Plan my month → change any idea → Make all videos → check → switch on **Post automatically**.
+3. Videos post on their day at their time (time zone `POST_TZ`, default Europe/Berlin). Failed posts are retried up to 3 times.
+4. **Immigration/law videos are never posted until someone presses Approve**: the AI researches them on official sites
+   (make-it-in-germany.com, bamf.de, auswaertiges-amt.de, …) and lists what to double-check.
+
+`PUBLIC_URL` (set by setup.sh) must be the https address of the server; Instagram downloads each video from a signed link that expires after 3 hours.
+
 ## Everyday server tasks
 
 | Task | Command (in the ReelDesk folder on the server) |

@@ -30,12 +30,13 @@ const CARD = {
       description: "A short real-life scene where a Bangladeshi learner would meet this word, matching the topic: a place and a 2-line dialogue that uses the word naturally",
       properties: {
         place_bn: { type: "string", description: "Where it happens, in Bangla with one emoji, max 5 words, e.g. '🏢 Ausländerbehörde-তে'" },
+        place_query: { type: "string", description: "English stock-footage search words for this place, 2-4 words, e.g. 'government office waiting room'" },
         lines: {
           type: "array", description: "Exactly 2 lines; the word appears in one of them",
           items: { type: "object", properties: { who_bn: { type: "string", description: "Speaker with an emoji, max 3 Bangla words, e.g. '👩‍💼 অফিসার' or '🙋 আপনি'" }, text: { type: "string", description: "The line in the language being learned, max 9 words" }, text_bn: { type: "string", description: "Bangla translation" } }, required: ["who_bn", "text", "text_bn"], additionalProperties: false },
         },
       },
-      required: ["place_bn", "lines"],
+      required: ["place_bn", "place_query", "lines"],
       additionalProperties: false,
     },
     example: { type: "string", description: "One natural example sentence in the language being learned" },

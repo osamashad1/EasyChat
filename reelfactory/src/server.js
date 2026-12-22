@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { writeCards, demoMode } from "./content.js";
 import { renderReel, cleanBrand } from "./render.js";
 import { narration, voiceProvider, duration } from "./voice.js";
-import { pickBroll, listLibrary, addToLibrary, removeFromLibrary } from "./broll.js";
+import { pickSceneFootage, listLibrary, addToLibrary, removeFromLibrary, creditsFor, onlineSources } from "./broll.js";
 import os from "node:os";
 import { PACKS, packOf } from "./packs.js";
 import { slug } from "./cli.js";
@@ -44,7 +44,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
 
   app.use("/api", (req, res, next) => (ok(req.get("x-admin-token")) ? next() : res.status(401).json({ error: "admin token required" })));
 
-  app.get("/api/status", (req, res) => res.json({ demo: demoMode(), voiceProvider: voiceProvider(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
+  app.get("/api/status", (req, res) => res.json({ demo: demoMode(), voiceProvider: voiceProvider(), online: onlineSources(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
 
   app.get("/api/clients", async (req, res) => res.json(await clients()));
 
@@ -137,10 +137,14 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const save = () => writeJson(metaFile(meta.id), meta);
     const dir = batchDir(meta.id), pack = packOf(client.pack);
     meta.status = "running"; meta.done = 0; await save();
+    const usedFootage = [];
     for (const [i, it] of meta.items.entries()) {
       meta.progress = `Making video ${i + 1} of ${meta.items.length}`; await save();
       const badge = meta.series ? `${meta.series} · Day ${(meta.seriesStart || 1) + i}` : "";
-      const broll = await pickBroll(it.card, { dataDir, clientId: client.id, mode: meta.background || "auto" });
+      meta.progress = `Finding footage for video ${i + 1}`; await save();
+      const broll = await pickSceneFootage(it.card, { dataDir, clientId: client.id, mode: meta.background || "auto" });
+      usedFootage.push(broll);
+      meta.progress = `Making video ${i + 1} of ${meta.items.length}`; await save();
       const opts = { brand: client.brand, pack, voice: meta.voice === "ai", badge, broll };
       if (meta.voice === "own") {
         opts.voice = false;
@@ -156,8 +160,12 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     }
     const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
     await fs.writeFile(path.join(dir, "calendar.csv"), "\ufeffdate,time,video,word,caption\n" + meta.items.map((x) => [x.date, meta.time, `${x.name}.mp4`, x.word, x.caption].map(q).join(",")).join("\n") + "\n");
+    const credits = await creditsFor(dataDir, client.id, usedFootage);
+    meta.credits = credits;
+    const extra = [];
+    if (credits.length) { await fs.writeFile(path.join(dir, "credits.txt"), "Stock footage used (free licences, edited):\n" + credits.join("\n") + "\n"); extra.push(path.join(dir, "credits.txt")); }
     await fs.rm(path.join(dir, "reels.zip"), { force: true });
-    await run("zip", ["-q", "-j", path.join(dir, "reels.zip"), ...meta.items.flatMap((x) => [path.join(dir, `${x.name}.mp4`), path.join(dir, `${x.name}.txt`)]), path.join(dir, "calendar.csv")]);
+    await run("zip", ["-q", "-j", path.join(dir, "reels.zip"), ...meta.items.flatMap((x) => [path.join(dir, `${x.name}.mp4`), path.join(dir, `${x.name}.txt`)]), path.join(dir, "calendar.csv"), ...extra]);
     const list = await clients(), c = list.find((x) => x.id === client.id);
     if (c) { c.used = [...new Set([...(c.used || []), ...meta.items.map((x) => x.word)])].slice(-500); await writeJson(clientsFile, list); }
     meta.status = "done"; meta.progress = "Done"; await save();

@@ -180,6 +180,29 @@ async function sfxFile(name) {
   return f;
 }
 
+// Re-cut every clip so the result is new, not a copy: its own start point, a slow pan across a wider crop,
+// a push-in, a slight speed change, the client's colour grade, vignette and film grain, then a brand tint.
+const rnd = (key) => { let h = 2166136261; for (const ch of key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) / 4294967296); };
+export function footageLook(key, clipSeconds, sceneSeconds) {
+  const r = rnd(key);
+  const speed = [0.85, 0.92, 1, 1.08][Math.floor(r() * 4)];
+  const maxStart = Math.max(0, clipSeconds - sceneSeconds * speed - 0.5);
+  return {
+    start: (r() * maxStart).toFixed(2), speed,
+    panFrom: r(), panTo: r(), zoom: 1.12 + r() * 0.1,
+    contrast: (1.04 + r() * 0.08).toFixed(3), saturation: (1.0 + r() * 0.2).toFixed(3),
+    warm: (r() * 0.1 - 0.05).toFixed(3), grain: 4 + Math.floor(r() * 5), d: sceneSeconds,
+  };
+}
+export function footageFilter(L, tint, accent) {
+  const cw = Math.round(W * L.zoom), ch = Math.round(H * L.zoom);
+  const px = `(iw-${W})*(${L.panFrom.toFixed(3)}+(${(L.panTo - L.panFrom).toFixed(3)})*min(1\\,t/${L.d.toFixed(2)}))`;
+  return `setpts=PTS/${L.speed},scale=${cw}:${ch}:force_original_aspect_ratio=increase,crop=${cw}:${ch},` +
+    `crop=${W}:${H}:x='${px}':y='(ih-${H})/2',setsar=1,fps=${FPS},` +
+    `eq=contrast=${L.contrast}:saturation=${L.saturation},colorbalance=rs=${L.warm}:bs=${(-L.warm).toFixed(3)},` +
+    `vignette=PI/5,noise=alls=${L.grain}:allf=t,drawbox=x=0:y=0:w=iw:h=ih:color=${ffColor(tint, 0.45)}:t=fill,format=yuv420p`;
+}
+
 export const TRANSITIONS = ["zoomin", "slideleft", "circleopen", "slideup", "fade"];
 
 export async function renderReel(card, outFile, { brand, music, workDir, pack, voice = true, audioFiles = null, broll = null, badge = "", sfx = true } = {}) {
@@ -226,14 +249,18 @@ export async function renderReel(card, outFile, { brand, music, workDir, pack, v
   // 3. Per scene: moving background + tint + animated lines + frame (+ flash, shake). Then transitions and progress bar.
   const args = ["-y"], f = [];
   let input = 0;
-  const bInfo = broll ? { file: broll, seconds: await duration(broll).catch(() => 0) } : null;
+  // Footage: one file for the whole reel, or one per scene (different clips keep it lively).
+  const perScene = Array.isArray(broll) ? broll : list.map(() => broll || null);
+  const infos = {};
+  for (const fpath of new Set(perScene.filter(Boolean))) infos[fpath] = await duration(fpath).catch(() => 0);
   const sceneOut = [];
   for (const [i, s] of list.entries()) {
     const d = s.d.toFixed(3), tint = i % 2 ? b.secondary : b.primary;
-    if (bInfo && bInfo.seconds > 1) {
-      const start = ((i * 3.1) % Math.max(1, bInfo.seconds - 1)).toFixed(2);
-      args.push("-ss", start, "-stream_loop", "-1", "-t", d, "-i", bInfo.file);
-      f.push(`[${input++}:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=${FPS},eq=saturation=0.85,drawbox=x=0:y=0:w=iw:h=ih:color=${ffColor(tint, 0.55)}:t=fill,format=yuv420p[bg${i}]`);
+    const clip = perScene[i], clipLen = clip ? infos[clip] : 0;
+    if (clip && clipLen > 1) {
+      const look = footageLook(`${card.word}|${i}`, clipLen, s.d);
+      args.push("-ss", look.start, "-stream_loop", "-1", "-t", (s.d * look.speed + 0.5).toFixed(3), "-i", clip);
+      f.push(`[${input++}:v]${footageFilter(look, tint, b.accent)}[bg${i}]`);
     } else {
       args.push("-f", "lavfi", "-t", d, "-i", `gradients=s=${W}x${H}:c0=${ffColor(tint)}:c1=${ffColor(i % 2 ? b.primary : b.secondary)}:x0=0:y0=0:x1=${W}:y1=${H}:speed=0.015:r=${FPS}:seed=${7 + i}`);
       args.push("-loop", "1", "-framerate", String(FPS), "-t", d, "-i", path.join(dir, "dot.png"));
@@ -292,5 +319,5 @@ export async function renderReel(card, outFile, { brand, music, workDir, pack, v
   try { await run("ffmpeg", args, { maxBuffer: 1 << 25 }); }
   catch (err) { throw new Error("Video step failed: " + String(err.stderr || err.message).split("\n").filter(Boolean).slice(-3).join(" | ")); }
   if (!workDir) await fs.rm(dir, { recursive: true, force: true });
-  return { file: outFile, seconds: Number(total.toFixed(1)), voiced: audio.some(Boolean), broll: !!bInfo, scenes: list.length };
+  return { file: outFile, seconds: Number(total.toFixed(1)), voiced: audio.some(Boolean), broll: perScene.filter(Boolean).length, scenes: list.length };
 }

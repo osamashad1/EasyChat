@@ -82,7 +82,7 @@ textarea{min-height:64px}
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let token = ""; try { token = sessionStorage.getItem("reeldesk") || ""; } catch {}
-let packs = {}, clients = [], cur = null, timer = null, provider = "none", rec = null;
+let packs = {}, clients = [], cur = null, timer = null, provider = "none", rec = null, online = {};
 
 async function api(method, url, body) {
   const r = await fetch(url, { method, headers: { "content-type": "application/json", "x-admin-token": token }, body: body ? JSON.stringify(body) : undefined });
@@ -96,7 +96,7 @@ $("#tokBtn").onclick = () => { token = $("#tok").value.trim(); try { sessionStor
 
 async function boot() {
   if (!token) return showLogin();
-  try { const s = await api("GET", "/api/status"); packs = s.packs; provider = s.voiceProvider; $("#demo").hidden = !s.demo; $("#login").hidden = true; $("#app").hidden = false; await loadClients(); }
+  try { const s = await api("GET", "/api/status"); packs = s.packs; provider = s.voiceProvider; online = s.online || {}; $("#demo").hidden = !s.demo; $("#login").hidden = true; $("#app").hidden = false; await loadClients(); }
   catch (e) { if (e.message !== "401") showLogin(e.message); }
 }
 async function loadClients() {
@@ -135,16 +135,19 @@ function showClient() {
     <div class="r2"><div><label for="b-start">First post date</label><input id="b-start" type="date" value="${new Date().toISOString().slice(0, 10)}"></div><div><label for="b-time">Post time</label><input id="b-time" type="time" value="19:00"></div></div>
     <div class="r2"><div><label for="b-series">Series name (shows "Day N", builds a habit)</label><input id="b-series" placeholder="30 দিনে জার্মান"></div><div><label for="b-sstart">Start at day</label><input id="b-sstart" type="number" min="1" value="1"></div></div>
     <label for="b-bg">Background</label><select id="b-bg">
-      <option value="auto">Auto: your pictures/clips → stock video (Pexels key) → animated</option>
-      <option value="library">Only my pictures/clips</option><option value="stock">Stock video (Pexels)</option><option value="animated">Animated brand colours</option></select>
+      <option value="auto">Auto: my footage library → AI finds matching footage online → animated</option>
+      <option value="library">Only my footage library</option>
+      <option value="stock" ${online.pexels || online.pixabay ? "" : "disabled"}>Only online footage (${online.pexels || online.pixabay ? [online.pexels && "Pexels", online.pixabay && "Pixabay"].filter(Boolean).join(" + ") : "add a Pexels or Pixabay key"})</option>
+      <option value="animated">Animated brand colours</option></select>
+    <p class="note">Every clip is re-cut for each scene (own crop, pan, speed, colour grade, grain, brand tint) and covered by your text, scenario and voice, so the result is new content. Online clips come only from Pexels/Pixabay, whose licences allow editing and commercial use; a credits list is added to the ZIP.</p>
     <label for="b-voice">Voice</label><select id="b-voice">
       <option value="own">My own voice: AI writes the script, I record it here</option>
       <option value="ai" ${provider === "none" ? "disabled" : ""}>AI voice${provider === "espeak" ? " (test voice, robotic: add an Azure key for natural Bangla)" : provider === "none" ? " (not set up)" : ` (${esc(provider)})`}</option>
       <option value="none">No voice</option></select>
     <div class="bar"><button class="btn" id="go">Make reels</button><span class="note">AI writes the scripts first. With your own voice, you then record each part below.</span><span class="err" id="bErr"></span></div>
-    <h2 style="margin-top:22px">Background library</h2>
-    <p class="note">Upload the client's own clips (classroom, students, city) or pictures, e.g. illustrated European street scenes and your story characters. Pictures get slow camera motion. Tag them with words like "office", "bakery", "train" so the AI matches them to each reel.</p>
-    <div class="r2"><div><label for="l-file">Video or picture</label><input id="l-file" type="file" accept="video/*,image/png,image/jpeg,image/webp"></div><div><label for="l-tag">Tag words</label><input id="l-tag" placeholder="office appointment"></div></div>
+    <h2 style="margin-top:22px">Footage library</h2>
+    <p class="note">Upload many videos or pictures at once: the client's classroom and students, your own city footage, illustrated European scenes, your story characters. AI looks at each one and tags it, so the right footage is matched to every scene. Pictures get slow camera motion. Footage the AI finds online is saved here too.</p>
+    <div class="r2"><div><label for="l-file">Videos or pictures (several at once)</label><input id="l-file" type="file" multiple accept="video/*,image/png,image/jpeg,image/webp"></div><div><label for="l-tag">Extra tag words (optional)</label><input id="l-tag" placeholder="berlin office"></div></div>
     <div class="bar"><button class="btn ghost" id="l-up">Upload</button><span class="note" id="l-st"></span></div><div id="lib" class="note" style="margin-top:8px"></div>
     <h2 style="margin-top:22px">Batches</h2><div id="batches"></div>` : ""}`;
   ["f-name", "f-primary", "f-secondary", "f-accent", "f-contact", "f-pack"].forEach((i) => $("#" + i).addEventListener("input", preview));
@@ -170,14 +173,19 @@ function showClient() {
     };
     loadBatches(); loadLib();
     $("#l-up").onclick = async () => {
-      const f = $("#l-file").files?.[0]; if (!f) return;
-      $("#l-st").textContent = "Uploading and preparing…";
-      try {
-        const r = await fetch(`/api/clients/${c.id}/broll?tag=${encodeURIComponent($("#l-tag").value || "clip")}`, { method: "POST", headers: { "content-type": f.type || "application/octet-stream", "x-admin-token": token }, body: f });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.error || "Upload failed");
-        $("#l-st").textContent = "Added."; $("#l-file").value = ""; loadLib();
-      } catch (e) { $("#l-st").textContent = e.message; }
+      const files = [...($("#l-file").files || [])]; if (!files.length) return;
+      $("#l-up").disabled = true; let ok = 0;
+      for (const [k, f] of files.entries()) {
+        $("#l-st").textContent = `Uploading and tagging ${k + 1} of ${files.length}: ${f.name}…`;
+        try {
+          const tag = $("#l-tag").value || f.name.replace(/\.[^.]+$/, "");
+          const r = await fetch(`/api/clients/${c.id}/broll?tag=${encodeURIComponent(tag)}`, { method: "POST", headers: { "content-type": f.type || "application/octet-stream", "x-admin-token": token }, body: f });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || "Upload failed");
+          ok++;
+        } catch (e) { alertIn($("#l-up"), `${f.name}: ${e.message}`); }
+      }
+      $("#l-st").textContent = `Added ${ok} of ${files.length}.`; $("#l-file").value = ""; $("#l-up").disabled = false; loadLib();
     };
   }
   preview();
@@ -186,7 +194,7 @@ function showClient() {
 async function loadLib() {
   if (!cur?.id) return;
   const lib = await api("GET", `/api/clients/${cur.id}/broll`);
-  $("#lib").innerHTML = lib.length ? lib.map((x) => `<span style="display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:20px;padding:4px 10px;margin:3px">${esc(x.tag)} <button class="btn ghost" style="min-height:28px;padding:0 8px" data-dl="${esc(x.name)}">×</button></span>`).join("") : "No pictures or clips yet: reels use stock video (if set up) or animated colours.";
+  $("#lib").innerHTML = lib.length ? `<b>${lib.length} clips</b>` + lib.map((x) => `<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0"><span style="font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 5px">${esc(x.source.toUpperCase())}</span><span style="flex:1">${esc(x.description || x.tag)}<br><span class="note">${esc(x.tag)}${x.credit ? ` · by ${esc(x.credit)}` : ""}</span></span><button class="btn ghost" style="min-height:30px;padding:0 10px" data-dl="${esc(x.name)}">Remove</button></div>`).join("") : "No footage yet: reels use online footage (if a key is set) or animated colours.";
   $("#lib").querySelectorAll("[data-dl]").forEach((b) => (b.onclick = async () => { await api("DELETE", `/api/clients/${cur.id}/broll/${encodeURIComponent(b.dataset.dl)}`); loadLib(); }));
 }
 const SCENES = ["1 · Hook (say it with energy!)", "2 · The word (say it twice)", "3 · Meaning (the reveal)", "4 · Real-life scenario (both lines, then Bangla)", "5 · Bonus tip", "6 · Question to viewers"];

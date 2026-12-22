@@ -91,11 +91,14 @@ export async function speak(text, lang, { provider = voiceProvider(), fetchImpl 
 export function narration(card, pack) {
   const t = pack.voiceLang || "de";
   return [
-    [["bn", pack.hook[0]]],
+    [["bn", card.hook_bn || pack.hook[0]]],
     [[t, card.word], [t, card.word]],
     [["bn", card.meaning_bn]],
-    [[t, card.example ?? card.example_de], ["bn", card.example_bn]],
+    card.scenario?.lines?.length
+      ? [...card.scenario.lines.slice(0, 2).map((l) => [t, l.text]), ["bn", card.scenario.lines.slice(0, 2).map((l) => l.text_bn).join(" ")]]
+      : [[t, card.example ?? card.example_de], ["bn", card.example_bn]],
     [["bn", card.tip_bn]],
+    [["bn", card.question_bn || "কমেন্টে এই শব্দ দিয়ে একটা বাক্য লিখুন"]],
   ];
 }
 

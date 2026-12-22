@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 import { writeCards, demoMode } from "./content.js";
 import { renderReel, cleanBrand } from "./render.js";
 import { narration, voiceProvider, duration } from "./voice.js";
+import { pickBroll, listLibrary, addToLibrary, removeFromLibrary } from "./broll.js";
+import os from "node:os";
 import { PACKS, packOf } from "./packs.js";
 import { slug } from "./cli.js";
 
@@ -96,7 +98,10 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const start = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.start || "") ? req.body.start : new Date().toISOString().slice(0, 10);
     const time = /^\d{2}:\d{2}$/.test(req.body?.time || "") ? req.body.time : "19:00";
     const voice = VOICES.includes(req.body?.voice) ? req.body.voice : "ai";
-    const meta = { id: id(), client: c.id, created: new Date().toISOString(), status: "queued", progress: "Waiting", total: count, done: 0, demo: demoMode(), voice, voiceProvider: voice === "ai" ? voiceProvider() : voice, start, time, items: [], error: null };
+    const background = ["auto", "library", "stock", "animated"].includes(req.body?.background) ? req.body.background : "auto";
+    const series = String(req.body?.series || "").trim().slice(0, 30);
+    const seriesStart = Math.max(1, Math.min(999, Number(req.body?.seriesStart) || 1));
+    const meta = { id: id(), client: c.id, created: new Date().toISOString(), status: "queued", progress: "Waiting", total: count, done: 0, demo: demoMode(), voice, voiceProvider: voice === "ai" ? voiceProvider() : voice, background, series, seriesStart, start, time, items: [], error: null };
     await writeJson(metaFile(meta.id), meta);
     queue = queue.then(() => writeScripts(meta, c, { words, topic, count })).catch(() => {});
     res.status(202).json(meta);
@@ -116,8 +121,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
         while (seen.has(name)) name += "-2";
         seen.add(name);
         const d = new Date(meta.start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
-        const caption = `${card.caption}\n\n${(card.hashtags || []).map((h) => "#" + String(h).replace(/^#/, "").replace(/\s+/g, "")).join(" ")}`;
-        return { name, word: card.word, meaning: card.meaning_bn, date: d.toISOString().slice(0, 10), caption, card, script: narration(card, pack), recorded: [false, false, false, false, false], rendered: false };
+        const caption = `${meta.series ? `${meta.series} · Day ${(meta.seriesStart || 1) + i}\n` : ""}${card.caption}\n\n${(card.hashtags || []).map((h) => "#" + String(h).replace(/^#/, "").replace(/\s+/g, "")).join(" ")}`;
+        return { name, word: card.word, meaning: card.meaning_bn, date: d.toISOString().slice(0, 10), caption, card, script: narration(card, pack), recorded: narration(card, pack).map(() => false), rendered: false };
       });
       meta.total = meta.items.length;
       if (meta.voice === "own") { meta.status = "script"; meta.progress = "Record your voice, then press Make videos"; await save(); return; }
@@ -134,7 +139,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     meta.status = "running"; meta.done = 0; await save();
     for (const [i, it] of meta.items.entries()) {
       meta.progress = `Making video ${i + 1} of ${meta.items.length}`; await save();
-      const opts = { brand: client.brand, pack, voice: meta.voice === "ai" };
+      const badge = meta.series ? `${meta.series} · Day ${(meta.seriesStart || 1) + i}` : "";
+      const broll = await pickBroll(it.card, { dataDir, clientId: client.id, mode: meta.background || "auto" });
+      const opts = { brand: client.brand, pack, voice: meta.voice === "ai", badge, broll };
       if (meta.voice === "own") {
         opts.voice = false;
         opts.audioFiles = await Promise.all(it.recorded.map(async (r, s) => {
@@ -161,7 +168,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   // Upload one recording: the raw audio from the browser (webm/ogg/mp4/wav), converted to WAV.
   app.post("/api/batches/:id/items/:n/scenes/:s/audio", express.raw({ type: () => true, limit: "15mb" }), async (req, res) => {
     const meta = await loadBatch(req.params.id), n = Number(req.params.n), sc = Number(req.params.s);
-    if (!meta || meta.voice !== "own" || !meta.items[n] || !(sc >= 0 && sc < 5)) return res.status(404).json({ error: "not found" });
+    if (!meta || meta.voice !== "own" || !meta.items[n] || !(Number.isInteger(sc) && sc >= 0 && sc < meta.items[n].script.length)) return res.status(404).json({ error: "not found" });
     if (meta.status === "running" || meta.status === "queued") return res.status(409).json({ error: "videos are being made, wait until done" });
     if (!Buffer.isBuffer(req.body) || req.body.length < 500) return res.status(400).json({ error: "recording is empty" });
     const dir = batchDir(meta.id), raw = path.join(dir, `rec-${n}-${sc}.upload`), wav = path.join(dir, `rec-${n}-${sc}.wav`);
@@ -182,7 +189,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
 
   app.delete("/api/batches/:id/items/:n/scenes/:s/audio", async (req, res) => {
     const meta = await loadBatch(req.params.id), n = Number(req.params.n), sc = Number(req.params.s);
-    if (!meta || !meta.items[n] || !(sc >= 0 && sc < 5)) return res.status(404).json({ error: "not found" });
+    if (!meta || !meta.items[n] || !(Number.isInteger(sc) && sc >= 0 && sc < meta.items[n].script.length)) return res.status(404).json({ error: "not found" });
     await fs.rm(path.join(batchDir(meta.id), `rec-${n}-${sc}.wav`), { force: true });
     meta.items[n].recorded[sc] = false; await writeJson(metaFile(meta.id), meta);
     res.json({ ok: true });
@@ -197,6 +204,28 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     meta.status = "queued"; meta.progress = "Waiting"; await writeJson(metaFile(meta.id), meta);
     queue = queue.then(() => renderAll(meta, c).catch(async (err) => { meta.status = "failed"; meta.error = String(err.message || err).slice(0, 300); await writeJson(metaFile(meta.id), meta); })).catch(() => {});
     res.status(202).json({ ok: true });
+  });
+
+  // B-roll library: the client's own clips or pictures (European scenes, characters, classroom), used behind the text.
+  app.get("/api/clients/:id/broll", async (req, res) => {
+    if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(404).json({ error: "not found" });
+    res.json(await listLibrary(dataDir, req.params.id));
+  });
+  app.post("/api/clients/:id/broll", express.raw({ type: () => true, limit: "200mb" }), async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    if (!Buffer.isBuffer(req.body) || req.body.length < 1000) return res.status(400).json({ error: "empty file" });
+    const type = String(req.get("content-type") || "");
+    if (!/^(video|image)\//.test(type)) return res.status(400).json({ error: "upload a video or a picture" });
+    const tmp = path.join(os.tmpdir(), `broll-${id()}`);
+    await fs.writeFile(tmp, req.body);
+    try { res.status(201).json(await addToLibrary(dataDir, c.id, tmp, String(req.query.tag || "clip"), { image: type.startsWith("image/") })); }
+    catch { res.status(400).json({ error: "could not read this file" }); }
+    finally { await fs.rm(tmp, { force: true }); }
+  });
+  app.delete("/api/clients/:id/broll/:name", async (req, res) => {
+    if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(404).json({ error: "not found" });
+    res.json({ ok: await removeFromLibrary(dataDir, req.params.id, req.params.name) });
   });
 
   app.whenIdle = () => queue;

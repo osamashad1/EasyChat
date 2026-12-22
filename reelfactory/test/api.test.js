@@ -33,13 +33,15 @@ test("client → batch → files", async () => {
   assert.equal(c.json.brand.primary, "#123456");
   assert.equal(c.json.brand.accent, "#ffce00"); // bad colour replaced
   assert.equal(c.json.brand.logo, ""); // SVG refused
-  const b = await api("POST", `/api/clients/${c.json.id}/batches`, { topic: "daily life", count: 7, start: "2027-01-01" });
+  const b = await api("POST", `/api/clients/${c.json.id}/batches`, { topic: "daily life", count: 7, start: "2027-01-01", series: "30 দিনে জার্মান", seriesStart: 5, background: "animated" });
   assert.equal(b.status, 202);
   await app.whenIdle();
   const m = await api("GET", `/api/batches/${b.json.id}`);
   assert.equal(m.json.status, "done", m.json.error);
   assert.equal(m.json.items.length, 7);
   assert.equal(m.json.items[6].date, "2027-01-07");
+  assert.match(m.json.items[0].caption, /^30 দিনে জার্মান · Day 5\n/);
+  assert.equal(m.json.background, "animated");
   assert.equal(new Set(m.json.items.map((x) => x.name)).size, 7);
   const zip = await fetch(`${base}/files/${b.json.id}/reels.zip?t=tok-123`);
   assert.equal(zip.status, 200);
@@ -58,7 +60,7 @@ test("own voice: script first, upload recordings, then render", async () => {
   let m = (await api("GET", `/api/batches/${b.json.id}`)).json;
   assert.equal(m.status, "script");
   assert.equal(m.items.length, 2);
-  assert.equal(m.items[0].script.length, 5);
+  assert.equal(m.items[0].script.length, 6);
   assert.deepEqual(m.items[0].script[1], [["en", "significant"], ["en", "significant"]]);
   // a 1.5 s tone stands in for a voice recording (webm in the browser; any format ffmpeg reads)
   const wav = path.join(dir, "tone.wav");
@@ -70,11 +72,29 @@ test("own voice: script first, upload recordings, then render", async () => {
   assert.equal(empty.status, 400);
   assert.equal((await fetch(`${base}/api/batches/${b.json.id}/items/9/scenes/1/audio`, { method: "POST", headers: { "x-admin-token": "tok-123" }, body: "x" })).status, 404);
   m = (await api("GET", `/api/batches/${b.json.id}`)).json;
-  assert.deepEqual(m.items[0].recorded, [false, true, false, false, false]);
+  assert.deepEqual(m.items[0].recorded, [false, true, false, false, false, false]);
   assert.equal((await fetch(`${base}/files/${b.json.id}/rec-0-1.wav?t=tok-123`)).status, 200);
   assert.equal((await api("POST", `/api/batches/${b.json.id}/render`)).status, 202);
   await app.whenIdle();
   m = (await api("GET", `/api/batches/${b.json.id}`)).json;
   assert.equal(m.status, "done", m.error);
   assert.ok(m.items.every((x) => x.rendered));
+});
+
+test("background library upload, list, delete", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const c = await api("POST", "/api/clients", { name: "Lib Test" });
+  const png = path.join(dir, "scene.png");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x3366aa:s=800x600", "-frames:v", "1", png]);
+  const bad = await fetch(`${base}/api/clients/${c.json.id}/broll`, { method: "POST", headers: { "content-type": "text/plain", "x-admin-token": "tok-123" }, body: "x".repeat(2000) });
+  assert.equal(bad.status, 400);
+  const up = await fetch(`${base}/api/clients/${c.json.id}/broll?tag=Berlin street`, { method: "POST", headers: { "content-type": "image/png", "x-admin-token": "tok-123" }, body: await fs.readFile(png) });
+  assert.equal(up.status, 201, await up.clone().text());
+  const item = await up.json();
+  assert.match(item.name, /^berlin-street-[a-f0-9]{8}\.mp4$/);
+  const lib = await api("GET", `/api/clients/${c.json.id}/broll`);
+  assert.equal(lib.json.length, 1);
+  assert.equal((await api("DELETE", `/api/clients/${c.json.id}/broll/${item.name}`)).json.ok, true);
+  assert.equal((await api("DELETE", `/api/clients/${c.json.id}/broll/..%2Fx`)).json.ok, false);
+  assert.equal((await api("GET", `/api/clients/${c.json.id}/broll`)).json.length, 0);
 });

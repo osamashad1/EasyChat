@@ -133,11 +133,19 @@ function showClient() {
     <div class="r2"><div><label for="b-topic">Topic (AI picks the words)</label><input id="b-topic" value="${esc(c.topics)}"></div><div><label for="b-count">How many reels</label><select id="b-count">${[7, 14, 30].map((n) => `<option>${n}</option>`).join("")}</select></div></div>
     <label for="b-words">Or exact words, one per line (overrides topic)</label><textarea id="b-words" placeholder="Termin&#10;Miete&#10;Krankenkasse"></textarea>
     <div class="r2"><div><label for="b-start">First post date</label><input id="b-start" type="date" value="${new Date().toISOString().slice(0, 10)}"></div><div><label for="b-time">Post time</label><input id="b-time" type="time" value="19:00"></div></div>
+    <div class="r2"><div><label for="b-series">Series name (shows "Day N", builds a habit)</label><input id="b-series" placeholder="30 দিনে জার্মান"></div><div><label for="b-sstart">Start at day</label><input id="b-sstart" type="number" min="1" value="1"></div></div>
+    <label for="b-bg">Background</label><select id="b-bg">
+      <option value="auto">Auto: your pictures/clips → stock video (Pexels key) → animated</option>
+      <option value="library">Only my pictures/clips</option><option value="stock">Stock video (Pexels)</option><option value="animated">Animated brand colours</option></select>
     <label for="b-voice">Voice</label><select id="b-voice">
       <option value="own">My own voice: AI writes the script, I record it here</option>
       <option value="ai" ${provider === "none" ? "disabled" : ""}>AI voice${provider === "espeak" ? " (test voice, robotic: add an Azure key for natural Bangla)" : provider === "none" ? " (not set up)" : ` (${esc(provider)})`}</option>
       <option value="none">No voice</option></select>
     <div class="bar"><button class="btn" id="go">Make reels</button><span class="note">AI writes the scripts first. With your own voice, you then record each part below.</span><span class="err" id="bErr"></span></div>
+    <h2 style="margin-top:22px">Background library</h2>
+    <p class="note">Upload the client's own clips (classroom, students, city) or pictures, e.g. illustrated European street scenes and your story characters. Pictures get slow camera motion. Tag them with words like "office", "bakery", "train" so the AI matches them to each reel.</p>
+    <div class="r2"><div><label for="l-file">Video or picture</label><input id="l-file" type="file" accept="video/*,image/png,image/jpeg,image/webp"></div><div><label for="l-tag">Tag words</label><input id="l-tag" placeholder="office appointment"></div></div>
+    <div class="bar"><button class="btn ghost" id="l-up">Upload</button><span class="note" id="l-st"></span></div><div id="lib" class="note" style="margin-top:8px"></div>
     <h2 style="margin-top:22px">Batches</h2><div id="batches"></div>` : ""}`;
   ["f-name", "f-primary", "f-secondary", "f-accent", "f-contact", "f-pack"].forEach((i) => $("#" + i).addEventListener("input", preview));
   $("#f-logo").onchange = () => {
@@ -157,15 +165,31 @@ function showClient() {
       const words = $("#b-words").value.split("\n").map((w) => w.trim()).filter(Boolean);
       const topic = $("#b-topic").value.trim();
       if (!words.length && !topic) { $("#bErr").textContent = "Give a topic or some words."; return; }
-      try { await api("POST", `/api/clients/${c.id}/batches`, { words, topic, count: Number($("#b-count").value), start: $("#b-start").value, time: $("#b-time").value, voice: $("#b-voice").value }); loadBatches(); }
+      try { await api("POST", `/api/clients/${c.id}/batches`, { words, topic, count: Number($("#b-count").value), start: $("#b-start").value, time: $("#b-time").value, voice: $("#b-voice").value, background: $("#b-bg").value, series: $("#b-series").value.trim(), seriesStart: Number($("#b-sstart").value) || 1 }); loadBatches(); }
       catch (e) { $("#bErr").textContent = e.message; }
     };
-    loadBatches();
+    loadBatches(); loadLib();
+    $("#l-up").onclick = async () => {
+      const f = $("#l-file").files?.[0]; if (!f) return;
+      $("#l-st").textContent = "Uploading and preparing…";
+      try {
+        const r = await fetch(`/api/clients/${c.id}/broll?tag=${encodeURIComponent($("#l-tag").value || "clip")}`, { method: "POST", headers: { "content-type": f.type || "application/octet-stream", "x-admin-token": token }, body: f });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || "Upload failed");
+        $("#l-st").textContent = "Added."; $("#l-file").value = ""; loadLib();
+      } catch (e) { $("#l-st").textContent = e.message; }
+    };
   }
   preview();
 }
 
-const SCENES = ["1 · Intro", "2 · The word (say it twice)", "3 · Meaning", "4 · Example + translation", "5 · Tip"];
+async function loadLib() {
+  if (!cur?.id) return;
+  const lib = await api("GET", `/api/clients/${cur.id}/broll`);
+  $("#lib").innerHTML = lib.length ? lib.map((x) => `<span style="display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:20px;padding:4px 10px;margin:3px">${esc(x.tag)} <button class="btn ghost" style="min-height:28px;padding:0 8px" data-dl="${esc(x.name)}">×</button></span>`).join("") : "No pictures or clips yet: reels use stock video (if set up) or animated colours.";
+  $("#lib").querySelectorAll("[data-dl]").forEach((b) => (b.onclick = async () => { await api("DELETE", `/api/clients/${cur.id}/broll/${encodeURIComponent(b.dataset.dl)}`); loadLib(); }));
+}
+const SCENES = ["1 · Hook (say it with energy!)", "2 · The word (say it twice)", "3 · Meaning (the reveal)", "4 · Real-life scenario (both lines, then Bangla)", "5 · Bonus tip", "6 · Question to viewers"];
 let batches = [];
 async function loadBatches() {
   if (!cur?.id || rec) return; // never redraw in the middle of a recording

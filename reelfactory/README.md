@@ -1,4 +1,14 @@
-# ReelFactory
+# ReelDesk (ReelFactory)
+
+**ReelDesk** is the web app: add a client (coaching centre, agency or your own page) with logo, colours and contact line, pick what the reels teach (German or IELTS English for Bangladeshi learners), and make 7, 14 or 30 reels at once. You get a ZIP of MP4s with captions and a posting calendar (CSV).
+
+```bash
+cd reelfactory && npm install
+ADMIN_TOKEN=choose-a-password npm run start:demo   # http://localhost:3200, sample words
+ADMIN_TOKEN=... ANTHROPIC_API_KEY=... npm start   # real AI
+```
+
+The command-line tool below makes single reels without the web app.
 
 Turns a list of German words (or a topic) into ready-to-post vertical reels for Bangladeshi learners: 1080×1920 MP4, about 14 seconds, plus a Bangla/English caption with hashtags.
 

@@ -8,3 +8,5 @@ __pycache__/
 job-agent/**/cv.md
 job-agent/**/agent-profile.yml
 job-results/
+reelfactory/data/
+reelfactory/out/

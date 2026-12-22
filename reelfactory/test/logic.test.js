@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseArgs, slug } from "../src/cli.js";
 import { scenes } from "../src/render.js";
-import { DEMO } from "../src/content.js";
+import { PACKS } from "../src/packs.js";
+const DEMO = PACKS.de.demo;
 
 test("arguments", () => {
   assert.deepEqual(parseArgs(["--words", "Termin, Danke ,"]).words, ["Termin", "Danke"]);

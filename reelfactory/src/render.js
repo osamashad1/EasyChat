@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { packOf } from "./packs.js";
 
 const run = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -15,18 +16,33 @@ const font = (pkg, file) => pathToFileURL(path.join(here, "..", "node_modules", 
 const W = 1080, H = 1920, FADE = 0.4;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// [seconds on screen, html body]
-export function scenes(c, brand = "Deutsch Shikhi") {
-  return [
-    [2.2, `<div class="tag">আজকের জার্মান শব্দ</div><div class="small">German word of the day</div><div class="brand">${esc(brand)}</div>`],
-    [3.2, `<div class="part">${esc(c.part)}</div><div class="word">${esc(c.word)}</div><div class="pron">উচ্চারণ: ${esc(c.pron_bn)}</div>`],
-    [3.0, `<div class="word sm">${esc(c.word)}</div><div class="mean">${esc(c.meaning_bn)}</div><div class="small">${esc(c.meaning_en)}</div>`],
-    [4.4, `<div class="label">উদাহরণ · Example</div><div class="ex">${esc(c.example_de)}</div><div class="exbn">${esc(c.example_bn)}</div><div class="small">${esc(c.example_en)}</div>`],
-    [3.2, `<div class="label">টিপস</div><div class="tip">${esc(c.tip_bn)}</div><div class="cta">Follow · প্রতিদিন একটি নতুন শব্দ</div>`],
-  ];
+// Client branding. Everything is checked, because it ends up inside HTML.
+const HEX = /^#[0-9a-f]{6}$/i;
+export function cleanBrand(b = {}) {
+  const pick = (v, d) => (HEX.test(String(v || "")) ? v : d);
+  const logo = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(b.logo || "")) && b.logo.length < 1_500_000 ? b.logo : "";
+  return {
+    name: String(b.name || "Deutsch Shikhi").slice(0, 60),
+    primary: pick(b.primary, "#0b5d3b"), secondary: pick(b.secondary, "#111827"), accent: pick(b.accent, "#ffce00"),
+    contact: String(b.contact || "").slice(0, 70), cta: String(b.cta || "Follow · প্রতিদিন একটি নতুন শব্দ").slice(0, 60), logo,
+  };
 }
 
-function page(body, i) {
+// [seconds on screen, html body]
+export function scenes(c, brandIn = {}, pack = packOf("de")) {
+  const b = cleanBrand(typeof brandIn === "string" ? { name: brandIn } : brandIn);
+  const mark = b.logo ? `<img class="logo" src="${b.logo}" alt="">` : "";
+  const foot = `<div class="brand">${esc(b.name)}${b.contact ? ` · ${esc(b.contact)}` : ""}</div>`;
+  return [
+    [2.2, `${mark}<div class="tag">${esc(pack.hook[0])}</div><div class="small">${esc(pack.hook[1])}</div>${foot}`],
+    [3.2, `${mark}<div class="part">${esc(c.part)}</div><div class="word">${esc(c.word)}</div><div class="pron">উচ্চারণ: ${esc(c.pron_bn)}</div>${foot}`],
+    [3.0, `${mark}<div class="word sm">${esc(c.word)}</div><div class="mean">${esc(c.meaning_bn)}</div><div class="small">${esc(c.meaning_en)}</div>${foot}`],
+    [4.4, `${mark}<div class="label">উদাহরণ · Example</div><div class="ex">${esc(c.example ?? c.example_de)}</div><div class="exbn">${esc(c.example_bn)}</div>${c.example_en ? `<div class="small">${esc(c.example_en)}</div>` : ""}${foot}`],
+    [3.2, `${mark}<div class="label">টিপস</div><div class="tip">${esc(c.tip_bn)}</div><div class="cta">${esc(b.cta)}</div>`],
+  ].map(([d, html]) => [d, html, b]);
+}
+
+function page(body, i, b) {
   return `<!doctype html><meta charset="utf-8"><style>
 @font-face{font-family:Inter;font-weight:400;src:url(${font("inter", "inter-latin-400-normal.woff2")})}
 @font-face{font-family:Inter;font-weight:800;src:url(${font("inter", "inter-latin-800-normal.woff2")})}
@@ -34,35 +50,36 @@ function page(body, i) {
 @font-face{font-family:NotoBn;font-weight:700;src:url(${font("noto-sans-bengali", "noto-sans-bengali-bengali-700-normal.woff2")})}
 *{box-sizing:border-box;margin:0}
 html,body{width:${W}px;height:${H}px}
-body{background:${["#0b5d3b", "#111827", "#0b5d3b", "#111827", "#b3261e"][i % 5]};color:#fff;font-family:Inter,NotoBn,sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:120px 90px;gap:34px;position:relative;overflow:hidden}
-body::before{content:"";position:absolute;left:0;right:0;top:0;height:42px;background:linear-gradient(90deg,#000 0 33.3%,#dd0000 33.3% 66.6%,#ffce00 66.6%)}
-body::after{content:"";position:absolute;width:520px;height:520px;border-radius:50%;background:#f42a41;opacity:.14;right:-160px;bottom:-140px}
-.tag{font:700 92px/1.25 NotoBn,sans-serif}
-.brand{position:absolute;bottom:110px;font:800 40px Inter,sans-serif;opacity:.85}
-.word{font:800 132px/1.05 Inter,NotoBn,sans-serif;letter-spacing:-.02em;word-break:break-word}
-.word.sm{font-size:92px;opacity:.9}
-.part{font:400 40px Inter,sans-serif;opacity:.75;text-transform:uppercase;letter-spacing:.08em}
-.pron{font:700 66px/1.3 NotoBn,sans-serif;background:#ffce00;color:#111;padding:14px 34px;border-radius:18px}
-.mean{font:700 104px/1.25 NotoBn,sans-serif;color:#ffce00}
-.small{font:400 50px/1.3 Inter,NotoBn,sans-serif;opacity:.85}
-.label{font:700 48px NotoBn,Inter,sans-serif;opacity:.8}
-.ex{font:800 80px/1.2 Inter,sans-serif}
-.exbn{font:700 64px/1.35 NotoBn,sans-serif;color:#ffce00}
-.tip{font:700 76px/1.4 NotoBn,sans-serif}
-.cta{position:absolute;bottom:120px;font:700 46px NotoBn,Inter,sans-serif;background:#fff;color:#111;padding:18px 36px;border-radius:40px}
+body{background:${i === 4 ? b.secondary : i % 2 ? b.secondary : b.primary};color:#fff;font-family:Inter,NotoBn,sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:200px 90px;gap:34px;position:relative;overflow:hidden}
+body::before{content:"";position:absolute;left:0;right:0;top:0;height:30px;background:${b.accent}}
+body::after{content:"";position:absolute;width:560px;height:560px;border-radius:50%;background:${b.accent};opacity:.12;right:-170px;bottom:-150px}
+.logo{position:absolute;top:90px;left:50%;transform:translateX(-50%);max-height:150px;max-width:420px;object-fit:contain;background:#fff;border-radius:22px;padding:14px 22px}
+.tag{font:700 96px/1.25 NotoBn,sans-serif}
+.brand{position:absolute;bottom:100px;left:60px;right:60px;font:800 40px/1.3 Inter,NotoBn,sans-serif;opacity:.9}
+.word{font:800 140px/1.05 Inter,NotoBn,sans-serif;letter-spacing:-.02em;word-break:break-word}
+.word.sm{font-size:96px;opacity:.9}
+.part{font:400 42px Inter,sans-serif;opacity:.75;text-transform:uppercase;letter-spacing:.08em}
+.pron{font:700 70px/1.3 NotoBn,sans-serif;background:${b.accent};color:#111;padding:16px 36px;border-radius:18px}
+.mean{font:700 112px/1.25 NotoBn,sans-serif;color:${b.accent}}
+.small{font:400 54px/1.3 Inter,NotoBn,sans-serif;opacity:.88}
+.label{font:700 52px NotoBn,Inter,sans-serif;opacity:.85}
+.ex{font:800 84px/1.2 Inter,sans-serif}
+.exbn{font:700 68px/1.35 NotoBn,sans-serif;color:${b.accent}}
+.tip{font:700 80px/1.4 NotoBn,sans-serif}
+.cta{position:absolute;bottom:110px;font:700 48px NotoBn,Inter,sans-serif;background:#fff;color:#111;padding:20px 40px;border-radius:44px;max-width:90%}
 </style><body>${body}</body>`;
 }
 
-export async function renderReel(card, outFile, { brand, music, workDir } = {}) {
+export async function renderReel(card, outFile, { brand, music, workDir, pack } = {}) {
   const { chromium } = require("playwright");
   const dir = workDir || (await fs.mkdtemp(path.join(path.dirname(outFile), ".frames-")));
-  const list = scenes(card, brand);
+  const list = scenes(card, brand, pack || packOf("de"));
   const browser = await chromium.launch();
   try {
     const p = await browser.newPage({ viewport: { width: W, height: H } });
-    for (const [i, [, body]] of list.entries()) {
+    for (const [i, [, body, b]] of list.entries()) {
       const html = path.join(dir, `s${i}.html`);
-      await fs.writeFile(html, page(body, i));
+      await fs.writeFile(html, page(body, i, b));
       await p.goto(pathToFileURL(html).href);
       await p.evaluate(() => document.fonts.ready);
       await p.screenshot({ path: path.join(dir, `s${i}.png`) });

@@ -10,3 +10,5 @@ job-agent/**/agent-profile.yml
 job-results/
 reelfactory/data/
 reelfactory/out/
+reelfactory/demo-site/samples/reels.zip
+.netlify

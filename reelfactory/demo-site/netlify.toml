@@ -1,0 +1,8 @@
+[build]
+  publish = "."
+
+# All demo batches show the same 3 sample reels.
+[[redirects]]
+  from = "/files/:batch/:name"
+  to = "/samples/:name"
+  status = 200

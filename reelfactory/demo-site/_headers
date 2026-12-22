@@ -1,0 +1,5 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+/samples/*
+  Cache-Control: public, max-age=86400

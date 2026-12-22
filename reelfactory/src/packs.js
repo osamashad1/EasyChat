@@ -2,6 +2,7 @@
 export const PACKS = {
   de: {
     label: "German for Bangladeshis (A1–B1)",
+    voiceLang: "de",
     hook: ["আজকের জার্মান শব্দ", "German word of the day"],
     system: `You write short "German word of the day" reels for Bangladeshis learning German (A1-B1), many planning to study or work in Germany.
 Be correct: articles der/die/das for nouns, spelling with ä ö ü ß, natural everyday examples (max 9 words). Tips must be general and true; never invent laws, fees or deadlines.`,
@@ -13,6 +14,7 @@ Be correct: articles der/die/das for nouns, spelling with ä ö ü ß, natural e
   },
   en: {
     label: "English / IELTS vocabulary for Bangladeshis",
+    voiceLang: "en",
     hook: ["আজকের ইংরেজি শব্দ", "IELTS word of the day"],
     system: `You write short "English word of the day" reels for Bangladeshi students preparing for IELTS or improving spoken English (B1-C1).
 Pick words that are useful in IELTS speaking and writing. Give a simple English meaning, a natural example sentence (max 12 words) and a short Bangla tip on how to use it. Never promise band scores.`,

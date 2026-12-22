@@ -7,6 +7,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { packOf } from "./packs.js";
+import { narration, sceneAudio, voiceProvider } from "./voice.js";
 
 const run = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -70,7 +71,7 @@ body::after{content:"";position:absolute;width:560px;height:560px;border-radius:
 </style><body>${body}</body>`;
 }
 
-export async function renderReel(card, outFile, { brand, music, workDir, pack } = {}) {
+export async function renderReel(card, outFile, { brand, music, workDir, pack, voice = true, audioFiles = null } = {}) {
   const { chromium } = require("playwright");
   const dir = workDir || (await fs.mkdtemp(path.join(path.dirname(outFile), ".frames-")));
   const list = scenes(card, brand, pack || packOf("de"));
@@ -86,11 +87,27 @@ export async function renderReel(card, outFile, { brand, music, workDir, pack } 
     }
   } finally { await browser.close(); }
 
+  // Voice: speak each scene's lines, then stretch scenes so nobody is cut off mid-sentence.
+  const pk = pack || packOf("de");
+  const audio = [];
+  if (Array.isArray(audioFiles)) {
+    // The owner's own recordings, one per scene (null = silent scene).
+    audioFiles.slice(0, list.length).forEach((a, i) => {
+      audio[i] = a || null;
+      if (a) list[i][0] = Math.max(list[i][0], a.seconds + 0.5 + (i < list.length - 1 ? FADE : 0));
+    });
+  } else if (voice && voiceProvider() !== "none") {
+    for (const [i, lines] of narration(card, pk).entries()) {
+      const a = await sceneAudio(lines, path.join(dir, `a${i}.wav`));
+      audio.push(a);
+      if (a) list[i][0] = Math.max(list[i][0], a.seconds + 0.5 + (i < list.length - 1 ? FADE : 0));
+    }
+  }
+
   // Join scenes with crossfades; a slow zoom keeps it from looking static.
   const args = ["-y"];
   list.forEach((_, i) => args.push("-i", path.join(dir, `s${i}.png`))); // one still per scene; zoompan makes the frames
   const total = list.reduce((t, [d]) => t + d, 0) - FADE * (list.length - 1);
-  if (music) args.push("-i", music); else args.push("-f", "lavfi", "-t", String(total), "-i", "anullsrc=r=44100:cl=stereo");
   const f = [];
   list.forEach(([d], i) => f.push(`[${i}:v]scale=${Math.round(W * 1.06)}:-2,zoompan=z='min(zoom+0.0006,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${Math.ceil(d * 30)}:s=${W}x${H}:fps=30,setsar=1,format=yuv420p[v${i}]`));
   let last = "v0", offset = 0;
@@ -99,10 +116,19 @@ export async function renderReel(card, outFile, { brand, music, workDir, pack } 
     f.push(`[${last}][v${i}]xfade=transition=fade:duration=${FADE}:offset=${offset.toFixed(2)}[x${i}]`);
     last = `x${i}`;
   }
-  const a = list.length;
-  args.push("-filter_complex", f.join(";"), "-map", `[${last}]`, "-map", `${a}:a`, "-t", total.toFixed(2),
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", outFile);
+  // Sound: each scene's voice padded to exactly the time that scene is on screen, so speech stays in sync.
+  let input = list.length;
+  const segs = list.map(([d], i) => (i < list.length - 1 ? d - FADE : d));
+  segs.forEach((seg, i) => {
+    if (audio[i]) { args.push("-i", audio[i].file); f.push(`[${input++}:a]aresample=24000,aformat=channel_layouts=mono,apad,atrim=0:${seg.toFixed(3)}[n${i}]`); }
+    else f.push(`anullsrc=r=24000:cl=mono,atrim=0:${seg.toFixed(3)}[n${i}]`);
+  });
+  f.push(`${segs.map((_, i) => `[n${i}]`).join("")}concat=n=${segs.length}:v=0:a=1[narr]`);
+  if (music) { args.push("-i", music); f.push(`[${input++}:a]aresample=24000,aformat=channel_layouts=mono,volume=${audio.some(Boolean) ? 0.12 : 0.6}[bed]`, `[narr][bed]amix=inputs=2:duration=first:normalize=0[aout]`); }
+  else f.push(`[narr]anull[aout]`);
+  args.push("-filter_complex", f.join(";"), "-map", `[${last}]`, "-map", "[aout]", "-t", total.toFixed(2),
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", outFile);
   await run("ffmpeg", args, { maxBuffer: 1 << 24 });
   if (!workDir) await fs.rm(dir, { recursive: true, force: true });
-  return { file: outFile, seconds: Number(total.toFixed(1)) };
+  return { file: outFile, seconds: Number(total.toFixed(1)), voiced: audio.some(Boolean) };
 }

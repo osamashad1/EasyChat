@@ -47,5 +47,34 @@ test("client → batch → files", async () => {
   assert.match(cal, /"2027-01-01","19:00"/);
   assert.equal((await fetch(`${base}/files/${b.json.id}/..%2Fclients.json?t=tok-123`)).status, 404);
   const list = await api("GET", "/api/clients");
-  assert.equal(list.json[0].used.length, 7);
+  assert.deepEqual(list.json[0].used, ["der Termin", "die Kündigung", "Danke schön"]); // remembered once each
+});
+
+test("own voice: script first, upload recordings, then render", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const c = await api("POST", "/api/clients", { name: "My Page", pack: "en" });
+  const b = await api("POST", `/api/clients/${c.json.id}/batches`, { words: ["significant", "nevertheless"], voice: "own" });
+  await app.whenIdle();
+  let m = (await api("GET", `/api/batches/${b.json.id}`)).json;
+  assert.equal(m.status, "script");
+  assert.equal(m.items.length, 2);
+  assert.equal(m.items[0].script.length, 5);
+  assert.deepEqual(m.items[0].script[1], [["en", "significant"], ["en", "significant"]]);
+  // a 1.5 s tone stands in for a voice recording (webm in the browser; any format ffmpeg reads)
+  const wav = path.join(dir, "tone.wav");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=300:duration=1.5", wav]);
+  const up = await fetch(`${base}/api/batches/${b.json.id}/items/0/scenes/1/audio`, { method: "POST", headers: { "content-type": "audio/wav", "x-admin-token": "tok-123" }, body: await fs.readFile(wav) });
+  assert.equal(up.status, 200, await up.clone().text());
+  assert.ok((await up.json()).seconds > 1);
+  const empty = await fetch(`${base}/api/batches/${b.json.id}/items/0/scenes/2/audio`, { method: "POST", headers: { "content-type": "audio/webm", "x-admin-token": "tok-123" }, body: Buffer.alloc(10) });
+  assert.equal(empty.status, 400);
+  assert.equal((await fetch(`${base}/api/batches/${b.json.id}/items/9/scenes/1/audio`, { method: "POST", headers: { "x-admin-token": "tok-123" }, body: "x" })).status, 404);
+  m = (await api("GET", `/api/batches/${b.json.id}`)).json;
+  assert.deepEqual(m.items[0].recorded, [false, true, false, false, false]);
+  assert.equal((await fetch(`${base}/files/${b.json.id}/rec-0-1.wav?t=tok-123`)).status, 200);
+  assert.equal((await api("POST", `/api/batches/${b.json.id}/render`)).status, 202);
+  await app.whenIdle();
+  m = (await api("GET", `/api/batches/${b.json.id}`)).json;
+  assert.equal(m.status, "done", m.error);
+  assert.ok(m.items.every((x) => x.rendered));
 });

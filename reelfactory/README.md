@@ -8,6 +8,8 @@ ADMIN_TOKEN=choose-a-password npm run start:demo   # http://localhost:3200, samp
 ADMIN_TOKEN=... ANTHROPIC_API_KEY=... npm start   # real AI
 ```
 
+**Voice:** each batch can use your own voice (the AI writes the script; you record each part in the dashboard's recording studio), an AI voice (Azure or Google Text-to-Speech; espeak-ng as a robotic offline test voice), or no voice. Step-by-step guide: [WORKFLOW.md](WORKFLOW.md).
+
 The command-line tool below makes single reels without the web app.
 
 Turns a list of German words (or a topic) into ready-to-post vertical reels for Bangladeshi learners: 1080×1920 MP4, about 14 seconds, plus a Bangla/English caption with hashtags.

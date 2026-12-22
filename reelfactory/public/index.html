@@ -45,6 +45,21 @@ textarea{min-height:64px}
 .prog div{height:100%;background:var(--green)}
 .err{color:var(--red);font-size:14px}
 .note{font-size:13px;color:var(--mute)}
+.studio{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;background:var(--bg)}
+.studio h3{margin:0 0 8px;font-size:17px}
+.scene{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:12px;border-radius:8px;border:2px solid transparent;margin-top:8px;background:var(--paper)}
+.scene.next{border-color:var(--blue)}
+.scene .lbl{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.scene .say{font-size:22px;line-height:1.45;margin-top:4px}
+.scene .say>span{display:block}
+.scene .lang{display:inline-block;font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:8px;vertical-align:middle;color:var(--mute)}
+.scene .ctl{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.scene audio{width:220px;max-width:100%;height:34px}
+.rec{background:var(--red);border-color:var(--red)}
+.rec.on{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.done{color:var(--green);font-weight:700;font-size:13px}
+@media(max-width:700px){.scene{grid-template-columns:minmax(0,1fr)}.scene .ctl{align-items:flex-start}}
 @media(max-width:860px){.layout,.two{grid-template-columns:minmax(0,1fr)}.phone{margin:0 auto}}
 </style>
 </head>
@@ -67,7 +82,7 @@ textarea{min-height:64px}
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let token = ""; try { token = sessionStorage.getItem("reeldesk") || ""; } catch {}
-let packs = {}, clients = [], cur = null, timer = null;
+let packs = {}, clients = [], cur = null, timer = null, provider = "none", rec = null;
 
 async function api(method, url, body) {
   const r = await fetch(url, { method, headers: { "content-type": "application/json", "x-admin-token": token }, body: body ? JSON.stringify(body) : undefined });
@@ -81,7 +96,7 @@ $("#tokBtn").onclick = () => { token = $("#tok").value.trim(); try { sessionStor
 
 async function boot() {
   if (!token) return showLogin();
-  try { const s = await api("GET", "/api/status"); packs = s.packs; $("#demo").hidden = !s.demo; $("#login").hidden = true; $("#app").hidden = false; await loadClients(); }
+  try { const s = await api("GET", "/api/status"); packs = s.packs; provider = s.voiceProvider; $("#demo").hidden = !s.demo; $("#login").hidden = true; $("#app").hidden = false; await loadClients(); }
   catch (e) { if (e.message !== "401") showLogin(e.message); }
 }
 async function loadClients() {
@@ -118,7 +133,11 @@ function showClient() {
     <div class="r2"><div><label for="b-topic">Topic (AI picks the words)</label><input id="b-topic" value="${esc(c.topics)}"></div><div><label for="b-count">How many reels</label><select id="b-count">${[7, 14, 30].map((n) => `<option>${n}</option>`).join("")}</select></div></div>
     <label for="b-words">Or exact words, one per line (overrides topic)</label><textarea id="b-words" placeholder="Termin&#10;Miete&#10;Krankenkasse"></textarea>
     <div class="r2"><div><label for="b-start">First post date</label><input id="b-start" type="date" value="${new Date().toISOString().slice(0, 10)}"></div><div><label for="b-time">Post time</label><input id="b-time" type="time" value="19:00"></div></div>
-    <div class="bar"><button class="btn" id="go">Make reels</button><span class="note">About 10 seconds per reel.</span><span class="err" id="bErr"></span></div>
+    <label for="b-voice">Voice</label><select id="b-voice">
+      <option value="own">My own voice: AI writes the script, I record it here</option>
+      <option value="ai" ${provider === "none" ? "disabled" : ""}>AI voice${provider === "espeak" ? " (test voice, robotic: add an Azure key for natural Bangla)" : provider === "none" ? " (not set up)" : ` (${esc(provider)})`}</option>
+      <option value="none">No voice</option></select>
+    <div class="bar"><button class="btn" id="go">Make reels</button><span class="note">AI writes the scripts first. With your own voice, you then record each part below.</span><span class="err" id="bErr"></span></div>
     <h2 style="margin-top:22px">Batches</h2><div id="batches"></div>` : ""}`;
   ["f-name", "f-primary", "f-secondary", "f-accent", "f-contact", "f-pack"].forEach((i) => $("#" + i).addEventListener("input", preview));
   $("#f-logo").onchange = () => {
@@ -138,7 +157,7 @@ function showClient() {
       const words = $("#b-words").value.split("\n").map((w) => w.trim()).filter(Boolean);
       const topic = $("#b-topic").value.trim();
       if (!words.length && !topic) { $("#bErr").textContent = "Give a topic or some words."; return; }
-      try { await api("POST", `/api/clients/${c.id}/batches`, { words, topic, count: Number($("#b-count").value), start: $("#b-start").value, time: $("#b-time").value }); loadBatches(); }
+      try { await api("POST", `/api/clients/${c.id}/batches`, { words, topic, count: Number($("#b-count").value), start: $("#b-start").value, time: $("#b-time").value, voice: $("#b-voice").value }); loadBatches(); }
       catch (e) { $("#bErr").textContent = e.message; }
     };
     loadBatches();
@@ -146,17 +165,84 @@ function showClient() {
   preview();
 }
 
+const SCENES = ["1 · Intro", "2 · The word (say it twice)", "3 · Meaning", "4 · Example + translation", "5 · Tip"];
+let batches = [];
 async function loadBatches() {
-  if (!cur?.id) return;
-  const list = await api("GET", `/api/clients/${cur.id}/batches`);
+  if (!cur?.id || rec) return; // never redraw in the middle of a recording
+  batches = await api("GET", `/api/clients/${cur.id}/batches`);
   const t = encodeURIComponent(token), f = (b, n) => `/files/${b.id}/${n}?t=${t}`;
-  $("#batches").innerHTML = list.map((b) => `<div class="batch"><b>${esc(b.created.slice(0, 16).replace("T", " "))}</b> · ${b.total} reels${b.demo ? " · demo" : ""} · ${esc(b.progress)}
-    <div class="prog"><div style="width:${b.total ? (b.done / b.total) * 100 : 0}%"></div></div>
+  $("#batches").innerHTML = batches.map((b) => {
+    const recCount = b.items.reduce((a, x) => a + (x.recorded || []).filter(Boolean).length, 0), recTotal = b.items.length * 5;
+    const voiceLbl = b.voice === "own" ? "your voice" : b.voice === "none" ? "no voice" : `AI voice (${esc(b.voiceProvider || "")})`;
+    return `<div class="batch" data-b="${esc(b.id)}"><b>${esc(b.created.slice(0, 16).replace("T", " "))}</b> · ${b.total} reels · ${voiceLbl}${b.demo ? " · demo words" : ""} · ${esc(b.progress)}
+    <div class="prog"><div style="width:${b.status === "script" ? (recCount / Math.max(1, recTotal)) * 100 : b.total ? (b.done / b.total) * 100 : 0}%"></div></div>
     ${b.error ? `<div class="err">${esc(b.error)}</div>` : ""}
-    ${b.status === "done" ? `<div class="bar"><a class="btn" href="${f(b, "reels.zip")}">Download all (ZIP)</a><a class="btn ghost" href="${f(b, "calendar.csv")}">Posting calendar (CSV)</a></div>` : ""}
-    <div class="grid">${b.items.map((x) => `<div><video src="${f(b, x.name + ".mp4")}" controls preload="metadata" playsinline></video><div class="cap"><b>${esc(x.word)}</b> · ${esc(x.date)}</div></div>`).join("")}</div></div>`).join("") || `<p class="note">No batches yet.</p>`;
+    ${b.voice === "own" && b.items.length && b.status !== "running" && b.status !== "queued" ? studio(b, recCount, recTotal) : ""}
+    ${b.status === "done" ? `<div class="bar"><a class="btn" href="${f(b, "reels.zip")}">Download all (ZIP)</a><a class="btn ghost" href="${f(b, "calendar.csv")}">Posting calendar (CSV)</a></div>
+    <div class="grid">${b.items.map((x) => `<div><video src="${f(b, x.name + ".mp4")}" controls preload="metadata" playsinline></video><div class="cap"><b>${esc(x.word)}</b> · ${esc(x.date)}</div></div>`).join("")}</div>` : ""}</div>`;
+  }).join("") || `<p class="note">No batches yet.</p>`;
+  markNext();
   clearTimeout(timer);
-  if (list.some((b) => b.status === "running" || b.status === "queued")) timer = setTimeout(loadBatches, 3000);
+  if (batches.some((b) => b.status === "running" || b.status === "queued")) timer = setTimeout(loadBatches, 3000);
+}
+
+function studio(b, done, total) {
+  const t = encodeURIComponent(token);
+  return `<div class="studio"><h3>Recording studio · ${done} of ${total} parts recorded</h3>
+    <p class="note">Read each part aloud. Tap <b>Record</b>, speak, tap <b>Stop</b>. Quiet room, phone close to your mouth. Press <b>R</b> to record the highlighted part. Parts you skip stay silent.</p>
+    ${b.items.map((it, n) => `<div style="margin-top:14px"><b>Reel ${n + 1}: ${esc(it.word)}</b> <span class="note">· ${esc(it.meaning)} · posts ${esc(it.date)}</span>
+      ${(it.script || []).map((lines, sc) => `<div class="scene" data-n="${n}" data-s="${sc}"><div><div class="lbl">${SCENES[sc]}</div><div class="say">${lines.map(([lang, text]) => `<span><span class="lang">${esc(lang.toUpperCase())}</span>${esc(text)}</span>`).join("")}</div></div>
+        <div class="ctl">${it.recorded?.[sc] ? `<span class="done">✓ Recorded</span><audio controls preload="none" src="/files/${b.id}/rec-${n}-${sc}.wav?t=${t}&v=${Date.now()}"></audio>` : ""}
+        <div class="bar" style="margin:0"><button class="btn rec" data-rec>${it.recorded?.[sc] ? "Record again" : "● Record"}</button>${it.recorded?.[sc] ? `<button class="btn ghost" data-del>Delete</button>` : ""}</div></div></div>`).join("")}</div>`).join("")}
+    <div class="bar"><button class="btn" data-render>${b.status === "script" ? "Make videos" : "Make videos again"}</button><span class="note">${total - done ? `${total - done} parts not recorded yet will be silent.` : "All parts recorded."}</span></div></div>`;
+}
+
+function markNext() {
+  document.querySelectorAll(".scene.next").forEach((e) => e.classList.remove("next"));
+  const nx = [...document.querySelectorAll(".scene")].find((e) => !e.querySelector(".done"));
+  if (nx) nx.classList.add("next");
+}
+
+document.addEventListener("click", async (e) => {
+  const r = e.target.closest("[data-rec]"), d = e.target.closest("[data-del]"), m = e.target.closest("[data-render]");
+  if (r) return toggleRec(r.closest(".scene"));
+  const bid = e.target.closest("[data-b]")?.dataset.b;
+  if (d) { const sc = d.closest(".scene"); await api("DELETE", `/api/batches/${bid}/items/${sc.dataset.n}/scenes/${sc.dataset.s}/audio`); return loadBatches(); }
+  if (m) { m.disabled = true; try { await api("POST", `/api/batches/${bid}/render`); } catch (err) { alertIn(m, err.message); } loadBatches(); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() !== "r" || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  const sc = rec ? rec.scene : document.querySelector(".scene.next");
+  if (sc) { e.preventDefault(); toggleRec(sc); }
+});
+function alertIn(el, msg) { const n = document.createElement("span"); n.className = "err"; n.textContent = msg; el.parentElement.append(n); }
+
+async function toggleRec(scene) {
+  const btn = scene.querySelector("[data-rec]");
+  if (rec) { if (rec.scene === scene) rec.mr.stop(); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return alertIn(btn, "This browser can't record. Use Chrome, Edge, Firefox or Safari.");
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch { return alertIn(btn, "Microphone blocked. Allow it in the browser's address bar."); }
+  const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((x) => MediaRecorder.isTypeSupported?.(x)) || "";
+  const mr = new MediaRecorder(stream, type ? { mimeType: type } : {}), chunks = [], started = Date.now();
+  rec = { mr, scene };
+  mr.ondataavailable = (ev) => ev.data.size && chunks.push(ev.data);
+  const tick = setInterval(() => { const s = Math.round((Date.now() - started) / 1000); btn.textContent = `■ Stop (${s}s)`; if (s >= 60) mr.stop(); }, 250);
+  mr.onstop = async () => {
+    clearInterval(tick); stream.getTracks().forEach((tr) => tr.stop());
+    btn.classList.remove("on"); btn.textContent = "Saving…"; btn.disabled = true;
+    const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+    const bid = scene.closest("[data-b]").dataset.b;
+    try {
+      const r = await fetch(`/api/batches/${bid}/items/${scene.dataset.n}/scenes/${scene.dataset.s}/audio`, { method: "POST", headers: { "content-type": blob.type || "application/octet-stream", "x-admin-token": token }, body: blob });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Upload failed");
+      rec = null; await loadBatches();
+      document.querySelector(".scene.next")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } catch (err) { rec = null; btn.disabled = false; btn.textContent = "● Record"; alertIn(btn, err.message); }
+  };
+  mr.start(250); btn.classList.add("on"); btn.textContent = "■ Stop (0s)";
 }
 boot();
 }

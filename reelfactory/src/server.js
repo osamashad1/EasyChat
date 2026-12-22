@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { writeCards, demoMode } from "./content.js";
 import { renderReel, cleanBrand } from "./render.js";
+import { narration, voiceProvider, duration } from "./voice.js";
 import { PACKS, packOf } from "./packs.js";
 import { slug } from "./cli.js";
 
@@ -33,7 +34,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   app.get("/files/:batch/:name", async (req, res) => {
     if (!ok(req.query.t)) return res.status(401).send("token required");
     const { batch, name } = req.params;
-    if (!/^[a-f0-9]{16}$/.test(batch) || !/^[a-z0-9-]+\.(mp4|txt|csv|zip)$/.test(name)) return res.status(404).send("not found");
+    if (!/^[a-f0-9]{16}$/.test(batch) || !/^[a-z0-9-]+\.(mp4|txt|csv|zip|wav)$/.test(name)) return res.status(404).send("not found");
     const f = path.join(batchDir(batch), name);
     if (!existsSync(f)) return res.status(404).send("not found");
     res.sendFile(f);
@@ -41,7 +42,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
 
   app.use("/api", (req, res, next) => (ok(req.get("x-admin-token")) ? next() : res.status(401).json({ error: "admin token required" })));
 
-  app.get("/api/status", (req, res) => res.json({ demo: demoMode(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
+  app.get("/api/status", (req, res) => res.json({ demo: demoMode(), voiceProvider: voiceProvider(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
 
   app.get("/api/clients", async (req, res) => res.json(await clients()));
 
@@ -83,6 +84,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     return m ? res.json(m) : res.status(404).json({ error: "not found" });
   });
 
+  const metaFile = (b) => path.join(batchDir(b), "meta.json");
+  const VOICES = ["ai", "own", "none"];
+
   app.post("/api/clients/:id/batches", async (req, res) => {
     const list = await clients(), c = list.find((x) => x.id === req.params.id);
     if (!c) return res.status(404).json({ error: "not found" });
@@ -91,44 +95,109 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const count = words.length || Math.min(30, Math.max(1, Number(req.body?.count) || 7));
     const start = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.start || "") ? req.body.start : new Date().toISOString().slice(0, 10);
     const time = /^\d{2}:\d{2}$/.test(req.body?.time || "") ? req.body.time : "19:00";
-    const meta = { id: id(), client: c.id, created: new Date().toISOString(), status: "queued", progress: "Waiting", total: count, done: 0, demo: demoMode(), start, time, items: [], error: null };
-    await writeJson(path.join(batchDir(meta.id), "meta.json"), meta);
-    queue = queue.then(() => runBatch(meta, c, { words, topic, count })).catch(() => {});
+    const voice = VOICES.includes(req.body?.voice) ? req.body.voice : "ai";
+    const meta = { id: id(), client: c.id, created: new Date().toISOString(), status: "queued", progress: "Waiting", total: count, done: 0, demo: demoMode(), voice, voiceProvider: voice === "ai" ? voiceProvider() : voice, start, time, items: [], error: null };
+    await writeJson(metaFile(meta.id), meta);
+    queue = queue.then(() => writeScripts(meta, c, { words, topic, count })).catch(() => {});
     res.status(202).json(meta);
   });
 
-  async function runBatch(meta, client, { words, topic, count }) {
-    const save = () => writeJson(path.join(batchDir(meta.id), "meta.json"), meta);
-    const dir = batchDir(meta.id);
+  // Phase 1: the AI writes every reel's script. Own-voice batches stop here and wait for recordings.
+  async function writeScripts(meta, client, { words, topic, count }) {
+    const save = () => writeJson(metaFile(meta.id), meta);
     try {
-      meta.status = "running"; meta.progress = "AI is writing the cards"; await save();
+      meta.status = "running"; meta.progress = "AI is writing the scripts"; await save();
       const all = [];
       if (words.length) for (let i = 0; i < words.length; i += 10) all.push(...(await cards({ pack: client.pack, words: words.slice(i, i + 10) })));
       else for (let left = count; left > 0; left -= 10) all.push(...(await cards({ pack: client.pack, topic, count: Math.min(10, left), avoid: [...(client.used || []), ...all.map((x) => x.word)] })));
       const pack = packOf(client.pack), seen = new Set();
-      for (const [i, card] of all.slice(0, count).entries()) {
+      meta.items = all.slice(0, count).map((card, i) => {
         let name = `${String(i + 1).padStart(2, "0")}-${slug(card.word)}`;
         while (seen.has(name)) name += "-2";
         seen.add(name);
-        meta.progress = `Rendering reel ${i + 1} of ${Math.min(count, all.length)}`; await save();
-        await render(card, path.join(dir, `${name}.mp4`), { brand: client.brand, pack });
-        const caption = `${card.caption}\n\n${(card.hashtags || []).map((h) => "#" + String(h).replace(/^#/, "").replace(/\s+/g, "")).join(" ")}`;
-        await fs.writeFile(path.join(dir, `${name}.txt`), caption + "\n");
         const d = new Date(meta.start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
-        meta.items.push({ name, word: card.word, meaning: card.meaning_bn, date: d.toISOString().slice(0, 10), caption });
-        meta.done = i + 1; await save();
-      }
-      const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
-      await fs.writeFile(path.join(dir, "calendar.csv"), "\ufeffdate,time,video,word,caption\n" + meta.items.map((x) => [x.date, meta.time, `${x.name}.mp4`, x.word, x.caption].map(q).join(",")).join("\n") + "\n");
-      await run("zip", ["-q", "-j", path.join(dir, "reels.zip"), ...meta.items.flatMap((x) => [path.join(dir, `${x.name}.mp4`), path.join(dir, `${x.name}.txt`)]), path.join(dir, "calendar.csv")]);
-      const list = await clients(), c = list.find((x) => x.id === client.id);
-      if (c) { c.used = [...(c.used || []), ...meta.items.map((x) => x.word)].slice(-500); await writeJson(clientsFile, list); }
-      meta.status = "done"; meta.progress = "Done";
+        const caption = `${card.caption}\n\n${(card.hashtags || []).map((h) => "#" + String(h).replace(/^#/, "").replace(/\s+/g, "")).join(" ")}`;
+        return { name, word: card.word, meaning: card.meaning_bn, date: d.toISOString().slice(0, 10), caption, card, script: narration(card, pack), recorded: [false, false, false, false, false], rendered: false };
+      });
+      meta.total = meta.items.length;
+      if (meta.voice === "own") { meta.status = "script"; meta.progress = "Record your voice, then press Make videos"; await save(); return; }
+      await renderAll(meta, client);
     } catch (err) {
-      meta.status = "failed"; meta.error = String(err.message || err).slice(0, 300); meta.progress = "Failed";
+      meta.status = "failed"; meta.error = String(err.message || err).slice(0, 300); meta.progress = "Failed"; await save();
     }
-    await save();
   }
+
+  // Phase 2: render every reel (AI voice, the owner's recordings, or silent), then ZIP + calendar.
+  async function renderAll(meta, client) {
+    const save = () => writeJson(metaFile(meta.id), meta);
+    const dir = batchDir(meta.id), pack = packOf(client.pack);
+    meta.status = "running"; meta.done = 0; await save();
+    for (const [i, it] of meta.items.entries()) {
+      meta.progress = `Making video ${i + 1} of ${meta.items.length}`; await save();
+      const opts = { brand: client.brand, pack, voice: meta.voice === "ai" };
+      if (meta.voice === "own") {
+        opts.voice = false;
+        opts.audioFiles = await Promise.all(it.recorded.map(async (r, s) => {
+          if (!r) return null;
+          const file = path.join(dir, `rec-${i}-${s}.wav`);
+          return existsSync(file) ? { file, seconds: await duration(file) } : null;
+        }));
+      }
+      await render(it.card, path.join(dir, `${it.name}.mp4`), opts);
+      await fs.writeFile(path.join(dir, `${it.name}.txt`), it.caption + "\n");
+      it.rendered = true; meta.done = i + 1; await save();
+    }
+    const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    await fs.writeFile(path.join(dir, "calendar.csv"), "\ufeffdate,time,video,word,caption\n" + meta.items.map((x) => [x.date, meta.time, `${x.name}.mp4`, x.word, x.caption].map(q).join(",")).join("\n") + "\n");
+    await fs.rm(path.join(dir, "reels.zip"), { force: true });
+    await run("zip", ["-q", "-j", path.join(dir, "reels.zip"), ...meta.items.flatMap((x) => [path.join(dir, `${x.name}.mp4`), path.join(dir, `${x.name}.txt`)]), path.join(dir, "calendar.csv")]);
+    const list = await clients(), c = list.find((x) => x.id === client.id);
+    if (c) { c.used = [...new Set([...(c.used || []), ...meta.items.map((x) => x.word)])].slice(-500); await writeJson(clientsFile, list); }
+    meta.status = "done"; meta.progress = "Done"; await save();
+  }
+
+  const loadBatch = async (b) => (/^[a-f0-9]{16}$/.test(b) ? readJson(metaFile(b), null) : null);
+
+  // Upload one recording: the raw audio from the browser (webm/ogg/mp4/wav), converted to WAV.
+  app.post("/api/batches/:id/items/:n/scenes/:s/audio", express.raw({ type: () => true, limit: "15mb" }), async (req, res) => {
+    const meta = await loadBatch(req.params.id), n = Number(req.params.n), sc = Number(req.params.s);
+    if (!meta || meta.voice !== "own" || !meta.items[n] || !(sc >= 0 && sc < 5)) return res.status(404).json({ error: "not found" });
+    if (meta.status === "running" || meta.status === "queued") return res.status(409).json({ error: "videos are being made, wait until done" });
+    if (!Buffer.isBuffer(req.body) || req.body.length < 500) return res.status(400).json({ error: "recording is empty" });
+    const dir = batchDir(meta.id), raw = path.join(dir, `rec-${n}-${sc}.upload`), wav = path.join(dir, `rec-${n}-${sc}.wav`);
+    await fs.writeFile(raw, req.body);
+    try {
+      // Clean up the take: mono, trim silence at both ends, gentle loudness fix.
+      await run("ffmpeg", ["-y", "-i", raw, "-ac", "1", "-ar", "24000", "-af", "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,loudnorm=I=-16:TP=-1.5", "-t", "60", wav]);
+    } catch { await fs.rm(raw, { force: true }); return res.status(400).json({ error: "could not read this recording" }); }
+    await fs.rm(raw, { force: true });
+    const seconds = await duration(wav);
+    if (seconds < 0.2) return res.status(400).json({ error: "recording is silent" });
+    const fresh = await loadBatch(meta.id);
+    fresh.items[n].recorded[sc] = true;
+    if (fresh.status === "done") { fresh.status = "script"; fresh.progress = "Recordings changed: press Make videos again"; }
+    await writeJson(metaFile(meta.id), fresh);
+    res.json({ ok: true, seconds: Number(seconds.toFixed(1)) });
+  });
+
+  app.delete("/api/batches/:id/items/:n/scenes/:s/audio", async (req, res) => {
+    const meta = await loadBatch(req.params.id), n = Number(req.params.n), sc = Number(req.params.s);
+    if (!meta || !meta.items[n] || !(sc >= 0 && sc < 5)) return res.status(404).json({ error: "not found" });
+    await fs.rm(path.join(batchDir(meta.id), `rec-${n}-${sc}.wav`), { force: true });
+    meta.items[n].recorded[sc] = false; await writeJson(metaFile(meta.id), meta);
+    res.json({ ok: true });
+  });
+
+  app.post("/api/batches/:id/render", async (req, res) => {
+    const meta = await loadBatch(req.params.id);
+    if (!meta) return res.status(404).json({ error: "not found" });
+    if (meta.status === "running" || meta.status === "queued") return res.status(409).json({ error: "already working" });
+    const c = (await clients()).find((x) => x.id === meta.client);
+    if (!c) return res.status(404).json({ error: "client not found" });
+    meta.status = "queued"; meta.progress = "Waiting"; await writeJson(metaFile(meta.id), meta);
+    queue = queue.then(() => renderAll(meta, c).catch(async (err) => { meta.status = "failed"; meta.error = String(err.message || err).slice(0, 300); await writeJson(metaFile(meta.id), meta); })).catch(() => {});
+    res.status(202).json({ ok: true });
+  });
 
   app.whenIdle = () => queue;
   return app;

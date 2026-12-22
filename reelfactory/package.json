@@ -1,0 +1,19 @@
+{
+  "name": "reelfactory",
+  "version": "0.1.0",
+  "description": "AI pipeline that turns a word list into short language-learning reels (MP4) with captions",
+  "type": "module",
+  "scripts": {
+    "make": "node --no-warnings src/cli.js",
+    "demo": "REEL_DEMO=1 node --no-warnings src/cli.js --words Termin,Kündigung,Danke",
+    "test": "node --no-warnings --test test/*.test.js"
+  },
+  "engines": { "node": ">=22" },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/noto-sans-bengali": "5.3.1"
+  }
+}

@@ -2,12 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f5fbf">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ReelDesk">
 <title>ReelDesk</title>
 <style>
 :root{--bg:#f3f4f6;--paper:#fff;--ink:#111827;--mute:#5b6472;--line:#dde1e7;--blue:#1f5fbf;--red:#b42318;--green:#177245}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1318;--paper:#19202a;--ink:#e8edf3;--mute:#9aa6b4;--line:#2e3744;--blue:#7fb0ff;--red:#ff8a80;--green:#6fdca1}}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 main{max-width:1200px;margin:0 auto;padding:20px max(4vw,16px) 60px}
 h1{font-size:32px;margin:0;letter-spacing:-.02em}
@@ -61,16 +68,20 @@ textarea{min-height:64px}
 .done{color:var(--green);font-weight:700;font-size:13px}
 @media(max-width:700px){.scene{grid-template-columns:minmax(0,1fr)}.scene .ctl{align-items:flex-start}}
 @media(max-width:860px){.layout,.two{grid-template-columns:minmax(0,1fr)}.phone{margin:0 auto}}
+@media(max-width:560px){main{padding:14px 14px 40px}h1{font-size:26px}.r2,.r3{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.scene .say{font-size:19px}.btn{min-height:46px}}
 </style>
 </head>
 <body>
 <main>
-  <h1>ReelDesk</h1>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1>ReelDesk</h1><div id="who" class="note" hidden></div></div>
   <p class="sub">Branded word-of-the-day reels for your clients: AI writes, the studio renders, you download a month of posts.</p>
   <div id="demo" class="banner" hidden>DEMO mode: no API key, so every batch uses sample words. Set ANTHROPIC_API_KEY for real AI.</div>
   <div id="login" class="card" hidden>
-    <h2>Sign in</h2><label for="tok">Admin token</label><input id="tok" type="password">
-    <div class="bar"><button class="btn" id="tokBtn">Open</button></div><div class="err" id="loginErr"></div>
+    <h2>Log in</h2>
+    <form id="loginForm"><label for="lu">Username</label><input id="lu" autocomplete="username" autocapitalize="none" required>
+    <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
+    <div class="bar"><button class="btn" type="submit">Log in</button></div></form><div class="err" id="loginErr"></div>
+    <p class="note" style="margin-top:10px">First time? The owner logs in as <b>owner</b> with the password chosen when the server was set up, then adds family members under <b>Account</b>.</p>
   </div>
   <div id="app" class="layout" hidden>
     <aside class="card"><button class="btn" id="newC" style="width:100%">+ New client</button><div class="list" id="clients" style="margin-top:8px"></div></aside>
@@ -81,21 +92,29 @@ textarea{min-height:64px}
 {
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-let token = ""; try { token = sessionStorage.getItem("reeldesk") || ""; } catch {}
+let me = null;
 let packs = {}, clients = [], cur = null, timer = null, provider = "none", rec = null, online = {};
 
 async function api(method, url, body) {
-  const r = await fetch(url, { method, headers: { "content-type": "application/json", "x-admin-token": token }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(url, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json().catch(() => ({}));
-  if (r.status === 401) { showLogin("Wrong token."); throw new Error("401"); }
+  if (r.status === 401 && url !== "/api/login") { showLogin(me ? "Please log in again." : ""); throw new Error("401"); }
   if (!r.ok) throw new Error(d.error || "Error " + r.status);
   return d;
 }
-function showLogin(m) { $("#app").hidden = true; $("#login").hidden = false; $("#loginErr").textContent = m || ""; }
-$("#tokBtn").onclick = () => { token = $("#tok").value.trim(); try { sessionStorage.setItem("reeldesk", token); } catch {} boot(); };
+function showLogin(m) { me = null; $("#app").hidden = true; $("#who").hidden = true; $("#login").hidden = false; $("#loginErr").textContent = m || ""; }
+$("#loginForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); $("#loginErr").textContent = "";
+  try { await api("POST", "/api/login", { username: $("#lu").value, password: $("#lp").value }); $("#lp").value = ""; boot(); }
+  catch (e) { $("#loginErr").textContent = e.message === "401" ? "Wrong username or password" : e.message; }
+});
 
 async function boot() {
-  if (!token) return showLogin();
+  try { me = await api("GET", "/api/me"); } catch { return; }
+  $("#who").hidden = false;
+  $("#who").innerHTML = `${esc(me.name)} · <a href="#" id="accBtn">Account</a> · <a href="#" id="outBtn">Log out</a>`;
+  $("#outBtn").onclick = async (e) => { e.preventDefault(); await api("POST", "/api/logout"); showLogin(""); };
+  $("#accBtn").onclick = (e) => { e.preventDefault(); showAccount(); };
   try { const s = await api("GET", "/api/status"); packs = s.packs; provider = s.voiceProvider; online = s.online || {}; $("#demo").hidden = !s.demo; $("#login").hidden = true; $("#app").hidden = false; await loadClients(); }
   catch (e) { if (e.message !== "401") showLogin(e.message); }
 }
@@ -179,7 +198,7 @@ function showClient() {
         $("#l-st").textContent = `Uploading and tagging ${k + 1} of ${files.length}: ${f.name}…`;
         try {
           const tag = $("#l-tag").value || f.name.replace(/\.[^.]+$/, "");
-          const r = await fetch(`/api/clients/${c.id}/broll?tag=${encodeURIComponent(tag)}`, { method: "POST", headers: { "content-type": f.type || "application/octet-stream", "x-admin-token": token }, body: f });
+          const r = await fetch(`/api/clients/${c.id}/broll?tag=${encodeURIComponent(tag)}`, { method: "POST", headers: { "content-type": f.type || "application/octet-stream" }, body: f });
           const d = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(d.error || "Upload failed");
           ok++;
@@ -189,6 +208,24 @@ function showClient() {
     };
   }
   preview();
+}
+
+async function showAccount() {
+  cur = null; loadClients();
+  const isOwner = me.role === "owner";
+  const users = isOwner ? await api("GET", "/api/users") : [];
+  $("#main").innerHTML = `<h2>Account</h2><p>Logged in as <b>${esc(me.name)}</b> (${esc(me.username)}, ${esc(me.role)}).</p>
+    ${me.id !== "admin" ? `<label for="np">New password (8+ characters)</label><input id="np" type="password" autocomplete="new-password"><div class="bar"><button class="btn ghost" id="npBtn">Change password</button><span class="note" id="npSt"></span></div>` : ""}
+    ${isOwner ? `<h2 style="margin-top:22px">Family & team</h2><p class="note">Everyone gets their own login and can use ReelDesk from a phone or a computer. Members can make reels; only owners can add or remove people.</p>
+    <div id="ulist">${users.map((u) => `<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0"><span style="flex:1"><b>${esc(u.name)}</b> <span class="note">${esc(u.username)} · ${esc(u.role)}</span></span>${u.id === me.id ? "" : `<button class="btn ghost" data-ru="${esc(u.id)}">Remove</button>`}</div>`).join("")}</div>
+    <h3 style="margin-top:14px">Add a person</h3>
+    <div class="r2"><div><label for="un">Name</label><input id="un" placeholder="Ammu"></div><div><label for="uu">Username</label><input id="uu" autocapitalize="none" placeholder="ammu"></div></div>
+    <div class="r2"><div><label for="upw">Password (8+ characters)</label><input id="upw" type="text" autocomplete="off"></div><div><label for="ur">Role</label><select id="ur"><option value="member">Member</option><option value="owner">Owner</option></select></div></div>
+    <div class="bar"><button class="btn" id="uAdd">Add</button><span class="err" id="uErr"></span></div>
+    <p class="note">Send them the web address, their username and password. On a phone: open it, then "Add to Home Screen" to use it like an app.</p>` : ""}`;
+  const np = $("#npBtn"); if (np) np.onclick = async () => { try { await api("PUT", "/api/me/password", { password: $("#np").value }); $("#npSt").textContent = "Changed."; $("#np").value = ""; } catch (e) { $("#npSt").textContent = e.message; } };
+  const ua = $("#uAdd"); if (ua) ua.onclick = async () => { $("#uErr").textContent = ""; try { await api("POST", "/api/users", { name: $("#un").value, username: $("#uu").value, password: $("#upw").value, role: $("#ur").value }); showAccount(); } catch (e) { $("#uErr").textContent = e.message; } };
+  document.querySelectorAll("[data-ru]").forEach((b) => (b.onclick = async () => { if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Tap again"; return; } await api("DELETE", `/api/users/${b.dataset.ru}`); showAccount(); }));
 }
 
 async function loadLib() {
@@ -202,7 +239,7 @@ let batches = [];
 async function loadBatches() {
   if (!cur?.id || rec) return; // never redraw in the middle of a recording
   batches = await api("GET", `/api/clients/${cur.id}/batches`);
-  const t = encodeURIComponent(token), f = (b, n) => `/files/${b.id}/${n}?t=${t}`;
+  const f = (b, n) => `/files/${b.id}/${n}`;
   $("#batches").innerHTML = batches.map((b) => {
     const recCount = b.items.reduce((a, x) => a + (x.recorded || []).filter(Boolean).length, 0), recTotal = b.items.length * 5;
     const voiceLbl = b.voice === "own" ? "your voice" : b.voice === "none" ? "no voice" : `AI voice (${esc(b.voiceProvider || "")})`;
@@ -219,12 +256,11 @@ async function loadBatches() {
 }
 
 function studio(b, done, total) {
-  const t = encodeURIComponent(token);
   return `<div class="studio"><h3>Recording studio · ${done} of ${total} parts recorded</h3>
     <p class="note">Read each part aloud. Tap <b>Record</b>, speak, tap <b>Stop</b>. Quiet room, phone close to your mouth. Press <b>R</b> to record the highlighted part. Parts you skip stay silent.</p>
     ${b.items.map((it, n) => `<div style="margin-top:14px"><b>Reel ${n + 1}: ${esc(it.word)}</b> <span class="note">· ${esc(it.meaning)} · posts ${esc(it.date)}</span>
       ${(it.script || []).map((lines, sc) => `<div class="scene" data-n="${n}" data-s="${sc}"><div><div class="lbl">${SCENES[sc]}</div><div class="say">${lines.map(([lang, text]) => `<span><span class="lang">${esc(lang.toUpperCase())}</span>${esc(text)}</span>`).join("")}</div></div>
-        <div class="ctl">${it.recorded?.[sc] ? `<span class="done">✓ Recorded</span><audio controls preload="none" src="/files/${b.id}/rec-${n}-${sc}.wav?t=${t}&v=${Date.now()}"></audio>` : ""}
+        <div class="ctl">${it.recorded?.[sc] ? `<span class="done">✓ Recorded</span><audio controls preload="none" src="/files/${b.id}/rec-${n}-${sc}.wav?v=${Date.now()}"></audio>` : ""}
         <div class="bar" style="margin:0"><button class="btn rec" data-rec>${it.recorded?.[sc] ? "Record again" : "● Record"}</button>${it.recorded?.[sc] ? `<button class="btn ghost" data-del>Delete</button>` : ""}</div></div></div>`).join("")}</div>`).join("")}
     <div class="bar"><button class="btn" data-render>${b.status === "script" ? "Make videos" : "Make videos again"}</button><span class="note">${total - done ? `${total - done} parts not recorded yet will be silent.` : "All parts recorded."}</span></div></div>`;
 }
@@ -267,7 +303,7 @@ async function toggleRec(scene) {
     const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
     const bid = scene.closest("[data-b]").dataset.b;
     try {
-      const r = await fetch(`/api/batches/${bid}/items/${scene.dataset.n}/scenes/${scene.dataset.s}/audio`, { method: "POST", headers: { "content-type": blob.type || "application/octet-stream", "x-admin-token": token }, body: blob });
+      const r = await fetch(`/api/batches/${bid}/items/${scene.dataset.n}/scenes/${scene.dataset.s}/audio`, { method: "POST", headers: { "content-type": blob.type || "application/octet-stream" }, body: blob });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Upload failed");
       rec = null; await loadBatches();

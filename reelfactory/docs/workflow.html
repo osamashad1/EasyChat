@@ -213,7 +213,17 @@ li{margin-bottom:2pt}
   <li>Get the Ausländerbehörde's permission before you earn money in Germany; if your family runs the Bangladesh side as their own business, set that up properly with a tax adviser.</li>
 </ul>
 
-<h2>13. If something goes wrong</h2>
+<h2>13. Using it online: phones and computers</h2>
+<ol>
+  <li><b>Rent a small server</b> (e.g. Hetzner Cloud, Ubuntu 24.04, CX32, about €5–9/month, German location).</li>
+  <li><b>Copy ReelDesk</b> to it (<code>scp ReelDesk.zip root@IP:</code>), unzip, and run <code>bash deploy/setup.sh</code>. It asks for the web address (free <i>IP.sslip.io</i> or your domain), the owner password and your keys, then starts everything with automatic HTTPS.</li>
+  <li><b>Log in</b> as <b>owner</b>, then <b>Account → Add a person</b> for each family member (own username and password; Member or Owner).</li>
+  <li>Everyone opens the address on a phone or computer. On phones: <b>Add to Home Screen</b> to use it like an app. Recording, uploading footage and downloading ZIPs all work from the phone.</li>
+  <li><b>Netlify</b> can be put in front for a <i>netlify.app</i> address (deploy/netlify/netlify.toml), but the videos are always made on the server: Netlify can't run the video engine.</li>
+  <li>Back up weekly with <code>bash deploy/backup.sh</code>. Full guide: <b>DEPLOY.md</b>.</li>
+</ol>
+
+<h2>14. If something goes wrong</h2>
 <table>
   <tr><th>Problem</th><th>Fix</th></tr>
   <tr><td>"DEMO mode" banner</td><td>Set ANTHROPIC_API_KEY and restart</td></tr>
@@ -222,6 +232,8 @@ li{margin-bottom:2pt}
   <tr><td>Online footage option disabled</td><td>Set PEXELS_API_KEY or PIXABAY_API_KEY and restart</td></tr>
   <tr><td>Footage doesn't fit the topic</td><td>Upload better clips and tag them, or remove the wrong clip from the library</td></tr>
   <tr><td>A batch failed</td><td>Read the red message under the batch; make it again with fewer reels</td></tr>
+  <tr><td>Can't log in</td><td>Check username (lowercase). After 10 wrong tries wait 15 minutes. The owner can remove and re-add a member with a new password</td></tr>
+  <tr><td>Site not opening</td><td>On the server: <code>docker compose ps</code> and <code>docker compose logs app</code>; restart with <code>docker compose restart</code></td></tr>
 </table>
 
 </body>

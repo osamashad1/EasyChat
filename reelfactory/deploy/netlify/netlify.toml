@@ -1,0 +1,16 @@
+# Optional: Netlify shows the ReelDesk pages and forwards everything else to your ReelDesk server.
+# Replace YOUR-SERVER-ADDRESS (e.g. 203-0-113-5.sslip.io or reeldesk.example.com). The server must be running.
+[build]
+  publish = "public"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://YOUR-SERVER-ADDRESS/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/files/*"
+  to = "https://YOUR-SERVER-ADDRESS/files/:splat"
+  status = 200
+  force = true

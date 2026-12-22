@@ -14,6 +14,7 @@ import { pickSceneFootage, listLibrary, addToLibrary, removeFromLibrary, credits
 import os from "node:os";
 import { PACKS, packOf } from "./packs.js";
 import { slug } from "./cli.js";
+import { createAuth, readCookie } from "./auth.js";
 
 const run = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -21,8 +22,13 @@ const id = () => crypto.randomBytes(8).toString("hex");
 
 export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards } = {}) {
   const app = express();
+  app.set("trust proxy", "loopback, uniquelocal"); // behind Caddy/HTTPS proxy: real client IP and https flag
+  app.disable("x-powered-by");
+  app.use((req, res, next) => { res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" }); next(); });
   app.use(express.json({ limit: "3mb" }));
   app.use(express.static(path.join(here, "../public")));
+  const auth = createAuth(dataDir, { ownerPassword: token });
+  const COOKIE = "rd_session";
   const clientsFile = path.join(dataDir, "clients.json");
   const batchDir = (b) => path.join(dataDir, "batches", b);
   let queue = Promise.resolve();
@@ -32,9 +38,30 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   const writeJson = async (f, v) => { await fs.mkdir(path.dirname(f), { recursive: true }); const tmp = f + ".tmp"; await fs.writeFile(tmp, JSON.stringify(v, null, 1)); await fs.rename(tmp, f); };
   const clients = () => readJson(clientsFile, []);
 
-  // Downloads use ?t= because <video> and <a download> can't send headers.
+  // Who is calling: a logged-in family member (cookie), or a script with the admin token.
+  async function whoIs(req) {
+    const u = await auth.userForToken(readCookie(req, COOKIE));
+    if (u) return u;
+    if (ok(req.get("x-admin-token")) || ok(req.query.t)) return { id: "admin", username: "owner", name: "Owner", role: "owner" };
+    return null;
+  }
+
+  // Login / logout (no session needed)
+  app.post("/api/login", async (req, res) => {
+    try {
+      const { token: t, user } = await auth.login(req.body?.username, req.body?.password, req.ip);
+      res.cookie(COOKIE, t, { httpOnly: true, sameSite: "lax", secure: req.secure, maxAge: 30 * 864e5, path: "/" });
+      res.json(user);
+    } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  });
+  app.post("/api/logout", async (req, res) => {
+    await auth.logout(readCookie(req, COOKIE));
+    res.clearCookie(COOKIE, { path: "/" }); res.json({ ok: true });
+  });
+
+  // Videos, recordings and ZIPs: logged-in users only (the cookie travels with <video> and downloads).
   app.get("/files/:batch/:name", async (req, res) => {
-    if (!ok(req.query.t)) return res.status(401).send("token required");
+    if (!(await whoIs(req))) return res.status(401).send("login required");
     const { batch, name } = req.params;
     if (!/^[a-f0-9]{16}$/.test(batch) || !/^[a-z0-9-]+\.(mp4|txt|csv|zip|wav)$/.test(name)) return res.status(404).send("not found");
     const f = path.join(batchDir(batch), name);
@@ -42,7 +69,28 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     res.sendFile(f);
   });
 
-  app.use("/api", (req, res, next) => (ok(req.get("x-admin-token")) ? next() : res.status(401).json({ error: "admin token required" })));
+  app.use("/api", async (req, res, next) => {
+    const u = await whoIs(req);
+    if (!u) return res.status(401).json({ error: "login required" });
+    req.user = u; next();
+  });
+  const ownerOnly = (req, res, next) => (req.user?.role === "owner" ? next() : res.status(403).json({ error: "only the owner can do this" }));
+
+  // Accounts: everyone sees who they are; the owner manages family members.
+  app.get("/api/me", (req, res) => res.json(req.user));
+  app.put("/api/me/password", async (req, res) => {
+    if (req.user.id === "admin") return res.status(400).json({ error: "log in with a username to change a password" });
+    try { await auth.setPassword(req.user.id, req.body?.password); res.json({ ok: true }); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  });
+  app.get("/api/users", ownerOnly, async (req, res) => res.json(await auth.users()));
+  app.post("/api/users", ownerOnly, async (req, res) => {
+    try { res.status(201).json(await auth.addUser({ ...req.body, role: req.body?.role === "owner" ? "owner" : "member" })); }
+    catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  });
+  app.delete("/api/users/:id", ownerOnly, async (req, res) => {
+    if (req.params.id === req.user.id) return res.status(400).json({ error: "you can't remove yourself" });
+    try { res.json({ ok: await auth.removeUser(req.params.id) }); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  });
 
   app.get("/api/status", (req, res) => res.json({ demo: demoMode(), voiceProvider: voiceProvider(), online: onlineSources(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
 
@@ -241,7 +289,14 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (!process.env.ADMIN_TOKEN) { console.error("Set ADMIN_TOKEN first."); process.exit(1); }
+  if (!process.env.ADMIN_TOKEN || process.env.ADMIN_TOKEN.length < 10) { console.error("Set ADMIN_TOKEN (at least 10 characters): it becomes the password of the 'owner' account."); process.exit(1); }
   const port = Number(process.env.PORT || 3200);
-  createApp().listen(port, () => console.log(`ReelDesk on http://localhost:${port}${demoMode() ? " (DEMO: sample words, no AI)" : ""}`));
+  const dataDir = process.env.DATA_DIR || path.join(here, "../data");
+  // Batches that were running when the server stopped can't finish: mark them so they can be made again.
+  const root = path.join(dataDir, "batches");
+  if (existsSync(root)) for (const b of await fs.readdir(root)) {
+    const f = path.join(root, b, "meta.json");
+    try { const m = JSON.parse(await fs.readFile(f, "utf8")); if (m.status === "running" || m.status === "queued") { m.status = m.voice === "own" && m.items?.length ? "script" : "failed"; m.error = m.status === "failed" ? "Server restarted: make the batch again" : null; m.progress = "Stopped by restart"; await fs.writeFile(f, JSON.stringify(m, null, 1)); } } catch {}
+  }
+  createApp({ dataDir }).listen(port, "0.0.0.0", () => console.log(`ReelDesk on port ${port}${demoMode() ? " (DEMO: sample words, no AI)" : ""}`));
 }

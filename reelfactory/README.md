@@ -8,7 +8,7 @@ ADMIN_TOKEN=choose-a-password npm run start:demo   # http://localhost:3200, samp
 ADMIN_TOKEN=... ANTHROPIC_API_KEY=... npm start   # real AI
 ```
 
-**Voice:** each batch can use your own voice (the AI writes the script; you record each part in the dashboard's recording studio), an AI voice (Azure or Google Text-to-Speech; espeak-ng as a robotic offline test voice), or no voice. Step-by-step guide: [WORKFLOW.md](WORKFLOW.md), and the full product workflow as a PDF: [docs/ReelDesk-Workflow.pdf](docs/ReelDesk-Workflow.pdf).
+**Voice:** each batch can use your own voice (the AI writes the script; you record each part in the dashboard's recording studio), an AI voice (Azure or Google Text-to-Speech; espeak-ng as a robotic offline test voice), or no voice. **Online for phones and computers:** see [DEPLOY.md](DEPLOY.md) (one server, family logins, automatic HTTPS). Step-by-step guide: [WORKFLOW.md](WORKFLOW.md), and the full product workflow as a PDF: [docs/ReelDesk-Workflow.pdf](docs/ReelDesk-Workflow.pdf).
 
 **Footage:** upload many clips or pictures per client (AI tags them automatically), and let the AI find matching footage on Pexels/Pixabay (free keys). Every clip is re-cut per scene (crop, pan, speed, colour grade, grain, brand tint) so the result is new content; a credits list goes into each ZIP.
 

@@ -19,6 +19,7 @@
     "@anthropic-ai/sdk": "^1.16.0",
     "@fontsource/inter": "5.3.2",
     "@fontsource/noto-sans-bengali": "5.3.1",
-    "express": "^4.22.3"
+    "express": "^4.22.3",
+    "playwright": "1.63.0"
   }
 }

@@ -98,3 +98,33 @@ test("background library upload, list, delete", async () => {
   assert.equal((await api("DELETE", `/api/clients/${c.json.id}/broll/..%2Fx`)).json.ok, false);
   assert.equal((await api("GET", `/api/clients/${c.json.id}/broll`)).json.length, 0);
 });
+
+test("family accounts: owner logs in, adds a member, roles and logout work", async () => {
+  const post = (p, body, cookie) => fetch(base + p, { method: "POST", headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+  const get = (p, cookie) => fetch(base + p, { headers: cookie ? { cookie } : {} });
+  assert.equal((await get("/api/me")).status, 401);
+  assert.equal((await post("/api/login", { username: "owner", password: "wrong" })).status, 401);
+  const lo = await post("/api/login", { username: "Owner", password: "tok-123" });
+  assert.equal(lo.status, 200);
+  const ownerCookie = lo.headers.get("set-cookie").split(";")[0];
+  assert.match(lo.headers.get("set-cookie"), /HttpOnly/i);
+  assert.equal((await (await get("/api/me", ownerCookie)).json()).role, "owner");
+  assert.equal((await post("/api/users", { name: "Ammu", username: "ammu", password: "short" }, ownerCookie)).status, 400);
+  const add = await post("/api/users", { name: "Ammu", username: "Ammu", password: "family-pass-1" }, ownerCookie);
+  assert.equal(add.status, 201);
+  assert.equal((await post("/api/users", { username: "ammu", password: "family-pass-1" }, ownerCookie)).status, 409);
+  const ml = await post("/api/login", { username: "ammu", password: "family-pass-1" });
+  const memberCookie = ml.headers.get("set-cookie").split(";")[0];
+  assert.equal((await get("/api/clients", memberCookie)).status, 200); // members can work
+  assert.equal((await get("/api/users", memberCookie)).status, 403); // but not manage people
+  assert.equal((await post("/api/logout", {}, memberCookie)).status, 200);
+  assert.equal((await get("/api/clients", memberCookie)).status, 401); // session ended
+  const users = await (await get("/api/users", ownerCookie)).json();
+  assert.ok(users.every((u) => !("hash" in u) && !("salt" in u)));
+});
+
+test("login is throttled after repeated wrong passwords", async () => {
+  let last;
+  for (let i = 0; i < 11; i++) last = await fetch(base + "/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "owner", password: "nope" + i }) });
+  assert.equal(last.status, 429);
+});

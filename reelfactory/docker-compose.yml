@@ -1,0 +1,30 @@
+name: reeldesk
+# Runs ReelDesk behind Caddy, which gets a free HTTPS certificate automatically.
+# Usage: copy .env.example to .env, fill it in, then: docker compose up -d --build
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - reeldata:/data
+    expose:
+      - "3200"
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      - app
+volumes:
+  reeldata:
+  caddydata:
+  caddyconfig:

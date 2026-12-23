@@ -234,13 +234,13 @@ export function footageLook(key, clipSeconds, sceneSeconds) {
     warm: (r() * 0.1 - 0.05).toFixed(3), grain: 4 + Math.floor(r() * 5), d: sceneSeconds,
   };
 }
-export function footageFilter(L, tint, accent) {
+export function footageFilter(L, tint, accent, alpha = 0.45) {
   const cw = Math.round(W * L.zoom), ch = Math.round(H * L.zoom);
   const px = `(iw-${W})*(${L.panFrom.toFixed(3)}+(${(L.panTo - L.panFrom).toFixed(3)})*min(1\\,t/${L.d.toFixed(2)}))`;
   return `setpts=PTS/${L.speed},scale=${cw}:${ch}:force_original_aspect_ratio=increase,crop=${cw}:${ch},` +
     `crop=${W}:${H}:x='${px}':y='(ih-${H})/2',setsar=1,fps=${FPS},` +
     `eq=contrast=${L.contrast}:saturation=${L.saturation},colorbalance=rs=${L.warm}:bs=${(-L.warm).toFixed(3)},` +
-    `vignette=PI/5,noise=alls=${L.grain}:allf=t,drawbox=x=0:y=0:w=iw:h=ih:color=${ffColor(tint, 0.45)}:t=fill,format=yuv420p`;
+    `vignette=PI/5,noise=alls=${L.grain}:allf=t,drawbox=x=0:y=0:w=iw:h=ih:color=${ffColor(tint, alpha)}:t=fill,format=yuv420p`;
 }
 
 export const TRANSITIONS = ["zoomin", "slideleft", "circleopen", "slideup", "fade"];
@@ -361,4 +361,282 @@ export async function renderReel(card, outFile, { brand, music, workDir, pack, v
   catch (err) { throw new Error("Video step failed: " + String(err.stderr || err.message).split("\n").filter(Boolean).slice(-3).join(" | ")); }
   if (!workDir) await fs.rm(dir, { recursive: true, force: true });
   return { file: outFile, seconds: Number(total.toFixed(1)), voiced: audio.some(Boolean), broll: perScene.filter(Boolean).length, scenes: list.length };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Overlay styles (like popular info reels): one continuous background, a headline that stays,
+// rows/callouts/UI cards that build up one by one (hard cuts, no fades), comment-keyword ending,
+// small disclaimer, and word-by-word captions. Layouts:
+//   stack  black label boxes with green/red value pills (tables, lists, "how much you keep")
+//   side   white callout boxes on the right (talking head: "1 dead person ($10,000)")
+//   card   one cream card filled line by line ("Tax Class 1 → €3,130 (Single)")
+//   ui     motion-graphic cards: price card (crossed out), terminal, stat, stamp, caption pill
+export const LAYOUTS = ["stack", "side", "card", "ui"];
+const tone = (t) => (t === "good" ? "good" : t === "bad" ? "bad" : "plain");
+const UI_KINDS = ["price", "terminal", "stamp", "stat", "caption"];
+function rowHtml(r, layout, table = false) {
+  const cells = (r.cells || []).slice(0, 3);
+  const emo = r.emoji ? ` <span class="emo">${esc(r.emoji)}</span>` : "";
+  if (layout === "card") return `<b>${esc(r.label)}</b>${cells.length ? ` → ${cells.map((c) => `<span class="v ${tone(c.tone)}">${esc(c.text)}</span>`).join(" ")}` : ""}${r.note ? ` <span class="note">(${esc(r.note)})</span>` : ""}${emo}`;
+  if (layout === "side") return `${esc(r.label)}${emo}${cells.length ? `<span class="sv">(${esc(cells.map((c) => c.text).join(" · "))})</span>` : ""}`;
+  if (layout === "ui") {
+    const k = UI_KINDS.includes(r.kind) ? r.kind : "caption";
+    if (k === "price") return `<div class="ui-h"><span class="ico">${esc(r.emoji || "🧾")}</span><span><b>${esc(r.label)}</b><small>${esc(r.note || "")}</small></span></div><div class="ui-p${r.struck ? " struck" : ""}">${esc(cells[0]?.text || "")}</div>`;
+    if (k === "terminal") return `<div class="dots"><i></i><i></i><i></i><span>${esc(r.label)}</span></div>${(r.lines || []).slice(0, 5).map((l, i) => `<div class="tl"><em>${i ? "✓" : "❯"}</em> ${esc(l)}</div>`).join("")}`;
+    if (k === "stat") return `<small>${esc(r.label)}</small><div class="ui-s ${tone(cells[0]?.tone)}">${esc(cells[0]?.text || "")}</div><small>${esc(r.note || "")}</small>`;
+    return `${esc(r.label)}${emo}`;
+  }
+  // table cells have a fixed width: longer text gets a smaller font and may wrap
+  const fit = (t, big) => { if (!table) return ""; const n = [...String(t)].length; return n <= (big ? 9 : 8) ? "" : n <= 13 ? ' style="font-size:38px"' : ' style="font-size:31px"'; };
+  return `<span class="lab"${fit(r.label, true)}>${esc(r.label)}${emo}</span>${cells.map((c) => `<span class="cell ${tone(c.tone)}"${fit(c.text)}>${esc(c.text)}</span>`).join("")}`;
+}
+const rowClass = (r, layout) => (layout === "ui" ? `ui ui-${UI_KINDS.includes(r.kind) ? r.kind : "caption"}` : { stack: "row", side: "callout", card: "line" }[layout]);
+const CTA_WORDS = { bn: (k) => `কমেন্ট করুন “${k}” 👇`, de: (k) => `Kommentiere „${k}“ 👇`, en: (k) => `Comment “${k}” 👇` };
+
+export function overlayScenes(v, brandIn = {}) {
+  const b = cleanBrand(typeof brandIn === "string" ? { name: brandIn } : brandIn);
+  const layout = LAYOUTS.includes(v.layout) ? v.layout : "stack";
+  const rows = (Array.isArray(v.rows) ? v.rows : []).slice(0, 8);
+  const head = (anim, delay) => [`headline ${v.headline_style === "light" ? "light" : "dark"}`, esc(v.headline || v.title), delay, anim];
+  const table = layout === "stack" && Array.isArray(v.columns) && v.columns.length;
+  const cols = table ? `<span class="lab"></span>${v.columns.slice(0, 3).map((c) => `<span class="cell hd">${esc(c)}</span>`).join("")}` : "";
+  const disc = v.disclaimer ? [["disc", esc(v.disclaimer), 0, "none"]] : [];
+  const visible = (k) => (layout === "ui" ? rows.slice(Math.max(0, k - 3), k) : rows.slice(0, k));
+  const base = (k, animLast) => {
+    const els = [head("none", 0), ...(table ? [[`row cols t`, cols, 0, "none"]] : []), ...disc];
+    const vis = visible(k);
+    vis.forEach((r, j) => els.push([rowClass(r, layout) + (table ? " t" : ""), rowHtml(r, layout, table), animLast && j === vis.length - 1 ? 0.05 : 0, animLast && j === vis.length - 1 ? (layout === "side" || layout === "ui" ? "pop" : "up") : "none"]));
+    return els;
+  };
+  const first = [head("pop", 0.05), ...(table ? [[`row cols t`, cols, 0.6, "pop"]] : []), ...disc.map((d) => [d[0], d[1], 0.8, "up"])];
+  const ctaLine = v.cta_keyword ? (CTA_WORDS[v.lang] || CTA_WORDS.en)(esc(String(v.cta_keyword).toUpperCase())) : `💬 ${esc(v.question || "")}`;
+  const out = [
+    { d: 2.0, shake: true, sfx: [[0, "whoosh"], [0.08, "pop"]], els: first },
+    ...rows.map((_, i) => ({ d: 1.6, sfx: [[0.05, "pop"]], els: base(i + 1, true) })),
+    { d: 2.6, sfx: [[0.1, "pop"], [0.6, "ding"]], els: [...base(rows.length, false), ["ctakw", ctaLine, 0.1, "pop"]] },
+  ].map((s) => ({ ...s, brand: b, overlay: layout, table }));
+  return Object.assign(out, { cut: true, layout });
+}
+
+export function overlayNarration(v) {
+  const L = ["en", "de"].includes(v.lang) ? v.lang : "bn";
+  const rows = (v.rows || []).slice(0, 8);
+  return [[[L, v.hook_say || v.headline || v.title]], ...rows.map((r) => [[L, r.say || r.label]]), [[L, v.cta_say || v.question || ""]]];
+}
+
+// Captions: words with times → chunks of up to 3 words.
+export function evenWords(text, start, end) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  const total = words.reduce((n, w) => n + w.length + 1, 0) || 1;
+  let t = start;
+  return words.map((w) => { const d = ((end - start) * (w.length + 1)) / total; const r = { w, s: t, e: t + d }; t += d; return r; });
+}
+export function captionChunks(words, max = 3) {
+  const out = [];
+  for (let i = 0; i < words.length;) {
+    let n = Math.min(max, words.length - i);
+    if (words.slice(i, i + n).join(" ").length > 22 && n > 1) n--;
+    const part = words.slice(i, i + n);
+    out.push({ text: part.map((x) => x.w).join(" "), s: part[0].s, e: part[part.length - 1].e });
+    i += n;
+  }
+  return out.map((c, i) => ({ ...c, e: out[i + 1] ? out[i + 1].s : c.e + 0.25 }));
+}
+
+function overlayPage(scene, top) {
+  const b = scene.brand;
+  const body = scene.els.map(([cls, html]) => `<div class="el ${cls}">${html}</div>`).join("");
+  const side = scene.overlay === "side";
+  return `<!doctype html><meta charset="utf-8"><style>${FONTS}
+body{font-family:Inter,NotoBn,"Noto Color Emoji",sans-serif;display:flex;flex-direction:column;align-items:${side ? "flex-end" : "flex-start"};gap:16px;padding:${top}px 44px 300px;position:relative}
+.el{max-width:992px}
+.headline{align-self:center;text-align:center;font:800 68px/1.2 Inter,NotoBn,"Noto Color Emoji",sans-serif;padding:22px 34px;border-radius:12px;margin-bottom:${side ? 200 : 24}px;max-width:1000px}
+.headline.dark{background:#000;color:#fff}.headline.light{background:#fff;color:#111;border:4px solid #111}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}.row:not(.t){align-self:center;justify-content:center}.row:not(.t) .lab,.row:not(.t) .cell{font-size:60px;padding:16px 28px}
+.lab{background:#000;color:#fff;font:italic 800 48px/1.2 Inter,NotoBn,"Noto Color Emoji",sans-serif;padding:12px 22px;border-radius:12px}
+.cell{font:italic 800 46px/1.2 Inter,NotoBn,sans-serif;padding:12px 22px;border-radius:12px;color:#fff;text-align:center}
+.good{background:#16a34a}.bad{background:#dc2626}.plain{background:#111}
+.t{align-self:center}.t .lab{width:270px;text-align:center;white-space:normal;display:flex;align-items:center;justify-content:center}.t .cell{width:310px;white-space:normal;display:flex;align-items:center;justify-content:center}.lab{white-space:nowrap}
+.cols .lab{background:transparent}.cell.hd{background:#000;font:70px/1.1 'Noto Color Emoji',sans-serif;padding:18px;border-radius:24px}
+.emo{font-style:normal}
+.callout{background:#fff;color:#111;border:4px solid #111;font:800 54px/1.2 Inter,NotoBn,"Noto Color Emoji",sans-serif;padding:20px 28px;border-radius:4px;text-align:center;max-width:600px;margin-bottom:6px}
+.callout .sv{display:block}
+.line{background:#fff8e7;color:#111;font:500 46px/1.35 Inter,NotoBn,"Noto Color Emoji",sans-serif;padding:8px 26px;width:992px;margin-top:-17px}
+.line .v{background:none!important;padding:0}.line .v.good{color:#15803d;font-weight:800}.line .v.bad{color:#dc2626;font-weight:800}.line .v.plain{font-weight:800}.line .note{color:#555}
+.ui{align-self:center;width:900px;border-radius:28px;box-shadow:0 6px 0 rgba(0,0,0,.12);margin-top:14px}
+.ui-price,.ui-stat{background:#fff;color:#111;padding:36px 40px}
+.ui-h{display:flex;gap:22px;align-items:center;font:800 50px/1.2 Inter,NotoBn,sans-serif}.ui-h small{display:block;font:400 34px Inter,NotoBn,sans-serif;color:#555}
+.ico{font:60px "Noto Color Emoji",sans-serif;background:#fff1e6;border-radius:18px;padding:12px 16px}
+.ui-p{font:800 130px/1 Inter,sans-serif;color:#9ca3af;position:relative;margin-top:26px;display:inline-block}
+.ui-p.struck::after{content:"";position:absolute;left:-20px;right:-20px;top:46%;height:16px;background:#ea580c;border-radius:8px;transform:rotate(-9deg)}
+.ui-terminal{background:#111827;color:#e5e7eb;padding:26px 34px 30px;font:500 38px/1.6 "DejaVu Sans Mono",monospace,NotoBn}
+.ui-terminal em{font-style:normal;color:#22c55e}.dots{display:flex;gap:12px;align-items:center;margin-bottom:12px}.dots i{width:22px;height:22px;border-radius:50%;background:#ef4444}.dots i:nth-child(2){background:#f59e0b}.dots i:nth-child(3){background:#22c55e}.dots span{margin:0 auto;font-weight:700}
+.ui-stat small{font:500 36px Inter,NotoBn,sans-serif;color:#555;display:block}.ui-s{font:800 130px/1.1 Inter,sans-serif;background:none!important}.ui-s.good{color:#16a34a}.ui-s.bad{color:#dc2626}
+.ui-stamp{width:auto;border:8px solid #16a34a;color:#16a34a;background:rgba(220,252,231,.92);font:800 76px Inter,NotoBn,sans-serif;padding:10px 44px;transform:rotate(-6deg);box-shadow:none;border-radius:18px}
+.ui-caption{width:auto;background:#1f2937;color:#fff;font:800 58px/1.25 Inter,NotoBn,"Noto Color Emoji",sans-serif;padding:24px 40px;text-align:center}
+.ctakw{align-self:center;background:#fff;color:#111;font:800 64px/1.2 Inter,NotoBn,"Noto Color Emoji",sans-serif;padding:22px 40px;border-radius:16px;margin-top:24px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.disc{position:absolute;left:50%;transform:translateX(-50%);bottom:190px;width:max-content;max-width:960px;text-align:center;font:700 32px/1.3 Inter,NotoBn,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:8px 20px;border-radius:30px}
+.cap{position:absolute;left:50px;right:50px;bottom:470px;text-align:center;font:900 74px/1.15 Inter,NotoBn,sans-serif;color:#fff;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:0 6px 16px rgba(0,0,0,.6);max-width:none}
+.cap b{color:${b.accent}}
+</style><body>${body}</body>`;
+}
+
+// A light grid background for the UI-card style when there is no footage.
+const gridPage = () => `<!doctype html><style>html,body{margin:0;width:${W}px;height:${H}px;background:#f4f4f5;background-image:linear-gradient(#e4e4e7 2px,transparent 2px),linear-gradient(90deg,#e4e4e7 2px,transparent 2px);background-size:60px 60px}</style>`;
+
+// One layer on the global timeline: shown from s to e, with an entrance animation at s.
+function layerFilter(inLabel, baseLabel, outLabel, { x, y, w, h, s, e, anim }) {
+  // the entrance is computed on the layer's own clock (starts at 0), then the layer is moved to start at s
+  const S = s.toFixed(3), dur = 0.28, k0 = `max(0\\,1-t/${dur})`, k = `max(0\\,1-(t-${S})/${dur})`;
+  const fade = anim === "none" ? "" : `,fade=t=in:st=0:d=0.15:alpha=1`;
+  const shift = `,setpts=PTS-STARTPTS+${S}/TB`;
+  const en = `enable='between(t\\,${S}\\,${e.toFixed(3)})'`;
+  if (anim === "pop") {
+    const cx = x + Math.round(w / 2), cy = y + Math.round(h / 2);
+    return `[${inLabel}]format=rgba,scale=w='trunc(iw*(1+0.35*pow(${k0}\\,2))/2)*2':h=-2:eval=frame${fade}${shift}[e_${outLabel}];[${baseLabel}][e_${outLabel}]overlay=x='${cx}-w/2':y='${cy}-h/2':${en}:eof_action=pass:eval=frame[${outLabel}]`;
+  }
+  const yE = anim === "up" ? `${y}+50*pow(${k}\\,2)` : `${y}`;
+  return `[${inLabel}]format=rgba${fade}${shift}[e_${outLabel}];[${baseLabel}][e_${outLabel}]overlay=x=${x}:y='${yE}':${en}:eof_action=pass:eval=frame[${outLabel}]`;
+}
+
+// Talking head: the AI gives each row a time (row.at, seconds into the clip); scenes follow those times.
+export function talkTimeline(v, clipSeconds) {
+  const rows = (v.rows || []).slice(0, 8);
+  const end = Math.max(3, clipSeconds);
+  const ctaAt = Math.max(1.5, end - 3);
+  const at = rows.map((r, i) => Math.min(ctaAt - 0.3, Math.max(0.6 + i * 0.4, Number(r.at) || (end * (i + 1)) / (rows.length + 2))));
+  for (let i = 1; i < at.length; i++) at[i] = Math.max(at[i], at[i - 1] + 0.3);
+  const starts = [0, ...at, ctaAt];
+  return starts.map((s, i) => [s, i < starts.length - 1 ? starts[i + 1] : end]);
+}
+
+// Overlay-style reel. v = overlay video JSON; opts.clip = the user's own recording (talking head / screen recording):
+// its sound is kept and words come from opts.words [{w,s,e}] (transcript). Otherwise narration is synthesised.
+export async function renderOverlay(v, outFile, { brand, music, workDir, voice = true, broll = null, clip = null, words = null, sfx = true } = {}) {
+  const { chromium } = require("playwright");
+  const dir = workDir || (await fs.mkdtemp(path.join(path.dirname(outFile), ".frames-")));
+  const list = overlayScenes(v, brand), b = list[0].brand;
+  const capsOn = v.captions !== false;
+
+  // 1. Timing. Own clip: the clip decides. Faceless: each scene lasts as long as its narration.
+  const audio = [];
+  let windows, capWords = [];
+  if (clip) {
+    const len = await duration(clip);
+    windows = talkTimeline(v, len);
+    capWords = (words || []).filter((x) => x.e > x.s);
+  } else {
+    if (voice && voiceProvider() !== "none") for (const [i, lines] of overlayNarration(v).entries()) if (lines[0][1]) audio[i] = await sceneAudio(lines, path.join(dir, `a${i}.wav`));
+    list.forEach((s, i) => { if (audio[i]) s.d = Math.max(s.d, audio[i].seconds + 0.35); });
+    let t = 0;
+    windows = list.map((s) => { const w = [t, t + s.d]; t += s.d; return w; });
+    // captions: spread each narration line over the time its voice speaks (not the CTA scene: it has its own text)
+    overlayNarration(v).forEach((lines, i) => { if (audio[i] && i < list.length - 1) capWords.push(...evenWords(lines[0][1], windows[i][0] + 0.1, windows[i][0] + 0.1 + audio[i].seconds)); });
+  }
+  const total = windows[windows.length - 1][1];
+  const chunks = capsOn ? captionChunks(capWords) : [];
+
+  // 2. Cut out each element; an element that stays in the same place in the next scene is one layer.
+  const browser = await chromium.launch();
+  const layers = [];
+  const top = 150;
+  try {
+    const p = await browser.newPage({ viewport: { width: W, height: H } });
+    const open = async (html, name) => { const f = path.join(dir, name); await fs.writeFile(f, html); await p.goto(pathToFileURL(f).href); await p.evaluate(() => document.fonts.ready); };
+    const live = new Map();
+    for (const [i, s] of list.entries()) {
+      await open(overlayPage(s, top), `o${i}.html`);
+      const seen = new Set();
+      for (const [j, h] of (await p.$$(".el")).entries()) {
+        const [cls, html, delay, anim] = s.els[j];
+        const box = await h.boundingBox();
+        const pos = { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) };
+        const id = `${cls}|${html}|${pos.x}|${pos.y}`;
+        seen.add(id);
+        if (live.has(id)) { live.get(id).e = windows[i][1]; continue; }
+        const file = path.join(dir, `o${i}e${j}.png`);
+        await p.evaluate((n) => document.querySelectorAll(".el").forEach((x, m) => { x.style.visibility = m === n ? "visible" : "hidden"; }), j);
+        await h.screenshot({ path: file, omitBackground: true });
+        const L = { file, ...pos, s: windows[i][0] + (anim === "none" ? 0 : delay), e: windows[i][1], anim };
+        live.set(id, L); layers.push(L);
+      }
+      for (const id of [...live.keys()]) if (!seen.has(id)) live.delete(id);
+    }
+    for (const [i, c] of chunks.entries()) {
+      const ws = c.text.split(" ");
+      const html = ws.map((x, n) => (n === ws.length - 1 && ws.length > 1 ? `<b>${esc(x)}</b>` : esc(x))).join(" ");
+      await open(overlayPage({ brand: b, overlay: "stack", els: [["cap", html, 0, "none"]] }, top), `c${i}.html`);
+      const h = await p.$(".el"), box = await h.boundingBox();
+      const file = path.join(dir, `c${i}.png`);
+      await h.screenshot({ path: file, omitBackground: true });
+      layers.push({ file, x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height), s: c.s, e: Math.min(c.e, total), anim: "none" });
+    }
+    if (!clip && !broll && list.layout === "ui") { await open(gridPage(), "grid.html"); await p.screenshot({ path: path.join(dir, "grid.png") }); }
+  } finally { await browser.close(); }
+
+  // 3. Background: own clip (kept as filmed, lightly darkened) or stock footage (light tint), one continuous shot.
+  const args = ["-y"], f = [];
+  let input = 0, clipAudio = false;
+  const T = total.toFixed(3);
+  if (clip) {
+    args.push("-i", clip);
+    f.push(`[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=${FPS},eq=brightness=-0.03:contrast=1.05,format=yuv420p,trim=duration=${T},setpts=PTS-STARTPTS[bg]`);
+    clipAudio = await hasAudio(clip);
+    input = 1;
+  } else if (broll) {
+    const len = await duration(broll).catch(() => 0);
+    const look = footageLook(`${v.title || v.headline}|bg`, len, total);
+    args.push("-ss", look.start, "-stream_loop", "-1", "-t", (total * look.speed + 0.5).toFixed(3), "-i", broll);
+    f.push(`[0:v]${footageFilter(look, "#000000", b.accent, 0.18)}[bg]`);
+    input = 1;
+  } else if (list.layout === "ui") {
+    args.push("-loop", "1", "-framerate", String(FPS), "-t", T, "-i", path.join(dir, "grid.png"));
+    f.push(`[0:v]format=yuv420p,setsar=1[bg]`); input = 1;
+  } else {
+    args.push("-f", "lavfi", "-t", T, "-i", `gradients=s=${W}x${H}:c0=${ffColor(b.primary)}:c1=${ffColor(b.secondary)}:x0=0:y0=0:x1=${W}:y1=${H}:speed=0.01:r=${FPS}:seed=3`);
+    f.push(`[0:v]format=yuv420p,setsar=1[bg]`); input = 1;
+  }
+  let base = "bg";
+  for (const [j, L] of layers.entries()) {
+    args.push("-loop", "1", "-framerate", String(FPS), "-t", Math.max(0.1, L.e - L.s).toFixed(3), "-i", L.file);
+    f.push(layerFilter(`${input++}:v`, base, `l${j}`, L));
+    base = `l${j}`;
+  }
+  f.push(`[${base}]trim=duration=${T},setpts=PTS-STARTPTS,format=yuv420p[vout]`);
+
+  // 4. Sound: the clip's own sound, or the narration lines placed at their scene start; plus pops and optional music.
+  const mix = [];
+  if (clip && clipAudio) { f.push(`[0:a]aresample=24000,aformat=channel_layouts=mono[voice]`); mix.push("[voice]"); }
+  for (const [i, a] of audio.entries()) {
+    if (!a) continue;
+    args.push("-i", a.file);
+    f.push(`[${input++}:a]aresample=24000,aformat=channel_layouts=mono,adelay=${Math.round(windows[i][0] * 1000)}[n${i}]`);
+    mix.push(`[n${i}]`);
+  }
+  if (sfx) {
+    const events = list.flatMap((s, i) => (s.sfx || []).map(([t, name]) => [windows[i][0] + t, name])).filter(([t]) => t < total - 0.1);
+    for (const [j, [t, name]] of events.entries()) {
+      args.push("-i", await sfxFile(name));
+      f.push(`[${input++}:a]aformat=channel_layouts=mono,volume=${clip ? 0.25 : 0.35},adelay=${Math.round(t * 1000)}[fx${j}]`);
+      mix.push(`[fx${j}]`);
+    }
+  }
+  if (music) { args.push("-stream_loop", "-1", "-i", music); f.push(`[${input++}:a]aresample=24000,aformat=channel_layouts=mono,volume=${mix.length ? 0.1 : 0.45}[bed]`); mix.push("[bed]"); }
+  f.push(`anullsrc=r=24000:cl=mono,atrim=0:${T}[sil]`);
+  f.push(`[sil]${mix.join("")}amix=inputs=${mix.length + 1}:duration=first:normalize=0,alimiter=limit=0.95[aout]`);
+
+  const script = path.join(dir, "filter.txt");
+  await fs.writeFile(script, f.join(";\n"));
+  args.push("-filter_complex_script", script, "-map", "[vout]", "-map", "[aout]", "-t", T,
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", outFile);
+  if (process.env.REEL_DEBUG) await fs.writeFile(path.join(dir, "args.json"), JSON.stringify(args));
+  try { await run("ffmpeg", args, { maxBuffer: 1 << 25 }); }
+  catch (err) { throw new Error("Video step failed: " + String(err.stderr || err.message).split("\n").filter(Boolean).slice(-3).join(" | ")); }
+  if (!workDir) await fs.rm(dir, { recursive: true, force: true });
+  return { file: outFile, seconds: Number(total.toFixed(1)), voiced: audio.some(Boolean) || clipAudio, scenes: list.length, captions: chunks.length };
+}
+
+export async function hasAudio(file) {
+  try { const { stdout } = await run("ffprobe", ["-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", file]); return stdout.trim().length > 0; }
+  catch { return false; }
 }

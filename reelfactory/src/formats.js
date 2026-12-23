@@ -89,3 +89,93 @@ export const DEMO_IDEAS = {
   vocab_de: ["der Termin", "die Kündigung", "Danke schön"],
   vocab_en: ["significant", "nevertheless"],
 };
+
+// ---------------------------------------------------------------------------------------------
+// Info-reel style ("overlay"): headline that stays, rows that build up, captions word by word, "Comment X" ending.
+// Which layout suits which topic when the AI is free to choose.
+export const STYLES = { mix: "Mix both styles", overlay: "Headline + list/table style", classic: "Animated cards style" };
+export const LANGS = { bn: "বাংলা", en: "English", de: "Deutsch" };
+export const LAYOUT_HINT = {
+  tips: "stack (label = 'Hack 1', one cell with the short result) or card",
+  steps: "ui (terminal/stat/caption cards showing the steps) or stack",
+  explainer: "stack (a comparison table with columns) or card (a cream list)",
+  story: "side (short callouts appearing one by one)",
+  documentary: "stack with years as labels",
+};
+export const DISCLAIMER = { bn: "উদাহরণ · ফলাফল ভিন্ন হতে পারে", en: "Example · results vary by situation", de: "Beispiel · Ergebnisse können abweichen" };
+export const NOT_ADVICE = { bn: "আইনি পরামর্শ নয় · অফিসিয়াল পেজ দেখুন", en: "Not legal advice · check the official page", de: "Keine Rechtsberatung · offizielle Seite prüfen" };
+
+// Money, tax, salary, visa or law numbers on screen → a person must approve before posting.
+const MONEY_EN = /[€$£৳§%]|\b(eur|euro|euros|usd|taka|tk|brutto|netto|gross|net|tax|taxes|steuer|steuern|salary|gehalt|lohn|visa|visum|blue ?card|permit|aufenthalt|law|gesetz|fee|fees|gebühr|rent|miete|loan|kredit|interest|zins|price|preis|cost|costs|kosten)\b/i;
+const MONEY_BN = /(?<![\p{L}\p{M}])(টাকা|বেতন|কর|ট্যাক্স|ভিসা|আইন|ফি|ভাড়া|ইউরো|দাম|খরচ|ঋণ|সুদ)(?![\p{L}\p{M}])/u;
+const MONEY = { test: (x) => MONEY_EN.test(x) || MONEY_BN.test(x) };
+export function hasNumbers(v) {
+  if (v.has_numbers) return true;
+  const bits = [v.headline, v.title, v.hook_bn, v.hook_sub, ...(v.rows || []).flatMap((r) => [r.label, r.note, ...(r.cells || []).map((c) => c.text), ...(r.lines || [])]),
+    ...(v.beats || []).flatMap((b) => [b.label, b.text, b.sub])].map((x) => String(x || ""));
+  const digit = /[0-9০-৯]/, digits2 = /[0-9০-৯]{2,}/;
+  return bits.some((x) => digit.test(x) && MONEY.test(x)) || (MONEY.test(bits.join(" ")) && bits.some((x) => digits2.test(x)));
+}
+
+export const OVERLAY_DEMOS = {
+  life_hacks: { layout: "stack", title: "Where your €100 student budget really goes", headline: "Same €100. Very different month. 💸", headline_style: "dark", columns: [],
+    rows: [
+      { label: "Cooking at home 🍳", cells: [{ text: "-€60", tone: "good" }], note: "", say: "Cooking at home instead of eating out can save you around sixty euros.", kind: "caption", struck: false, lines: [] },
+      { label: "Deutschlandticket 🚆", cells: [{ text: "-€40", tone: "good" }], note: "", say: "One monthly ticket instead of single tickets saves another forty.", kind: "caption", struck: false, lines: [] },
+      { label: "Coffee to go ☕", cells: [{ text: "+€45", tone: "bad" }], note: "", say: "But a coffee to go every day quietly eats forty five euros.", kind: "caption", struck: false, lines: [] },
+    ],
+    hook_say: "Same hundred euros, very different month.", cta_keyword: "BUDGET", cta_say: "Comment budget and I'll send you my free budget sheet.", dm_text: "Here is the free budget sheet 👉 (add your link in ReelDesk)",
+    question: "", disclaimer: "Example prices · your city may differ", has_numbers: true, broll: "student cooking kitchen",
+    caption: "Small habits, big difference. Which one do you already do?", hashtags: ["studentlife", "germany", "budget", "moneytips"], sources: [], review_note: "Check that the example prices are realistic for your city." },
+  germany_life: { layout: "card", title: "5 things to do in your first week in Germany", headline: "First week in Germany? Do these 5 things 🇩🇪", headline_style: "light", columns: [],
+    rows: [
+      { label: "Anmeldung", cells: [{ text: "register your address", tone: "plain" }], note: "Bürgeramt", say: "One: register your address at the Bürgeramt.", kind: "caption", struck: false, lines: [] },
+      { label: "Bank account", cells: [{ text: "for rent and salary", tone: "plain" }], note: "", say: "Two: open a bank account for rent and salary.", kind: "caption", struck: false, lines: [] },
+      { label: "Health insurance", cells: [{ text: "required", tone: "bad" }], note: "", say: "Three: sort out your health insurance. It is required.", kind: "caption", struck: false, lines: [] },
+      { label: "SIM card", cells: [{ text: "bring your passport", tone: "plain" }], note: "", say: "Four: get a SIM card. Bring your passport.", kind: "caption", struck: false, lines: [] },
+      { label: "Rundfunkbeitrag", cells: [{ text: "one per flat", tone: "good" }], note: "", say: "Five: the broadcasting fee is paid once per flat, not per person.", kind: "caption", struck: false, lines: [] },
+    ],
+    hook_say: "First week in Germany? Do these five things.", cta_keyword: "WEEK1", cta_say: "Comment week one and I'll send you the checklist.", dm_text: "Here is the first-week checklist 👉 (add your link in ReelDesk)",
+    question: "", disclaimer: "", has_numbers: false, broll: "berlin street people",
+    caption: "Save this for your first week. What surprised you most?", hashtags: ["germany", "studyingermany", "expat", "anmeldung"], sources: [], review_note: "" },
+  immigration: { layout: "stack", title: "Student jobs in Germany: how many days?", headline: "Student in Germany? How much can you work? 🛑", headline_style: "dark", columns: ["📅", "ℹ️"],
+    rows: [
+      { label: "Full days", cells: [{ text: "140 / year", tone: "good" }, { text: "or 280 half days", tone: "plain" }], note: "", say: "Non-EU students may work one hundred forty full days or two hundred eighty half days per year.", kind: "caption", struck: false, lines: [] },
+      { label: "HiWi job", cells: [{ text: "often extra", tone: "good" }, { text: "check rules", tone: "plain" }], note: "", say: "Student assistant jobs at the university are often handled differently. Check the rules.", kind: "caption", struck: false, lines: [] },
+      { label: "Self-employed", cells: [{ text: "needs OK", tone: "bad" }, { text: "Ausländerbehörde", tone: "plain" }], note: "", say: "Freelance or self-employed work needs permission from the foreigners office first.", kind: "caption", struck: false, lines: [] },
+    ],
+    hook_say: "Student in Germany? Here is how much you can work.", cta_keyword: "WORK", cta_say: "Comment work and I'll send you the official page.", dm_text: "The official page: https://www.make-it-in-germany.com/en/study-vocational-training/studies-in-germany/work",
+    question: "", disclaimer: "Not legal advice · check the official page for your case", has_numbers: true, broll: "student laptop library",
+    caption: "Rules for non-EU students. Always check your own permit.", hashtags: ["studyingermany", "studentjob", "germany", "visa"],
+    sources: [{ title: "Make it in Germany: working while studying", url: "https://www.make-it-in-germany.com/en/study-vocational-training/studies-in-germany/work" }], review_note: "Check the 140/280 days rule and the HiWi exception on the official page before posting." },
+  tech_hacks: { layout: "ui", title: "Make 30 reels with one click", headline: "I stopped editing reels by hand 🤯", headline_style: "dark", columns: [],
+    rows: [
+      { label: "Editing by hand", cells: [{ text: "3 h", tone: "bad" }], note: "per video", say: "Editing one reel by hand used to take me three hours.", kind: "price", struck: true, emoji: "⏱️", lines: [] },
+      { label: "reeldesk", cells: [], note: "", say: "Now I type the topics once.", kind: "terminal", struck: false, lines: ["plan --days 30", "30 ideas written", "videos rendered"] },
+      { label: "Time per video", cells: [{ text: "5 min", tone: "good" }], note: "to check and approve", say: "And I only spend about five minutes checking each video.", kind: "stat", struck: false, lines: [] },
+      { label: "Posted on schedule ✅", cells: [], note: "", say: "It posts on schedule.", kind: "stamp", struck: false, lines: [] },
+    ],
+    hook_say: "I stopped editing reels by hand.", cta_keyword: "TOOL", cta_say: "Comment tool and I'll show you how.", dm_text: "Here is how it works 👉 (add your link in ReelDesk)",
+    question: "", disclaimer: "", has_numbers: false, broll: "",
+    caption: "Work smarter, not longer. Want the setup?", hashtags: ["productivity", "ai", "contentcreator", "techtips"], sources: [], review_note: "" },
+  documentary: { layout: "stack", title: "How Bangladeshis came to Germany", headline: "How Bangladeshis came to Germany 🇧🇩➡️🇩🇪", headline_style: "dark", columns: [],
+    rows: [
+      { label: "1970s", cells: [{ text: "first students", tone: "plain" }], note: "", say: "In the nineteen seventies, the first students arrived.", kind: "caption", struck: false, lines: [] },
+      { label: "1990s", cells: [{ text: "small communities", tone: "plain" }], note: "", say: "In the nineties, small communities grew in big cities.", kind: "caption", struck: false, lines: [] },
+      { label: "2010s", cells: [{ text: "English master's", tone: "good" }], note: "", say: "In the twenty tens, English-taught master's programmes brought many more.", kind: "caption", struck: false, lines: [] },
+      { label: "Today", cells: [{ text: "skilled workers", tone: "good" }], note: "", say: "Today, skilled workers and nurses are joining them.", kind: "caption", struck: false, lines: [] },
+    ],
+    hook_say: "How did Bangladeshis come to Germany?", cta_keyword: "", cta_say: "When did your family move? Tell me in the comments.", dm_text: "",
+    question: "When did you or your family move? 👇", disclaimer: "", has_numbers: false, broll: "old city germany train station",
+    caption: "A short story of a growing community. When did you move?", hashtags: ["bangladesh", "germany", "history", "migration"], sources: [], review_note: "" },
+  story: { layout: "side", title: "Rafi's first day at the Bürgeramt (Part 1)", headline: "My first day at the Bürgeramt 😅", headline_style: "light", columns: [],
+    rows: [
+      { label: "7:00 queue 🕖", cells: [], note: "", say: "Seven in the morning. The queue is already outside.", kind: "caption", struck: false, lines: [] },
+      { label: "Wrong form 📄", cells: [], note: "", say: "My form was the wrong one.", kind: "caption", struck: false, lines: [] },
+      { label: "Frau Müller helps 🙏", cells: [], note: "", say: "Then Frau Müller helped me fill it in.", kind: "caption", struck: false, lines: [] },
+      { label: "But then… 😱", cells: [], note: "", say: "But then she asked for one more document.", kind: "caption", struck: false, lines: [] },
+    ],
+    hook_say: "My first day at the Bürgeramt.", cta_keyword: "PART2", cta_say: "Comment part two if you want to know what happened.", dm_text: "Part 2 is coming tomorrow 🙌",
+    question: "", disclaimer: "Story · characters are fictional", has_numbers: false, broll: "city hall office waiting",
+    caption: "Part 1. Has this happened to you?", hashtags: ["germany", "studentlife", "story", "buergeramt"], sources: [], review_note: "" },
+};

@@ -75,6 +75,34 @@ Members can make reels for every client; only owners can add or remove people.
 
 `PUBLIC_URL` (set by setup.sh) must be the https address of the server; Instagram downloads each video from a signed link that expires after 3 hours.
 
+### Video styles, languages, numbers check
+
+- **Which style?** *Headline + list* (headline bar stays on top, rows/boxes pop up one by one, green/red value pills,
+  word-by-word captions, "Comment KEYWORD 👇", small disclaimer), *Animated cards*, or *Mix both* (alternates).
+  Any day can be switched with **🔁**.
+- **Language per plan**: বাংলা, English or Deutsch.
+- **Numbers check**: any video with money, tax, salary, visa or law numbers (and every immigration video) waits for
+  **Approve**, shows what to check and the sources, and has a small "example · results vary" line on screen.
+
+### Your own clips (talking head, screen recording)
+
+Press **🎥 Use my clip** on a day (or **➕ Add my own video**), optionally type what you say, upload the video (max 300 MB, 5 min).
+ReelDesk turns the speech into text, the AI picks the headline and the moments for the pop-up boxes, adds word-by-word captions,
+and keeps your own sound. Speech-to-text, first that is set up:
+
+1. **Azure Speech** (`AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`: the same key as the AI voice; about €1 per hour of audio).
+2. **faster-whisper**, free, on your server: set `WHISPER=1` in `.env`, then `docker compose up -d --build`
+   (bigger image; the first clip downloads the model). Smaller/faster: `WHISPER_MODEL=base`; better: `medium`.
+3. Neither: the words you typed are timed to where you speak. With no text and no speech-to-text, the video gets the headline and boxes but no word captions.
+
+### Comment → private message (Instagram)
+
+When a video ends with "Comment TAX 👇", every Instagram comment with that word gets **one private message** with the text on the
+day card (edit it there: put your link or guide in it). ReelDesk checks comments every 5 minutes for 7 days after posting.
+Needs, in the Meta app: `instagram_manage_comments` and `instagram_manage_messages` (plus the posting permissions), and in the
+Instagram app: Settings → Messages → Connected tools → allow access to messages. Instagram allows one private reply per comment,
+within 7 days. Turn it off per video (**Turn off**) or per plan (the switch when planning).
+
 ## Everyday server tasks
 
 | Task | Command (in the ReelDesk folder on the server) |

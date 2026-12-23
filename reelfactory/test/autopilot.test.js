@@ -63,7 +63,7 @@ test("autopilot: plan → make → review law video → post on schedule", async
   assert.ok(!JSON.stringify(list.json).includes("secret-xyz"), "secrets never leave the server");
 
   assert.equal((await api("POST", `/api/clients/${c.json.id}/plans`, { topics: [] })).status, 400);
-  const p = await api("POST", `/api/clients/${c.json.id}/plans`, { topics: ["life_hacks", "immigration", "vocab_de"], days: 6, start: "2020-01-01", time: "09:00", platforms: ["youtube", "facebook", "tiktok"] });
+  const p = await api("POST", `/api/clients/${c.json.id}/plans`, { topics: ["life_hacks", "immigration", "vocab_de"], days: 6, start: "2020-01-01", time: "09:00", platforms: ["youtube", "facebook", "tiktok"], style: "classic" });
   assert.equal(p.status, 202);
   await app.whenIdle();
   let pl = (await api("GET", `/api/plans/${p.json.id}`)).json;
@@ -78,7 +78,8 @@ test("autopilot: plan → make → review law video → post on schedule", async
   await app.whenIdle();
   pl = (await api("GET", `/api/plans/${pl.id}`)).json;
   assert.equal(pl.status, "scheduled", pl.error);
-  assert.deepEqual(pl.items.map((x) => x.state), ["ready", "needs_review", "ready", "ready", "needs_review", "skipped"]);
+  assert.deepEqual(pl.items.map((x) => x.state), ["needs_review", "needs_review", "ready", "needs_review", "needs_review", "skipped"]);
+  assert.equal(pl.items[0].video.has_numbers, true, "money numbers (৫০০০ টাকা) need a person's OK too");
   assert.ok(renders.includes("tips") && renders.includes("explainer") && renders.includes("vocab"));
   assert.match(pl.items[1].caption, /Sources: https:\/\/www\.make-it-in-germany\.com/);
   const zip = await fetch(`${base}/pfiles/${pl.id}/videos.zip`, { headers: H });
@@ -92,6 +93,8 @@ test("autopilot: plan → make → review law video → post on schedule", async
   await app.tick();
   assert.equal(posts.length, 0);
   await api("PUT", `/api/plans/${pl.id}`, { auto: true });
+  await api("POST", `/api/plans/${pl.id}/items/0/approve`);
+  await api("POST", `/api/plans/${pl.id}/items/3/approve`);
   await app.tick();
   pl = (await api("GET", `/api/plans/${pl.id}`)).json;
   const yt = posts.filter((x) => x.platform === "youtube");
@@ -115,7 +118,7 @@ test("autopilot: plan → make → review law video → post on schedule", async
 
 test("future days are not posted early; public links are signed", async () => {
   const c = (await api("GET", "/api/clients")).json[0];
-  const p = await api("POST", `/api/clients/${c.id}/plans`, { topics: ["tech_hacks"], days: 2, start: "2099-01-01", platforms: ["youtube", "instagram"], auto: true });
+  const p = await api("POST", `/api/clients/${c.id}/plans`, { topics: ["tech_hacks"], days: 2, start: "2099-01-01", platforms: ["youtube", "instagram"], auto: true, style: "classic" });
   await app.whenIdle(); await api("POST", `/api/plans/${p.json.id}/make`); await app.whenIdle();
   const n = posts.length; await app.tick();
   assert.equal(posts.length, n);

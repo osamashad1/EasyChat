@@ -9,7 +9,7 @@ export const PLATFORMS = {
   instagram: { label: "Instagram Reels", fields: ["igUserId", "pageToken"] },
   tiktok: { label: "TikTok (manual upload)", fields: [] },
 };
-const GRAPH = "https://graph.facebook.com/v21.0";
+export const GRAPH = "https://graph.facebook.com/v21.0";
 
 export function connected(social = {}) {
   return Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, k === "tiktok" ? false : p.fields.every((f) => String(social[k]?.[f] || "").length > 3)]));
@@ -27,7 +27,7 @@ export function mergeSocial(old = {}, input = {}) {
   return out;
 }
 
-async function ok(res, what) {
+export async function ok(res, what) {
   const text = await res.text();
   let body; try { body = JSON.parse(text); } catch { body = { raw: text.slice(0, 200) }; }
   if (!res.ok || body.error) throw new Error(`${what}: ${body.error?.message || body.error_description || body.error || body.raw || res.status}`);

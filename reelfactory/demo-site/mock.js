@@ -1,7 +1,7 @@
 // Online demo: answers the dashboard's API calls inside the browser, so everything can be tried without a server.
 // Data is kept in this browser only. Videos are pre-made samples from the real ReelDesk engine.
 (() => {
-  const D = window.DEMO_DATA, KEY = "reeldesk-demo-v2";
+  const D = window.DEMO_DATA, KEY = "reeldesk-demo-v3";
   const now = () => Date.now();
   const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
@@ -49,6 +49,40 @@
     vocab_de: ["der Termin", "die Kündigung", "Danke schön"], vocab_en: ["significant", "nevertheless"] };
   const SAMPLE = { life_hacks: "life_hacks", germany_life: "germany_life", immigration: "immigration", tech_hacks: "tech_hacks", documentary: "documentary", story: "story", vocab_de: "vocab_de", vocab_en: "vocab_de" };
   const SAMPLE_TITLE = { life_hacks: "3 hacks to save money every month", germany_life: "First week in Germany: 3 must-dos", immigration: "Student job hours in Germany", tech_hacks: "Translate any sign with your phone camera", documentary: "How the Berlin Wall fell in one night", story: "Rafi's first day at the Ausländerbehörde (Part 1)" };
+  const OV = { // info-reel style samples: keyword + private message, numbers → person checks first
+    life_hacks: { kw: "BUDGET", dm: "Here is the free budget sheet 👉 (your link)", money: true, title: "Where your €100 student budget really goes" },
+    germany_life: { kw: "WEEK1", dm: "Here is the first-week checklist 👉 (your link)", money: false, title: "First week in Germany? Do these 5 things" },
+    immigration: { kw: "WORK", dm: "The official page: https://www.make-it-in-germany.com/en/study-vocational-training/studies-in-germany/work", money: true, title: "Student in Germany? How much can you work?" },
+    tech_hacks: { kw: "TOOL", dm: "Here is how it works 👉 (your link)", money: false, title: "I stopped editing reels by hand" },
+    documentary: { kw: "", dm: "", money: false, title: "How Bangladeshis came to Germany" },
+    story: { kw: "PART2", dm: "Part 2 is coming tomorrow 🙌", money: false, title: "My first day at the Bürgeramt (Part 1)" },
+  };
+  const MONEY = /[€$£৳%]|\b(euro|tax|salary|gross|net|rent|visa|fee|loan)\b|টাকা|বেতন/i;
+  const styleFor = (style, topic, i) => (topic.startsWith("vocab") ? "classic" : style === "classic" ? "classic" : style === "overlay" ? "overlay" : i % 2 ? "classic" : "overlay");
+  function finishItem(it) {
+    if (it.clip) {
+      const money = MONEY.test(it.clipText || "") && /\d/.test(it.clipText || "");
+      it.file = "own_clip.mp4"; it.video = { title: it.title === "My own video" ? "My screen recording, edited by AI" : it.title, has_numbers: money, style: "overlay",
+        review_note: money ? "Demo: your clip mentions money numbers. Check them, then approve." : "" };
+      it.state = money ? "needs_review" : "ready"; it.stt = it.clipText ? "typed" : "azure";
+      const kw = ((it.clipText || "").match(/comment\s+["“]?([A-Za-z0-9]{2,16})/i) || [])[1];
+      if (kw && !it.dm) it.dm = { keyword: kw.toUpperCase(), text: "Thanks for your comment! Here is the link: (add it here)" };
+      return;
+    }
+    const o = OV[it.topic];
+    if (it.style === "overlay" && o) {
+      it.file = `ov_${it.topic}.mp4`;
+      it.video = { title: o.title, has_numbers: o.money, style: "overlay", review_note: o.money || TOPICS[it.topic].review ? "Demo: check every number and rule against the official page before posting." : "",
+        sources: it.topic === "immigration" ? [{ title: "Make it in Germany: working while studying", url: "https://www.make-it-in-germany.com/en/study-vocational-training/studies-in-germany/work" }] : [] };
+      if (o.kw && !it.dm) it.dm = { keyword: o.kw, text: o.dm };
+      it.state = o.money || TOPICS[it.topic].review ? "needs_review" : "ready";
+      return;
+    }
+    it.file = SAMPLE[it.topic] + ".mp4";
+    const money = it.topic === "life_hacks";
+    it.video = { title: it.title, has_numbers: money, review_note: TOPICS[it.topic].review || money ? "Demo: check the current rules and numbers on the official page, then approve." : "" };
+    it.state = TOPICS[it.topic].review || money ? "needs_review" : "ready";
+  }
   // Plans progress with time, like the real server: planning ~2.5 s, then ~1.5 s per video.
   function planView(pl) {
     const v = JSON.parse(JSON.stringify(pl));
@@ -57,11 +91,16 @@
       const k = Math.floor((now() - v.makeAt) / 1500);
       (v.queue || []).forEach((n, j) => {
         const it = v.items[n];
-        if (j < k) { it.file = SAMPLE[it.topic] + ".mp4"; it.video = { title: SAMPLE_TITLE[it.topic] ? `${it.title}` : it.title, review_note: TOPICS[it.topic].review ? "Demo: check the current rules and numbers on the official page before posting." : "", sources: TOPICS[it.topic].review ? [{ title: "Make it in Germany", url: "https://www.make-it-in-germany.com" }] : [] }; it.state = TOPICS[it.topic].review ? "needs_review" : "ready"; }
+        if (j < k) { finishItem(it); return; }
+        if (false) { it.file = SAMPLE[it.topic] + ".mp4"; it.video = { title: SAMPLE_TITLE[it.topic] ? `${it.title}` : it.title, review_note: TOPICS[it.topic].review ? "Demo: check the current rules and numbers on the official page before posting." : "", sources: TOPICS[it.topic].review ? [{ title: "Make it in Germany", url: "https://www.make-it-in-germany.com" }] : [] }; it.state = TOPICS[it.topic].review ? "needs_review" : "ready"; }
         else if (j === k) it.state = "making";
       });
       v.progress = k < v.queue.length ? `Making video ${k + 1} of ${v.queue.length} (demo: shows a sample video for each kind)` : "Ready: turn on automatic posting or download";
       if (k >= v.queue.length) v.status = "scheduled";
+    }
+    for (const it of v.items) if (it.clipAt && (it.state === "writing" || it.state === "making")) {
+      const t = now() - it.clipAt;
+      if (t > 6000) { finishItem(it); } else it.state = t > 2500 ? "making" : "writing";
     }
     if (v.status === "scheduled") v.progress = v.auto ? "Posting automatically on each day" : "Ready: turn on automatic posting or download";
     return v;
@@ -87,7 +126,7 @@
       if (pw.length < 8) return json({ error: "Password needs at least 8 characters" }, 400);
       user.password = pw; save(); return json({ ok: true });
     }
-    if (p === "/api/status") return json({ demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: TOPICS, platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin" });
+    if (p === "/api/status") return json({ styles: { mix: "Mix both styles", overlay: "Headline + list style", classic: "Animated cards style" }, langs: { bn: "বাংলা", en: "English", de: "Deutsch" }, stt: "azure", demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: TOPICS, platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin" });
     if (p === "/api/users") {
       if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
       if (method === "GET") return json(S.users.map(pub));
@@ -116,9 +155,9 @@
       const days = Math.min(31, Math.max(1, Number(b.days) || 30)), start = b.start || new Date().toISOString().slice(0, 10), time = b.time || "19:00";
       const items = Array.from({ length: days }, (_, i) => {
         const topic = topics[i % topics.length], pool = IDEAS[topic], d = new Date(start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
-        return { n: i, date: d.toISOString().slice(0, 10), time, topic, title: pool[Math.floor(i / topics.length) % pool.length], angle: "", state: "idea", posts: {} };
+        return { n: i, date: d.toISOString().slice(0, 10), time, topic, title: pool[Math.floor(i / topics.length) % pool.length], angle: "", state: "idea", posts: {}, style: styleFor(b.style || "mix", topic, i) };
       });
-      const pl = { id: rid(), client: r[1], created: new Date().toISOString(), plannedAt: now(), status: "planning", topics, days, start, time, platforms: b.platforms || [], series: String(b.series || "").trim(), auto: false, items };
+      const pl = { id: rid(), client: r[1], created: new Date().toISOString(), plannedAt: now(), status: "planning", topics, days, start, time, style: b.style || "mix", lang: b.lang || "bn", dm: b.dm !== false, platforms: b.platforms || [], series: String(b.series || "").trim(), auto: false, items };
       S.plans.push(pl); save(); return json(planView(pl), 202);
     }
     if ((r = m(/^\/api\/plans\/([^/]+)(\/.*)?$/))) {
@@ -126,14 +165,29 @@
       const rest = r[2] || "", v = planView(pl); Object.assign(pl, { status: v.status, items: v.items });
       let q;
       if (!rest && method === "PUT") { const b = body_(); if (b.auto !== undefined) pl.auto = !!b.auto; }
+      else if (rest === "/items" && method === "POST") {
+        const b = body_(), last = pl.items[pl.items.length - 1], d = new Date((last?.date || pl.start) + "T12:00:00Z"); if (last) d.setUTCDate(d.getUTCDate() + 1);
+        pl.items.push({ n: pl.items.length, date: d.toISOString().slice(0, 10), time: pl.time, topic: pl.topics[0], title: String(b.title || "My own video").slice(0, 90), angle: "", state: "idea", posts: {}, style: "overlay" });
+      }
       else if (rest === "/make") { pl.status = "making"; pl.makeAt = now(); pl.queue = pl.items.filter((x) => x.state === "idea" || x.state === "failed").map((x) => x.n); }
       else if ((q = rest.match(/^\/items\/(\d+)(\/\w[\w-]*)?$/))) {
         const it = pl.items[+q[1]], act = q[2] || ""; if (!it) return json({ error: "not found" }, 404);
         if (act === "/approve") it.state = "ready";
+        else if (act === "/clip") {
+          if (!(body instanceof Blob) || body.size < 2000) return json({ error: "The file is empty" }, 400);
+          if (!/^video\//.test(body.type || "video/mp4")) return json({ error: "Upload a video file" }, 400);
+          it.clip = "own"; it.style = "overlay"; it.state = "writing"; it.clipAt = now(); delete it.file; delete it.video;
+        }
         else if (act === "/post-now") {
           if (it.state === "needs_review") return json({ error: "Approve this video first: it is about rules and laws" }, 409);
+          if (it.state === "needs_review") return json({ error: "Approve this video first: it has rules, laws or money numbers" }, 409);
           for (const pf of pl.platforms.filter((x) => x !== "tiktok")) it.posts[pf] = (S.social[pl.client] || {})[pf] ? { status: "simulated" } : { status: "not-connected" };
-        } else { const b = body_(); if (b.title) { it.title = String(b.title).slice(0, 90); it.state = "idea"; delete it.file; delete it.video; } if (b.skip !== undefined) it.state = b.skip ? "skipped" : it.file ? "ready" : "idea"; }
+          if (it.dm?.keyword && it.posts.instagram?.status === "simulated") { it.dm.log = [{ user: "anna.k", ok: true }, { user: "rafi_de", ok: true }, { user: "nusrat.b", ok: true }]; it.dm.checked = new Date().toISOString(); }
+        } else { const b = body_();
+          if (b.style === "overlay" || b.style === "classic") { if (it.style !== b.style && !it.clip) { it.style = b.style; if (it.file) { it.state = "idea"; delete it.file; delete it.video; } } }
+          if (b.clipText !== undefined) it.clipText = String(b.clipText).slice(0, 5000);
+          if (b.dm) { it.dm ||= {}; if (b.dm.text !== undefined) it.dm.text = String(b.dm.text).slice(0, 1000); if (b.dm.off !== undefined) it.dm.off = !!b.dm.off; }
+          if (b.title) { it.title = String(b.title).slice(0, 90); it.state = "idea"; delete it.file; delete it.video; } if (b.skip !== undefined) it.state = b.skip ? "skipped" : it.file ? (it.video?.has_numbers || TOPICS[it.topic].review ? "needs_review" : "ready") : "idea"; }
       }
       save(); return json(planView(pl));
     }
@@ -201,6 +255,27 @@
       return handle((init.method || "GET").toUpperCase(), url, init.body);
     }
     return realFetch(input, init);
+  };
+
+  // Uploads with a progress bar use XMLHttpRequest: answer those in the browser too.
+  const XO = XMLHttpRequest.prototype.open, XS = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (m, url, ...rest) { this._demo = new URL(url, location.href).pathname.startsWith("/api/") ? [m.toUpperCase(), url] : null; return this._demo ? undefined : XO.call(this, m, url, ...rest); };
+  XMLHttpRequest.prototype.setRequestHeader = new Proxy(XMLHttpRequest.prototype.setRequestHeader, { apply: (f, x, a) => (x._demo ? undefined : f.apply(x, a)) });
+  XMLHttpRequest.prototype.send = function (body) {
+    if (!this._demo) return XS.call(this, body);
+    const x = this;
+    let pct = 0;
+    const step = () => {
+      pct = Math.min(100, pct + 25);
+      x.upload.onprogress?.({ lengthComputable: true, loaded: pct, total: 100 });
+      if (pct < 100) return setTimeout(step, 250);
+      handle(x._demo[0], x._demo[1], body).then(async (r) => {
+        const text = await r.text();
+        Object.defineProperty(x, "status", { value: r.status }); Object.defineProperty(x, "responseText", { value: text });
+        x.onload?.();
+      });
+    };
+    setTimeout(step, 100);
   };
 
   // Recordings play back from this browser: point the studio's audio players at them.

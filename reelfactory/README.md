@@ -34,6 +34,14 @@ YouTube Shorts, Facebook Reels and Instagram Reels (`src/publish.js`). TikTok: d
 Immigration videos are researched on official government sites only (`OFFICIAL_DOMAINS` in `src/formats.js`) and wait for a person's approval.
 Code: `src/formats.js` (types), `writeVideo`/`planMonth` in `src/content.js`, `videoScenes` in `src/render.js`, plans + scheduler in `src/server.js`.
 
+**Info-reel style** (headline bar that stays, rows/tables/callouts/UI cards building up one by one, word-by-word captions,
+"Comment KEYWORD 👇", disclaimer): `writeOverlay` in `src/content.js`, `overlayScenes` + `renderOverlay` in `src/render.js`
+(one continuous background, every element its own layer on one timeline). Layouts: `stack` (tables, green/red pills),
+`side` (callouts beside a talking head), `card` (cream list), `ui` (price/terminal/stat/stamp cards).
+**Own clips**: upload a talking-head or screen recording → `src/transcribe.js` (Azure fast transcription, faster-whisper, or typed text)
+→ `editTalk` (AI places headline and callouts at the moments they're said) → rendered over the clip with its own sound.
+**Comment → DM**: `src/dm.js` sends one Instagram private reply per keyword comment. **Numbers check**: `hasNumbers` in `src/formats.js`.
+
 ## Run
 
 ```bash

@@ -100,10 +100,21 @@ textarea{min-height:70px}
 .s-idea{background:#7c7894}.s-writing,.s-making{background:var(--blue)}.s-needs_review{background:#d97706}.s-ready{background:var(--green)}.s-posted{background:var(--violet)}.s-failed{background:var(--red)}.s-skipped{background:#9ca3af}
 .kpill{display:inline-flex;gap:4px;align-items:center;font:700 12px system-ui;color:var(--k)}
 .review{background:#fef3c7;color:#78350f;border-radius:10px;padding:8px;font-size:13px}
+.styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stl{border:2px solid var(--line);border-radius:16px;padding:10px;cursor:pointer;background:var(--paper);color:var(--ink);font:700 15px/1.25 system-ui;display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left}
+.stl small{font-weight:500;color:var(--muted)}.stl .e{font-size:22px}
+.stl.on{border-color:#7c3aed;box-shadow:0 0 0 3px #ede9fe;background:#faf5ff}
+.mock{width:100%;height:74px;border-radius:10px;background:linear-gradient(160deg,#334155,#0f172a);display:flex;flex-direction:column;gap:5px;padding:7px;box-sizing:border-box}
+.mock i{display:block;height:12px;background:#000;border:1px solid #fff3;border-radius:3px}.mock b{display:block;height:9px;width:70%;border-radius:3px;background:linear-gradient(90deg,#000 35%,#16a34a 35% 68%,#dc2626 68%)}
+.m-classic{align-items:center;justify-content:center;background:linear-gradient(160deg,#7c3aed,#db2777)}.m-classic i{width:70%;height:16px;background:#facc15;border:0}.m-classic b{width:50%;background:#fff}
+.m-mix{background:linear-gradient(90deg,#0f172a 50%,#7c3aed 50%)}
+.spill{color:#475569}
+.dm{background:#fdf2f8;border:1px solid #fbcfe8;border-radius:10px;padding:8px;font-size:13px;color:#831843}.dmt{background:#fff;border-radius:8px;padding:6px;margin:4px 0;color:#111;word-break:break-word}.dmt[contenteditable=true]{outline:2px solid #db2777}
+.clipbox{background:#eff6ff;border:1px dashed #60a5fa;border-radius:10px;padding:10px;font-size:13px;display:flex;flex-direction:column;gap:6px}.clipbox textarea{min-height:70px}
 .posts{font-size:12px;display:flex;flex-direction:column;gap:2px}
 .toggle{display:inline-flex;align-items:center;gap:10px;font-weight:700;cursor:pointer}
 .toggle input{display:none}
-.toggle i{width:50px;height:28px;border-radius:20px;background:var(--line);position:relative;transition:.2s}
+.toggle i{flex:none;width:50px;height:28px;border-radius:20px;background:var(--line);position:relative;transition:.2s}
 .toggle i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
 .toggle input:checked+i{background:var(--green)}
 .toggle input:checked+i::after{left:25px}
@@ -132,7 +143,7 @@ textarea{min-height:70px}
 .ok{color:var(--green);font-weight:700}
 @media(max-width:900px){.steps{grid-template-columns:repeat(5,minmax(150px,1fr));overflow-x:auto;padding-bottom:4px}.two{grid-template-columns:minmax(0,1fr)}.phone{margin:0 auto}}
 @media(max-width:700px){.scene{grid-template-columns:minmax(0,1fr)}.scene .ctl{align-items:flex-start}}
-@media(max-width:560px){.card{padding:16px;border-radius:18px}.logo{font-size:22px}.r2,.r3{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.days{grid-template-columns:minmax(0,1fr)}.scene .say{font-size:19px}.btn{min-height:46px}.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.card{padding:16px;border-radius:18px}.logo{font-size:22px}.r2,.r3{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.days{grid-template-columns:minmax(0,1fr)}.scene .say{font-size:19px}.btn{min-height:46px}.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}.styles{grid-template-columns:minmax(0,1fr)}.stl{flex-direction:row;flex-wrap:wrap;align-items:center}.mock{height:40px;width:64px}}
 </style>
 </head>
 <body>
@@ -259,33 +270,39 @@ function preview() {
 }
 
 // ---------- 2 autopilot ----------
-let pick = { kinds: new Set(["life_hacks", "germany_life", "tech_hacks", "story"]), plats: new Set() };
+let pick = { kinds: new Set(["life_hacks", "germany_life", "tech_hacks", "story"]), plats: new Set(), style: "mix", lang: "bn", dm: true };
 async function panePlan() {
   const conn = cur.connected || {};
   const topics = st.topics || {};
-  $("#pane").innerHTML = `${howto("<b>Step 2.</b> Pick the kinds of videos, choose when to post, then press <b>Plan my month</b>. The AI suggests one idea per day; you can change any idea. Then press <b>Make all videos</b>, check them, and switch on <b>Post automatically</b>.")}
+  $("#pane").innerHTML = `${howto("<b>Step 2.</b> Pick the kinds of videos, choose when to post, then press <b>Plan my month</b>. The AI suggests one idea per day; you can change any idea. Then press <b>Make all videos</b>, check them, and switch on <b>Post automatically</b>. Want your own face in a video? Press <b>🎥 Use my clip</b> on any day (or <b>➕ Add my own video</b>).")}
     <div class="box"><h3><span class="n">1</span>What kinds of videos?</h3><p class="note">Pick as many as you like: the month mixes them.</p>
       <div class="kinds">${Object.entries(topics).map(([k, t]) => { const [e, col, s] = KIND[k] || ["🎥", "#6d28d9", ""]; return `<button class="kind ${pick.kinds.has(k) ? "on" : ""}" data-kind="${k}" style="--k:${col}"><span class="e">${e}</span>${esc(t.label.replace(/ \(.*\)/, ""))}<small>${esc(s)}</small></button>`; }).join("")}</div>
       ${topics.immigration ? `<p class="note" style="margin-top:8px">⚖️ Rules & law videos are researched on official government sites only, and are <b>never posted until a person approves them</b>.</p>` : ""}</div>
-    <div class="box"><h3><span class="n">2</span>When?</h3>
+    <div class="box"><h3><span class="n">2</span>Which style?</h3><p class="note">Like the reels you sent: a headline that stays on top, rows and boxes that pop up one by one, words captioned as they're spoken, and "Comment KEYWORD 👇" at the end.</p>
+      <div class="styles">${[["overlay", "🧾", "Headline + list", "table, pills, captions"], ["classic", "🎴", "Animated cards", "big text, motion, scenes"], ["mix", "🔀", "Mix both", "alternates day by day"]].map(([k, e, l, d]) => `<button class="stl ${pick.style === k ? "on" : ""}" data-style-pick="${k}"><span class="mock m-${k}"><i></i><b></b><b></b><b></b></span><span class="e">${e}</span>${l}<small>${d}</small></button>`).join("")}</div>
+      <label class="toggle" style="margin-top:10px"><input type="checkbox" id="p-dm" ${pick.dm ? "checked" : ""}><i></i>💬 When someone comments the keyword on Instagram, send them the promised link by private message</label></div>
+    <div class="box"><h3><span class="n">3</span>When?</h3>
       <div class="r3"><div><label for="p-start">First day</label><input id="p-start" type="date" value="${new Date(Date.now() + 864e5).toISOString().slice(0, 10)}"></div>
       <div><label for="p-days">How many days</label><select id="p-days">${[7, 14, 30].map((n) => `<option ${n === 30 ? "selected" : ""}>${n}</option>`).join("")}</select></div>
       <div><label for="p-time">Post time (${esc(st.postTz || "")})</label><input id="p-time" type="time" value="19:00"></div></div>
-      <div class="r3"><div><label for="p-lang">Language</label><select id="p-lang"><option value="bn">বাংলা Bangla</option><option value="en">English</option></select></div>
+      <div class="r3"><div><label for="p-lang">Language</label><select id="p-lang">${Object.entries(st.langs || { bn: "বাংলা", en: "English", de: "Deutsch" }).map(([k, l]) => `<option value="${k}" ${pick.lang === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
       <div><label for="p-voice">Voice</label><select id="p-voice"><option value="ai" ${provider === "none" ? "disabled" : ""}>AI voice${provider === "espeak" ? " (test voice)" : ""}</option><option value="none" ${provider === "none" ? "selected" : ""}>No voice (music & text)</option></select></div>
       <div><label for="p-series">Series name (optional)</label><input id="p-series" placeholder="30 দিনে জার্মানি"></div></div>
       <label for="p-bg">Background footage</label><select id="p-bg"><option value="auto">Auto: my footage → matching free stock footage → animated</option><option value="library">Only my footage</option><option value="stock">Only free stock footage</option><option value="animated">Animated brand colours</option></select></div>
-    <div class="box"><h3><span class="n">3</span>Where to post?</h3>
+    <div class="box"><h3><span class="n">4</span>Where to post?</h3>
       <div class="plats">${Object.entries(st.platforms || {}).map(([k, l]) => `<button class="plat ${pick.plats.has(k) ? "on" : ""}" data-plat="${k}">${PLAT[k]?.[0] || ""} ${esc(l)}<em>${k === "tiktok" ? "download" : conn[k] ? "✓ connected" : "not connected"}</em></button>`).join("")}</div>
       <p class="note" style="margin-top:8px">Not connected yet? That's fine: plan and make first, connect in step 5. TikTok only lets approved apps post, so TikTok videos are ready to download and upload.</p></div>
     <div class="bar"><button class="btn" id="planGo">✨ Plan my month</button><span class="err" id="pErr"></span></div>
     <div id="plans"></div>`;
   $$("[data-kind]").forEach((b) => (b.onclick = () => { const k = b.dataset.kind; pick.kinds.has(k) ? pick.kinds.delete(k) : pick.kinds.add(k); b.classList.toggle("on"); }));
+  $$("[data-style-pick]").forEach((b) => (b.onclick = () => { pick.style = b.dataset.stylePick; $$("[data-style-pick]").forEach((x) => x.classList.toggle("on", x === b)); }));
+  $("#p-lang").onchange = () => (pick.lang = $("#p-lang").value);
+  $("#p-dm").onchange = () => (pick.dm = $("#p-dm").checked);
   $$("[data-plat]").forEach((b) => (b.onclick = () => { const k = b.dataset.plat; pick.plats.has(k) ? pick.plats.delete(k) : pick.plats.add(k); b.classList.toggle("on"); }));
   $("#planGo").onclick = async () => {
     $("#pErr").textContent = "";
     if (!pick.kinds.size) { $("#pErr").textContent = "Pick at least one kind of video."; return; }
-    try { await api("POST", `/api/clients/${cur.id}/plans`, { topics: [...pick.kinds], days: Number($("#p-days").value), start: $("#p-start").value, time: $("#p-time").value, lang: $("#p-lang").value, voice: $("#p-voice").value, series: $("#p-series").value.trim(), background: $("#p-bg").value, platforms: [...pick.plats], auto: false }); loadPlans(true); }
+    try { await api("POST", `/api/clients/${cur.id}/plans`, { topics: [...pick.kinds], days: Number($("#p-days").value), start: $("#p-start").value, time: $("#p-time").value, lang: $("#p-lang").value, voice: $("#p-voice").value, series: $("#p-series").value.trim(), background: $("#p-bg").value, platforms: [...pick.plats], auto: false, style: pick.style, dm: pick.dm }); loadPlans(true); }
     catch (e) { $("#pErr").textContent = e.message; }
   };
   loadPlans();
@@ -301,34 +318,45 @@ async function loadPlans(scroll) {
     const busy = pl.status === "planning" || pl.status === "making";
     const pct = pl.status === "planning" ? 10 : pl.items.length ? (made / pl.items.length) * 100 : 0;
     return `<div class="plan" data-plan="${esc(pl.id)}"><div class="plan-h"><div><h2 style="margin:0">📅 ${esc(pl.series || "Plan")} · ${pl.days} days from ${esc(pl.start)}</h2>
-        <div class="note">${pl.topics.map((t) => `${KIND[t]?.[0] || ""} ${esc(st.topics?.[t]?.label.replace(/ \(.*\)/, "") || t)}`).join(" · ")} · posts at ${esc(pl.time)} · ${pl.platforms.map((p) => PLAT[p]?.[0] || p).join(" ") || "no platforms chosen"}</div></div>
+        <div class="note">${pl.topics.map((t) => `${KIND[t]?.[0] || ""} ${esc(st.topics?.[t]?.label.replace(/ \(.*\)/, "") || t)}`).join(" · ")} · ${esc(st.langs?.[pl.lang] || pl.lang || "")} · ${esc(st.styles?.[pl.style] || "")} · posts at ${esc(pl.time)} · ${pl.platforms.map((p) => PLAT[p]?.[0] || p).join(" ") || "no platforms chosen"}</div></div>
         <label class="toggle"><input type="checkbox" data-auto ${pl.auto ? "checked" : ""}><i></i>Post automatically</label></div>
       <div class="prog"><div style="width:${pct}%"></div></div>
       <div class="note"><b>${esc(pl.progress || "")}</b> · ${made}/${pl.items.length} made · ${posted} posted${review ? ` · <b style="color:#d97706">${review} waiting for your check</b>` : ""}</div>
       ${pl.error ? `<div class="err">${esc(pl.error)}</div>` : ""}
       <div class="bar">${pl.items.some((x) => x.state === "idea" || x.state === "failed") && !busy ? `<button class="btn" data-make>🎬 Make all videos</button>` : ""}
+        ${!busy ? `<button class="btn ghost" data-addday>➕ Add my own video</button>` : ""}
         ${made ? `<a class="btn ghost" href="/pfiles/${pl.id}/videos.zip">⬇ Download all (ZIP)</a><a class="btn ghost" href="/pfiles/${pl.id}/calendar.csv">🗓 Calendar (CSV)</a>` : ""}</div>
       <div class="days">${pl.items.map((it) => dayCard(pl, it)).join("")}</div></div>`;
   }).join("");
   if (scroll) el.scrollIntoView({ behavior: "smooth", block: "start" });
   clearTimeout(timer);
-  if (plans.some((p) => p.status === "planning" || p.status === "making")) timer = setTimeout(() => loadPlans(), 3000);
+  if (plans.some((p) => p.status === "planning" || p.status === "making" || p.items.some((x) => x.state === "writing" || x.state === "making"))) timer = setTimeout(() => loadPlans(), 3000);
 }
 function dayCard(pl, it) {
   const [e, col] = KIND[it.topic] || ["🎥", "#6d28d9"];
   const posts = Object.entries(it.posts || {}).map(([p, r]) => `<span>${PLAT[p]?.[0] || p} ${r.status === "posted" ? (r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">posted</a>` : "posted") : r.status === "not-connected" ? "not connected" : r.status === "simulated" ? "demo only, not really posted" : `<span class="err">${esc(r.status)}${r.error ? ": " + esc(r.error) : ""}</span>`}</span>`).join("");
   const canEdit = ["idea", "failed", "ready", "needs_review"].includes(it.state);
+  const style = it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 Headline + list" : "🎴 Animated cards";
+  const dm = it.dm?.keyword ? `<div class="dm"><b>💬 Comment “${esc(it.dm.keyword)}”</b> → private message${it.dm.off ? " <i>(off)</i>" : ""}:<div class="dmt" data-dmtext>${esc(it.dm.text || "(write the message, e.g. your link)")}</div>
+      <div class="note">${(it.dm.log || []).filter((x) => x.ok).length} sent${it.dm.checked ? ` · checked ${esc(it.dm.checked.slice(11, 16))}` : ""}${it.dm.error ? ` · <span class="err">${esc(it.dm.error)}</span>` : ""}</div>
+      <div class="bar"><button class="btn ghost small" data-dm>✏️ Edit message</button><button class="btn ghost small" data-dmoff="${it.dm.off ? 0 : 1}">${it.dm.off ? "Turn on" : "Turn off"}</button></div></div>` : "";
   return `<div class="day" data-n="${it.n}" style="--k:${col}">
     <div class="d"><span>Day ${it.n + 1} · ${esc(it.date)} ${esc(it.time)}</span><span class="pill s-${esc(it.state)}">${STATE[it.state] || esc(it.state)}</span></div>
-    <span class="kpill">${e} ${esc(st.topics?.[it.topic]?.label.replace(/ \(.*\)/, "") || it.topic)}</span>
+    <span class="kpill">${e} ${esc(st.topics?.[it.topic]?.label.replace(/ \(.*\)/, "") || it.topic)}</span> <span class="kpill spill">${style}</span>
     <div class="t" data-title>${esc(it.video?.title || it.title)}</div>
     ${it.file ? `<video src="/pfiles/${pl.id}/${esc(it.file)}" poster="/pfiles/${pl.id}/${esc(it.file.replace(/\.mp4$/, ".jpg"))}" controls preload="metadata" playsinline></video>` : it.angle ? `<div class="note">${esc(it.angle)}</div>` : ""}
-    ${it.state === "needs_review" ? `<div class="review">⚖️ <b>Check before posting:</b> ${esc(it.video?.review_note || "Check every rule and number.")}${(it.video?.sources || []).map((s) => `<br>🔗 <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)}</a>`).join("")}</div>` : ""}
+    ${it.state === "needs_review" ? `<div class="review">${it.video?.has_numbers ? "🔢" : "⚖️"} <b>Check before posting${it.video?.has_numbers ? " (money/tax/law numbers)" : ""}:</b> ${esc(it.video?.review_note || "Check every rule and number.")}${(it.video?.sources || []).map((s) => `<br>🔗 <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)}</a>`).join("")}</div>` : ""}
     ${it.error ? `<div class="err">${esc(it.error)}</div>` : ""}
+    ${dm}
     ${posts ? `<div class="posts">${posts}</div>` : ""}
+    <div class="clipbox" hidden><b>🎥 Your own video</b> (talking head or screen recording, up to 5 min). The AI listens, adds the headline, pop-up boxes and word-by-word captions. Your sound stays.
+      <label>What you say (optional: makes captions exact if speech-to-text isn't set up)</label><textarea data-cliptext placeholder="Don't start a company in Germany until you know these costs…">${esc(it.clipText || "")}</textarea>
+      <input type="file" accept="video/*" data-clipfile><div class="bar"><button class="btn small" data-clipgo>⬆ Upload & edit</button><span class="note" data-clipmsg></span></div></div>
     <div class="bar" style="margin-top:4px">
       ${it.state === "needs_review" ? `<button class="btn green small" data-approve>✓ Approve</button>` : ""}
       ${canEdit ? `<button class="btn ghost small" data-edit>✏️ Change idea</button>` : ""}
+      ${canEdit && !it.clip && it.topic.indexOf("vocab") !== 0 ? `<button class="btn ghost small" data-restyle="${it.style === "overlay" ? "classic" : "overlay"}">🔁 ${it.style === "overlay" ? "Use cards" : "Use headline + list"}</button>` : ""}
+      ${canEdit ? `<button class="btn ghost small" data-clip>🎥 Use my clip</button>` : ""}
       ${it.file && (it.state === "ready") ? `<button class="btn ghost small" data-postnow>🚀 Post now</button>` : ""}
       ${it.file ? `<a class="btn ghost small" href="/pfiles/${pl.id}/${esc(it.file)}" download>⬇</a>` : ""}
       ${it.state !== "posted" ? `<button class="btn ghost small" data-skip="${it.state === "skipped" ? 0 : 1}">${it.state === "skipped" ? "Undo skip" : "Skip"}</button>` : ""}
@@ -400,7 +428,7 @@ const GUIDE = {
   facebook: ["Facebook Reels", [["pageId", "Facebook Page ID"], ["pageToken", "Page access token (long-lived)"]],
     ["developers.facebook.com → create a Business app.", "Add your Page; give the app <b>pages_manage_posts</b>, <b>pages_read_engagement</b>, <b>publish_video</b>.", "Make a <b>long-lived Page token</b> (Graph API Explorer → your Page) and paste it here."]],
   instagram: ["Instagram Reels", [["igUserId", "Instagram business account ID"], ["pageToken", "Page access token (long-lived)"]],
-    ["Your Instagram must be a <b>Business or Creator</b> account linked to your Facebook Page.", "Same app as Facebook, plus <b>instagram_basic</b> and <b>instagram_content_publish</b>.", "Instagram downloads the video from your server, so the server needs <b>PUBLIC_URL</b> set (your https address)."]],
+    ["Your Instagram must be a <b>Business or Creator</b> account linked to your Facebook Page.", "Same app as Facebook, plus <b>instagram_basic</b> and <b>instagram_content_publish</b>. For comment → private message also <b>instagram_manage_comments</b> and <b>instagram_manage_messages</b> (and in the Instagram app allow access to messages: Settings → Messages → Connected tools).", "Instagram downloads the video from your server, so the server needs <b>PUBLIC_URL</b> set (your https address)."]],
 };
 function paneConnect() {
   const conn = cur.connected || {}, owner = me.role === "owner";
@@ -491,6 +519,29 @@ document.addEventListener("click", async (e) => {
     if (t.closest("[data-make]")) { t.closest("[data-make]").disabled = true; await api("POST", `/api/plans/${pid}/make`); return loadPlans(); }
     if (t.closest("[data-approve]")) { await api("POST", `/api/plans/${pid}/items/${n}/approve`); return loadPlans(); }
     if (t.closest("[data-postnow]")) { const b = t.closest("[data-postnow]"); b.disabled = true; b.textContent = "Posting…"; await api("POST", `/api/plans/${pid}/items/${n}/post-now`); return loadPlans(); }
+    if (t.closest("[data-addday]")) { await api("POST", `/api/plans/${pid}/items`, { title: "My own video" }); await loadPlans(); const last = $$(`[data-plan="${pid}"] .day`).at(-1); if (last) { last.querySelector(".clipbox").hidden = false; editing = true; last.scrollIntoView({ behavior: "smooth", block: "center" }); } return; }
+    if (t.closest("[data-restyle]")) { await api("PUT", `/api/plans/${pid}/items/${n}`, { style: t.closest("[data-restyle]").dataset.restyle }); return loadPlans(); }
+    if (t.closest("[data-clip]")) { const box = day.querySelector(".clipbox"); box.hidden = !box.hidden; editing = !box.hidden; return; }
+    if (t.closest("[data-clipgo]")) {
+      const f = day.querySelector("[data-clipfile]").files[0], msg = day.querySelector("[data-clipmsg]"), b = t.closest("[data-clipgo]");
+      if (!f) { msg.textContent = "Choose a video first."; return; }
+      if (f.size > 300e6) { msg.textContent = "This video is too big (max 300 MB)."; return; }
+      b.disabled = true;
+      try {
+        await api("PUT", `/api/plans/${pid}/items/${n}`, { clipText: day.querySelector("[data-cliptext]").value });
+        await new Promise((ok, bad) => { const x = new XMLHttpRequest(); x.open("POST", `/api/plans/${pid}/items/${n}/clip`); x.setRequestHeader("content-type", f.type || "video/mp4");
+          x.upload.onprogress = (ev) => { if (ev.lengthComputable) msg.textContent = `Uploading ${Math.round((ev.loaded / ev.total) * 100)}%`; };
+          x.onload = () => (x.status < 300 ? ok() : bad(new Error((() => { try { return JSON.parse(x.responseText).error; } catch { return "Upload failed"; } })())));
+          x.onerror = () => bad(new Error("Upload failed: check the connection")); x.send(f); });
+      } catch (err) { b.disabled = false; msg.textContent = err.message; return; }
+      editing = false; return loadPlans();
+    }
+    if (t.closest("[data-dmoff]")) { await api("PUT", `/api/plans/${pid}/items/${n}`, { dm: { off: t.closest("[data-dmoff]").dataset.dmoff === "1" } }); return loadPlans(); }
+    if (t.closest("[data-dm]")) {
+      const b = t.closest("[data-dm]"), tx = day.querySelector("[data-dmtext]");
+      if (b.dataset.on) { editing = false; await api("PUT", `/api/plans/${pid}/items/${n}`, { dm: { text: tx.textContent.trim() } }); return loadPlans(); }
+      editing = true; b.dataset.on = "1"; b.textContent = "💾 Save message"; tx.contentEditable = "true"; tx.focus(); return;
+    }
     if (t.closest("[data-skip]")) { await api("PUT", `/api/plans/${pid}/items/${n}`, { skip: t.closest("[data-skip]").dataset.skip === "1" }); return loadPlans(); }
     if (t.closest("[data-edit]")) {
       const b = t.closest("[data-edit]"), ti = day.querySelector("[data-title]");

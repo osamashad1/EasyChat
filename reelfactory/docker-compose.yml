@@ -3,7 +3,10 @@ name: reeldesk
 # Usage: copy .env.example to .env, fill it in, then: docker compose up -d --build
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        WHISPER: ${WHISPER:-0}
     restart: unless-stopped
     env_file: .env
     volumes:

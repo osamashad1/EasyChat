@@ -152,15 +152,6 @@
   async function handle(method, url, body) {
     const u = new URL(url, location.href), p = u.pathname;
     const body_ = () => (typeof body === "string" ? JSON.parse(body || "{}") : {});
-    if (p === "/api/topics" && method === "POST") {
-      const b = body_(), label = String(b.label || "").trim().slice(0, 50), brief = String(b.brief || "").trim().slice(0, 800);
-      if (!label || brief.length < 10) return json({ error: "Give the type a name and a sentence about what the videos should be." }, 400);
-      const id = "my_" + Math.random().toString(16).slice(2, 10);
-      (S.custom ||= {})[id] = { label, brief, format: DT.formats[b.format] ? b.format : "tips", review: !!b.review, group: "My own types", e: [...String(b.e || "✍️")].slice(0, 2).join("") || "✍️", short: brief.slice(0, 40), custom: true };
-      save(); return json({ id, ...S.custom[id] });
-    }
-    if ((r = m(/^\/api\/topics\/([^/]+)$/)) && method === "DELETE") { if (S.custom) delete S.custom[r[1]]; save(); return json({ ok: true }); }
-    if ((r = m(/^\/api\/clients\/([^/]+)\/broll\/scan$/))) return method === "POST" ? json({ error: "Demo: on your own server the AI looks at every clip (needs the Anthropic key)" }, 400) : json({ state: "idle" });
     if (p === "/api/login" && method === "POST") {
       const { username, password } = body_();
       const user = S.users.find((x) => x.username === String(username || "").trim().toLowerCase() && x.password === password);
@@ -172,6 +163,15 @@
     if (!user) return json({ error: "login required" }, 401);
     const m = (re) => p.match(re);
     let r;
+    if (p === "/api/topics" && method === "POST") {
+      const b = body_(), label = String(b.label || "").trim().slice(0, 50), brief = String(b.brief || "").trim().slice(0, 800);
+      if (!label || brief.length < 10) return json({ error: "Give the type a name and a sentence about what the videos should be." }, 400);
+      const id = "my_" + Math.random().toString(16).slice(2, 10);
+      (S.custom ||= {})[id] = { label, brief, format: DT.formats[b.format] ? b.format : "tips", review: !!b.review, group: "My own types", e: [...String(b.e || "✍️")].slice(0, 2).join("") || "✍️", short: brief.slice(0, 40), custom: true };
+      save(); return json({ id, ...S.custom[id] });
+    }
+    if ((r = m(/^\/api\/topics\/([^/]+)$/)) && method === "DELETE") { if (S.custom) delete S.custom[r[1]]; save(); return json({ ok: true }); }
+    if ((r = m(/^\/api\/clients\/([^/]+)\/broll\/scan$/))) return method === "POST" ? json({ error: "Demo: on your own server the AI looks at every clip (needs the Anthropic key)" }, 400) : json({ state: "idle" });
     if (p === "/api/me") return json(pub(user));
     if (p === "/api/me/password") {
       const pw = body_().password || "";

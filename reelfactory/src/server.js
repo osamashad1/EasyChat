@@ -10,10 +10,16 @@ import { fileURLToPath } from "node:url";
 import { writeCards, demoMode, writeVideo, planMonth, writeOverlay, editTalk } from "./content.js";
 import { transcribe as speechToText, transcribeProvider } from "./transcribe.js";
 import { replyToComments } from "./dm.js";
+import { checkVideo } from "./qa.js";
+import { systemCheck } from "./health.js";
+import { updatePlanStats, winners as topVideos } from "./stats.js";
+import * as telegram from "./notify.js";
+import { syncDrive, loadKnowledge, saveKnowledge, relevant as driveRelevant, overview as driveOverview, folderIdFrom, driveMode } from "./drive.js";
 import { TOPICS, topicOf, STYLES, LANGS, hasNumbers } from "./formats.js";
 import { PLATFORMS, connected, mergeSocial, publishTo } from "./publish.js";
-import { renderReel, renderOverlay, cleanBrand } from "./render.js";
-import { narration, voiceProvider, duration } from "./voice.js";
+import { renderReel, renderOverlay, cleanBrand, overlayNarration, videoNarration } from "./render.js";
+import { narration, voiceProvider, duration, EN_VOICES, enVoice, speak } from "./voice.js";
+import { sceneTexts, splitVoice, cleanVoice, removeFiles } from "./voiceover.js";
 import { pickSceneFootage, listLibrary, addToLibrary, removeFromLibrary, creditsFor, onlineSources } from "./broll.js";
 import os from "node:os";
 import { PACKS, packOf } from "./packs.js";
@@ -26,7 +32,7 @@ const id = () => crypto.randomBytes(8).toString("hex");
 // Cover picture for a video (phones show it before playing). Never fails the job.
 const thumb = (mp4, at = 2.5) => run("ffmpeg", ["-loglevel", "error", "-y", "-ss", String(at), "-i", mp4, "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", mp4.replace(/\.mp4$/, ".jpg")]).catch(() => {});
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, talk = editTalk, stt = speechToText, dmReply = replyToComments, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, talk = editTalk, stt = speechToText, dmReply = replyToComments, qa = checkVideo, health = systemCheck, statsFn = updatePlanStats, notifier = telegram, driveFetch = fetch, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
   const app = express();
   app.set("trust proxy", "loopback, uniquelocal"); // behind Caddy/HTTPS proxy: real client IP and https flag
   app.disable("x-powered-by");
@@ -43,6 +49,27 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   const readJson = async (f, d) => { try { return JSON.parse(await fs.readFile(f, "utf8")); } catch { return d; } };
   const writeJson = async (f, v) => { await fs.mkdir(path.dirname(f), { recursive: true }); const tmp = f + ".tmp"; await fs.writeFile(tmp, JSON.stringify(v, null, 1)); await fs.rename(tmp, f); };
   const clients = () => readJson(clientsFile, []);
+
+  // Activity log per brand: what the harness did, newest last (shown on the Results page).
+  const activityFile = (cid) => path.join(dataDir, "activity", `${cid}.jsonl`);
+  async function log(cid, text, kind = "info") {
+    if (!cid) return;
+    try {
+      await fs.mkdir(path.dirname(activityFile(cid)), { recursive: true });
+      await fs.appendFile(activityFile(cid), JSON.stringify({ at: new Date().toISOString(), kind, text: String(text).slice(0, 300) }) + "\n");
+    } catch { /* logging never stops the work */ }
+  }
+  // Telegram: the brand's own bot, or one bot for the whole server (TELEGRAM_BOT_TOKEN) with the brand's chat id.
+  const tgCfg = (c) => ({ botToken: c?.notify?.botToken || process.env.TELEGRAM_BOT_TOKEN || "", chatId: c?.notify?.chatId || "" });
+  async function tell(c, html, opts = {}) {
+    const cfg = tgCfg(c);
+    if (!telegram.telegramReady(cfg)) return false;
+    try {
+      if (opts.video) await notifier.sendVideo(cfg, await fs.readFile(opts.video), html, { buttons: opts.buttons || [] });
+      else await notifier.sendText(cfg, html, { buttons: opts.buttons || [] });
+      return true;
+    } catch (e) { await log(c.id, `Telegram message failed: ${e.message}`, "warn"); return false; }
+  }
 
   // Who is calling: a logged-in family member (cookie), or a script with the admin token.
   async function whoIs(req) {
@@ -98,9 +125,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     try { res.json({ ok: await auth.removeUser(req.params.id) }); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
   });
 
-  app.get("/api/status", async (req, res) => res.json({ topics: Object.fromEntries(Object.entries(TOPICS).map(([k, t]) => [k, { label: t.label, review: t.review }])), platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, p.label])), styles: STYLES, langs: LANGS, stt: await transcribeProvider(), publicUrl: Boolean(publicUrl), postTz, demo: demoMode(), voiceProvider: voiceProvider(), online: onlineSources(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
+  app.get("/api/status", async (req, res) => res.json({ topics: Object.fromEntries(Object.entries(TOPICS).map(([k, t]) => [k, { label: t.label, review: t.review }])), platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, p.label])), styles: STYLES, langs: LANGS, enVoices: Object.fromEntries(Object.entries(EN_VOICES).map(([k, v]) => [k, v[0]])), stt: await transcribeProvider(), publicUrl: Boolean(publicUrl), postTz, demo: demoMode(), voiceProvider: voiceProvider(), online: onlineSources(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
 
-  const safe = (c) => { const { social, ...rest } = c; return { ...rest, connected: connected(social) }; };
+  const safe = (c) => { const { social, notify, ...rest } = c; return { ...rest, connected: { ...connected(social), telegram: telegram.telegramReady(tgCfg(c)) }, notifyChat: notify?.chatId ? String(notify.chatId).replace(/.(?=.{3})/g, "•") : "" }; };
   app.get("/api/clients", async (req, res) => res.json((await clients()).map(safe)));
 
   const cleanClient = (body, old = {}) => ({
@@ -318,6 +345,140 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   });
   app.get("/api/plans/:id", async (req, res) => { const pl = await loadPlan(req.params.id); return pl ? res.json(pl) : res.status(404).json({ error: "not found" }); });
 
+  // Telegram alerts (owner only). Empty fields keep the saved value; "remove" deletes.
+  app.put("/api/clients/:id/notify", ownerOnly, async (req, res) => {
+    const list = await clients(), c = list.find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    const b = req.body || {};
+    if (b.remove) delete c.notify;
+    else {
+      c.notify ||= {};
+      if (String(b.botToken || "").trim()) c.notify.botToken = String(b.botToken).trim().slice(0, 200);
+      if (String(b.chatId || "").trim()) c.notify.chatId = String(b.chatId).trim().replace(/[^\d-]/g, "").slice(0, 30);
+    }
+    await writeJson(clientsFile, list); res.json(safe(c));
+  });
+  app.post("/api/clients/:id/notify/test", async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    if (!telegram.telegramReady(tgCfg(c))) return res.status(400).json({ error: "Add the bot token and chat ID first" });
+    try { await notifier.sendText(tgCfg(c), `✅ <b>ReelDesk</b> is connected for <b>${telegram.tgEscape(c.name)}</b>. You will get videos to approve and posting news here.`); res.json({ ok: true }); }
+    catch (e) { res.status(400).json({ error: e.message }); }
+  });
+
+  // System check: every part of the harness, with what to fix. Cached for 30 s (live checks call each service).
+  const healthCache = new Map();
+  app.get("/api/clients/:id/health", async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    const hit = healthCache.get(c.id);
+    if (hit && Date.now() - hit.t < 30e3 && !req.query.fresh) return res.json(hit.v);
+    const k = await loadKnowledge(dataDir, c.id);
+    const v = await health({ dataDir, client: { ...c, notify: tgCfg(c) }, publicUrl, knowledge: k });
+    healthCache.set(c.id, { t: Date.now(), v });
+    res.json(v);
+  });
+
+  app.get("/api/clients/:id/activity", async (req, res) => {
+    if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(404).json({ error: "not found" });
+    const lines = (await fs.readFile(activityFile(req.params.id), "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
+    res.json(lines.slice(-150).reverse().map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean));
+  });
+
+  const clientPlans = async (cid) => {
+    const root = path.join(dataDir, "plans");
+    const all = await Promise.all((existsSync(root) ? await fs.readdir(root) : []).map((p) => loadPlan(p)));
+    return all.filter((p) => p && p.client === cid);
+  };
+  // Results: totals, per platform, best videos, what is waiting.
+  app.get("/api/clients/:id/results", async (req, res) => {
+    if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(404).json({ error: "not found" });
+    const plans = await clientPlans(req.params.id), items = plans.flatMap((p) => p.items.map((it) => ({ ...it, plan: p.id })));
+    const sum = (k, pf) => items.reduce((t, it) => t + Number((pf ? it.stats?.[pf]?.[k] : it.stats?.[k]) || 0), 0);
+    const today = nowIn(postTz).slice(0, 10);
+    res.json({
+      totals: { views: sum("views"), likes: sum("likes"), comments: sum("comments"), posted: items.filter((x) => x.state === "posted").length,
+        waiting: items.filter((x) => x.state === "needs_review").length, scheduled: items.filter((x) => x.state === "ready" && x.date >= today).length,
+        failed: items.filter((x) => x.state === "failed" || Object.values(x.posts || {}).some((p) => p.status === "failed")).length,
+        dms: items.reduce((t, x) => t + (x.dm?.log || []).filter((l) => l.ok).length, 0) },
+      platforms: Object.fromEntries(["youtube", "instagram", "facebook"].map((pf) => [pf, { views: sum("views", pf), likes: sum("likes", pf), comments: sum("comments", pf) }])),
+      best: topVideos(plans, 5),
+      next: items.filter((x) => (x.state === "ready" || x.state === "needs_review") && x.date >= today).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)).slice(0, 5)
+        .map((x) => ({ plan: x.plan, n: x.n, date: x.date, time: x.time, title: x.video?.title || x.title, state: x.state })),
+    });
+  });
+
+  // ---------- Google Drive source folder
+  const publicKnowledge = (k) => ({ link: k.link, status: k.status, error: k.error, progress: k.progress || "", syncedAt: k.syncedAt, mode: driveMode(),
+    files: k.files.map(({ id: fid, name, path: p, kind, state, error, chars, library }) => ({ id: fid, name, path: p, kind, state, error, chars: chars || 0, library: library || "" })) });
+  app.get("/api/clients/:id/drive", async (req, res) => {
+    if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(404).json({ error: "not found" });
+    res.json(publicKnowledge(await loadKnowledge(dataDir, req.params.id)));
+  });
+  let driveQueue = Promise.resolve();
+  const driveBusy = new Set();
+  async function startDriveSync(c, link) {
+    const k = await loadKnowledge(dataDir, c.id);
+    if (driveBusy.has(c.id)) return k;
+    driveBusy.add(c.id);
+    k.status = "syncing"; k.progress = "Waiting"; k.error = ""; if (link !== undefined) k.link = link;
+    await saveKnowledge(dataDir, c.id, k);
+    driveQueue = driveQueue.then(async () => {
+      try {
+        const r = await syncDrive(dataDir, c.id, { link: k.link, fetchImpl: driveFetch,
+          addMedia: (file, o) => addToLibrary(dataDir, c.id, file, o.tag, { image: o.image, source: "drive", credit: `Google Drive: ${o.name}` }),
+          removeMedia: (name) => removeFromLibrary(dataDir, c.id, name),
+          onProgress: async (t) => { const kk = await loadKnowledge(dataDir, c.id); kk.progress = t; await saveKnowledge(dataDir, c.id, kk); } });
+        await log(c.id, `Google Drive synced: ${r.docs} documents for facts, ${r.media} clips/photos for footage${r.failed ? `, ${r.failed} could not be read` : ""}`, "drive");
+      } catch (e) {
+        const kk = await loadKnowledge(dataDir, c.id); kk.status = "failed"; kk.error = String(e.message || e).slice(0, 300); kk.progress = ""; await saveKnowledge(dataDir, c.id, kk);
+        await log(c.id, `Google Drive sync failed: ${kk.error}`, "error");
+      } finally { driveBusy.delete(c.id); }
+    }).catch(() => {});
+    return k;
+  }
+  app.put("/api/clients/:id/drive", async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    const link = String(req.body?.link || "").trim().slice(0, 500);
+    if (!folderIdFrom(link)) return res.status(400).json({ error: "Paste a Google Drive folder link, like https://drive.google.com/drive/folders/…" });
+    res.status(202).json(publicKnowledge(await startDriveSync(c, link)));
+  });
+  app.post("/api/clients/:id/drive/sync", async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    const k = await loadKnowledge(dataDir, c.id);
+    if (!k.link) return res.status(400).json({ error: "Add a Google Drive folder link first" });
+    res.status(202).json(publicKnowledge(await startDriveSync(c)));
+  });
+  app.delete("/api/clients/:id/drive", async (req, res) => {
+    if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(404).json({ error: "not found" });
+    if (driveBusy.has(req.params.id)) return res.status(409).json({ error: "Wait until the sync is finished" });
+    const k = await loadKnowledge(dataDir, req.params.id);
+    for (const f of k.files) if (f.library && req.query.keepFootage !== "1") await removeFromLibrary(dataDir, req.params.id, f.library).catch(() => {});
+    await fs.rm(path.join(dataDir, "knowledge", req.params.id), { recursive: true, force: true });
+    await log(req.params.id, "Google Drive folder removed", "drive");
+    res.json({ ok: true });
+  });
+  // The parts of the brand's files that fit one video (empty when there is no folder).
+  async function sourcesFor(cid, query) {
+    try { const text = await driveRelevant(dataDir, cid, query); return { text, files: [...new Set([...text.matchAll(/^\[(.+?)\]$/gm)].map((m) => m[1]))] }; }
+    catch { return { text: "", files: [] }; }
+  }
+
+  // Plan ideas for `count` days starting at `start` and append them to the plan (used for new plans and "keep going").
+  async function planIdeas(pl, c, count, start) {
+    const plans = await clientPlans(c.id);
+    const sources = await driveOverview(dataDir, c.id).catch(() => "");
+    const ideas = await planner({ topics: pl.topics, count, sources, avoid: [...(c.usedIdeas || []), ...plans.flatMap((p) => p.items.map((x) => x.title))].slice(-200), winners: topVideos(plans, 5) });
+    const first = pl.items.length;
+    ideas.slice(0, count).forEach((x, i) => {
+      const d = new Date(start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
+      pl.items.push({ n: first + i, date: d.toISOString().slice(0, 10), time: pl.time, topic: x.topic, title: String(x.title).slice(0, 90), angle: String(x.angle || "").slice(0, 200), state: "idea", posts: {}, style: styleFor(pl, x.topic, first + i) });
+    });
+    return ideas.length;
+  }
+
   app.post("/api/clients/:id/plans", async (req, res) => {
     const c = (await clients()).find((x) => x.id === req.params.id);
     if (!c) return res.status(404).json({ error: "not found" });
@@ -329,18 +490,15 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const time = /^\d{2}:\d{2}$/.test(b.time || "") ? b.time : "19:00";
     const platforms = (Array.isArray(b.platforms) ? b.platforms : []).filter((x) => PLATFORMS[x]);
     const pl = { id: id(), client: c.id, created: new Date().toISOString(), by: req.user.username, status: "planning", progress: "AI is planning the month", error: null,
-      topics, days, start, time, platforms, lang: LANGS[b.lang] ? b.lang : "bn", style: STYLES[b.style] ? b.style : "mix", dm: b.dm !== false, voice: b.voice === "none" ? "none" : "ai", series: String(b.series || "").trim().slice(0, 30),
-      auto: Boolean(b.auto), background: ["auto", "library", "stock", "animated"].includes(b.background) ? b.background : "auto", items: [] };
+      topics, days, start, time, platforms, lang: LANGS[b.lang] ? b.lang : "bn", aiVoice: enVoice(b.aiVoice), style: STYLES[b.style] ? b.style : "mix", dm: b.dm !== false, voice: b.voice === "none" ? "none" : "ai", series: String(b.series || "").trim().slice(0, 30),
+      auto: Boolean(b.auto), continuous: Boolean(b.continuous), background: ["auto", "library", "stock", "animated"].includes(b.background) ? b.background : "auto", items: [] };
     await savePlan(pl);
     planQueue = planQueue.then(async () => {
       try {
-        const ideas = await planner({ topics, count: days, avoid: (c.usedIdeas || []).slice(-150) });
-        pl.items = ideas.slice(0, days).map((x, i) => {
-          const d = new Date(start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
-          return { n: i, date: d.toISOString().slice(0, 10), time, topic: x.topic, title: String(x.title).slice(0, 90), angle: String(x.angle || "").slice(0, 200), state: "idea", posts: {}, style: styleFor(pl, x.topic, i) };
-        });
+        await planIdeas(pl, c, days, start);
         pl.status = "review-ideas"; pl.progress = "Check the ideas, then press Make all videos";
-      } catch (err) { pl.status = "failed"; pl.error = String(err.message || err).slice(0, 300); }
+        await log(c.id, `Planned ${pl.items.length} days from ${start}`, "plan");
+      } catch (err) { pl.status = "failed"; pl.error = String(err.message || err).slice(0, 300); await log(c.id, `Planning failed: ${pl.error}`, "error"); }
       await savePlan(pl);
     }).catch(() => {});
     res.status(202).json(pl);
@@ -351,11 +509,14 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
     if (!it) return res.status(404).json({ error: "not found" });
     const b = req.body || {};
-    if (b.title !== undefined && String(b.title).trim()) { it.title = String(b.title).trim().slice(0, 90); if (it.state !== "idea") { it.state = "idea"; delete it.video; } }
-    if (TOPICS[b.topic]) it.topic = b.topic;
+    const drop = () => { delete it.draft; delete it.approvedAt; it.script = []; if (it.voice) { fs.rm(path.join(planDir(pl.id), it.voice.file), { force: true }).catch(() => {}); delete it.voice; } };
+    if (b.title !== undefined && String(b.title).trim() && String(b.title).trim().slice(0, 90) !== it.title) { it.title = String(b.title).trim().slice(0, 90); drop(); if (it.state !== "idea") { it.state = "idea"; delete it.video; } }
+    if (TOPICS[b.topic] && b.topic !== it.topic) { it.topic = b.topic; drop(); if (it.state !== "idea" && !it.clip) { it.state = "idea"; delete it.video; } }
     if (/^\d{4}-\d{2}-\d{2}$/.test(b.date || "")) it.date = b.date;
     if (/^\d{2}:\d{2}$/.test(b.time || "")) it.time = b.time;
-    if (b.style === "overlay" || b.style === "classic") { if (it.style !== b.style && it.state !== "idea" && !it.clip) { it.state = "idea"; delete it.video; } it.style = b.style; }
+    if (b.style === "overlay" || b.style === "classic") { if (it.style !== b.style && !it.clip) { drop(); if (it.state !== "idea") { it.state = "idea"; delete it.video; } } it.style = b.style; }
+    // another English AI voice for this day: made again from the same script (no new writing)
+    if (b.aiVoice !== undefined && EN_VOICES[b.aiVoice] && b.aiVoice !== it.aiVoice) { it.aiVoice = b.aiVoice; if (it.file && it.draft && !it.voice && !["writing", "making"].includes(it.state)) { it.state = "making"; var remake = true; } }
     if (b.clipText !== undefined) it.clipText = String(b.clipText).slice(0, 5000);
     if (b.dm && typeof b.dm === "object") {
       it.dm ||= {};
@@ -364,7 +525,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       if (b.dm.off !== undefined) it.dm.off = Boolean(b.dm.off);
     }
     if (b.skip !== undefined) it.state = b.skip ? "skipped" : it.video ? (needsReview(it) ? "needs_review" : "ready") : "idea";
-    await savePlan(pl); res.json(pl);
+    await savePlan(pl);
+    if (remake) planQueue = planQueue.then(() => remakeOne(pl.id, it.n)).catch(() => {});
+    res.json(pl);
   });
 
   app.put("/api/plans/:id", async (req, res) => {
@@ -372,6 +535,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     if (!pl) return res.status(404).json({ error: "not found" });
     if (req.body?.auto !== undefined) pl.auto = Boolean(req.body.auto);
     if (req.body?.dm !== undefined) pl.dm = Boolean(req.body.dm);
+    if (req.body?.continuous !== undefined) pl.continuous = Boolean(req.body.continuous);
+    if (req.body?.aiVoice !== undefined) pl.aiVoice = enVoice(req.body.aiVoice);
     if (Array.isArray(req.body?.platforms)) pl.platforms = req.body.platforms.filter((x) => PLATFORMS[x]);
     await savePlan(pl); res.json(pl);
   });
@@ -381,6 +546,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const pl = await loadPlan(req.params.id);
     if (!pl) return res.status(404).json({ error: "not found" });
     if (pl.status === "making" || pl.status === "planning") return res.status(409).json({ error: "Already working on it" });
+    for (const it of pl.items) if (it.state === "failed") it.tries = 0; // a person pressed the button: try again
     pl.status = "making"; pl.progress = "Waiting"; await savePlan(pl);
     planQueue = planQueue.then(() => makePlan(pl.id)).catch(() => {});
     res.status(202).json(pl);
@@ -389,7 +555,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   // Which style a day gets: "mix" alternates (info-reel style first), word-of-the-day reels keep their own style.
   const styleFor = (pl, topic, i) => (topicOf(topic).format === "vocab" ? "classic" : pl.style === "classic" ? "classic" : pl.style === "overlay" ? "overlay" : i % 2 ? "classic" : "overlay");
   // Rules/laws topics and any video with money, tax, salary, visa or law numbers wait for a person.
-  const needsReview = (it) => Boolean(topicOf(it.topic).review || it.video?.has_numbers);
+  const needsReview = (it) => Boolean(topicOf(it.topic).review || it.video?.has_numbers || (it.qa && !it.qa.ok));
   function setOverlayVideo(it, v) {
     it.video = { title: v.title, caption: v.caption, hashtags: v.hashtags || [], sources: v.sources || [], review_note: v.review_note || "", has_numbers: Boolean(v.has_numbers), style: "overlay", script: v };
     if (v.cta_keyword) it.dm = { ...(it.dm || {}), keyword: it.dm?.keyword || v.cta_keyword, text: it.dm?.text || v.dm_text || "" };
@@ -399,7 +565,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   app.post("/api/plans/:id/items", async (req, res) => {
     const pl = await loadPlan(req.params.id);
     if (!pl) return res.status(404).json({ error: "not found" });
-    if (pl.items.length >= 62) return res.status(400).json({ error: "This plan is full" });
+    if (pl.items.length >= 400) return res.status(400).json({ error: "This plan is full: start a new plan" });
     const b = req.body || {};
     const last = pl.items[pl.items.length - 1];
     const d = new Date((last?.date || pl.start) + "T12:00:00Z"); if (last) d.setUTCDate(d.getUTCDate() + 1);
@@ -437,54 +603,179 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       it.state = "making"; await savePlan(pl);
       const name = `${String(it.n + 1).padStart(2, "0")}-${slug(v.title || it.title).slice(0, 40) || "clip"}`;
       const file = path.join(planDir(pl.id), `${name}.mp4`);
-      await overlayRender(v, file, { brand: c.brand, clip: src, words: heard.words });
+      const made = await overlayRender(v, file, { brand: c.brand, clip: src, words: heard.words });
       setOverlayVideo(it, v);
       if (!heard.words.length) it.video.review_note = (it.video.review_note ? it.video.review_note + " " : "") + "No speech-to-text is set up, so there are no word captions: type what you say and upload again, or add AZURE_SPEECH_KEY / faster-whisper.";
-      await finishItem(pl, it, file, name, pl.series ? `${pl.series} · Day ${it.n + 1}` : "");
-    } catch (err) { it.state = "failed"; it.error = String(err.message || err).slice(0, 300); }
+      await finishItem(pl, it, file, name, pl.series ? `${pl.series} · Day ${it.n + 1}` : "", made?.fit);
+      await log(c.id, `Own clip for day ${it.n + 1} edited (${heard.provider === "none" ? "no captions" : heard.words.length + " words captioned"})`, "make");
+    } catch (err) { it.state = "failed"; it.error = String(err.message || err).slice(0, 300); await log(c.id, `Own clip for day ${it.n + 1} failed: ${it.error}`, "error"); }
     await savePlan(pl);
     await packPlan(pl);
+  }
+
+  // ---------- script first, then the video (so a person can read it out before the video is made)
+  async function writeDraft(pl, c, it) {
+    const t = topicOf(it.topic);
+    if (t.format === "vocab") { const [card] = await cards({ pack: t.pack, words: [it.title] }); it.draft = { kind: "vocab", card }; }
+    else {
+      const src = await sourcesFor(c.id, `${it.title} ${it.angle} ${t.label}`); it.sources = src.files;
+      const args = { topic: it.topic, idea: `${it.title}. ${it.angle}`, lang: pl.lang, series: pl.series, sources: src.text };
+      it.draft = it.style === "overlay" ? { kind: "overlay", v: await overlays(args) } : { kind: "classic", v: await videos(args) };
+    }
+    it.script = scriptLines(pl, it);
+    return it.draft;
+  }
+  // What is said in each scene (shown on the day's card to read out).
+  function scriptLines(pl, it) {
+    const d = it.draft;
+    if (!d) return [];
+    const narr = d.kind === "vocab" ? narration(d.card, packOf(topicOf(it.topic).pack)) : d.kind === "overlay" ? overlayNarration(d.v) : videoNarration(d.v);
+    return sceneTexts(narr);
+  }
+  async function renderDraft(pl, c, it, file, badge) {
+    const d = it.draft, t = topicOf(it.topic);
+    const aiVoice = enVoice(it.aiVoice || pl.aiVoice);
+    const voice = pl.voice === "ai" || Boolean(it.voice);
+    const work = await fs.mkdtemp(path.join(planDir(pl.id), ".vo-"));
+    try {
+      let audioFiles = null;
+      if (it.voice) { // your recording, cut into one piece per scene
+        const wav = path.join(planDir(pl.id), it.voice.file);
+        const texts = scriptLines(pl, it);
+        const heard = await stt(wav, { lang: pl.lang, text: texts.join(" "), workDir: work });
+        audioFiles = await splitVoice(wav, texts, heard.words, it.voice.seconds, work);
+        it.voice.provider = heard.provider;
+      }
+      let made;
+      if (d.kind === "vocab") {
+        const broll = await pickSceneFootage(d.card, { dataDir, clientId: c.id, mode: pl.background });
+        made = await render(d.card, file, { brand: c.brand, pack: packOf(t.pack), voice, badge, broll, audioFiles, aiVoice });
+        it.video = { title: `${d.card.word}: ${d.card.meaning_en}`, caption: d.card.caption, hashtags: d.card.hashtags || [], sources: [], review_note: "" };
+      } else if (d.kind === "overlay") {
+        const v = d.v;
+        const [bg] = v.layout === "ui" && !v.broll ? [null] : await pickSceneFootage({ title: v.title, broll: v.broll || it.title }, { dataDir, clientId: c.id, mode: pl.background, scenes: 1 });
+        made = await overlayRender(v, file, { brand: c.brand, voice, broll: bg, audioFiles, aiVoice });
+        setOverlayVideo(it, v);
+      } else {
+        const v = d.v;
+        const broll = await pickSceneFootage(v, { dataDir, clientId: c.id, mode: pl.background, scenes: Math.min(6, v.beats.length) + 2 });
+        made = await render(null, file, { brand: c.brand, voice, badge, broll, video: v, audioFiles, aiVoice });
+        it.video = { title: v.title, caption: v.caption, hashtags: v.hashtags || [], sources: v.sources || [], review_note: v.review_note || "", has_numbers: hasNumbers(v), script: v };
+      }
+      await removeFiles(audioFiles);
+      return made;
+    } finally { await fs.rm(work, { recursive: true, force: true }); }
+  }
+
+  // Write only the script of one day (to read it out before the video is made).
+  app.post("/api/plans/:id/items/:n/script", async (req, res) => {
+    const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
+    if (!it) return res.status(404).json({ error: "not found" });
+    if (it.clip) return res.status(400).json({ error: "This day uses your own clip" });
+    if (["writing", "making"].includes(it.state) || pl.status === "making") return res.status(409).json({ error: "Busy: wait a moment" });
+    if (it.draft && !req.body?.again) return res.json(pl);
+    const c = (await clients()).find((x) => x.id === pl.client);
+    it.state = "writing"; await savePlan(pl);
+    planQueue = planQueue.then(async () => {
+      const fresh = await loadPlan(pl.id), x = fresh.items[it.n];
+      try { if (req.body?.again) { x.draft = null; } await writeDraft(fresh, c, x); x.state = x.file ? (needsReview(x) ? "needs_review" : "ready") : "script"; x.error = null; }
+      catch (err) { x.state = x.file ? "ready" : "idea"; x.error = String(err.message || err).slice(0, 300); }
+      await savePlan(fresh);
+    }).catch(() => {});
+    res.status(202).json(pl);
+  });
+
+  // Your voiceover for one day: upload or record it; the video is (re)made with it.
+  app.post("/api/plans/:id/items/:n/voice", express.raw({ type: () => true, limit: "60mb" }), async (req, res) => {
+    const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
+    if (!it) return res.status(404).json({ error: "not found" });
+    if (!it.draft) return res.status(400).json({ error: "Make the script first (press 📝 Show script)" });
+    if (["writing", "making"].includes(it.state) || pl.status === "making") return res.status(409).json({ error: "Busy: wait a moment" });
+    if (!Buffer.isBuffer(req.body) || req.body.length < 2000) return res.status(400).json({ error: "The recording is empty" });
+    if (!/^(audio|video)\//.test(String(req.get("content-type") || ""))) return res.status(400).json({ error: "Upload a sound file (mp3, m4a, wav…)" });
+    const raw = path.join(planDir(pl.id), `.voice-${it.n}-${id()}`), wavName = `voice-${it.n + 1}-${id().slice(0, 6)}.wav`;
+    await fs.writeFile(raw, req.body);
+    try { await cleanVoice(raw, path.join(planDir(pl.id), wavName)); }
+    catch { return res.status(400).json({ error: "Can't read this sound file" }); }
+    finally { await fs.rm(raw, { force: true }); }
+    const seconds = await duration(path.join(planDir(pl.id), wavName));
+    if (seconds < 2) { await fs.rm(path.join(planDir(pl.id), wavName), { force: true }); return res.status(400).json({ error: "The recording is too short or silent" }); }
+    if (seconds > 170) { await fs.rm(path.join(planDir(pl.id), wavName), { force: true }); return res.status(400).json({ error: "Keep the voiceover under 2½ minutes" }); }
+    if (it.voice?.file) await fs.rm(path.join(planDir(pl.id), it.voice.file), { force: true });
+    it.voice = { file: wavName, seconds: Number(seconds.toFixed(1)), at: new Date().toISOString(), by: req.user.username };
+    it.state = "making"; await savePlan(pl);
+    await log(pl.client, `Voiceover recorded for day ${it.n + 1} (${Math.round(seconds)} s): remaking the video`, "make");
+    planQueue = planQueue.then(() => remakeOne(pl.id, it.n)).catch(() => {});
+    res.status(202).json(pl);
+  });
+  app.delete("/api/plans/:id/items/:n/voice", async (req, res) => {
+    const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
+    if (!it?.voice) return res.status(404).json({ error: "not found" });
+    if (["writing", "making"].includes(it.state)) return res.status(409).json({ error: "Busy: wait a moment" });
+    await fs.rm(path.join(planDir(pl.id), it.voice.file), { force: true });
+    delete it.voice;
+    const again = Boolean(it.draft && it.file);
+    if (again) it.state = "making";
+    await savePlan(pl);
+    if (again) planQueue = planQueue.then(() => remakeOne(pl.id, it.n)).catch(() => {});
+    res.json(pl);
+  });
+  // Hear one sound file of a plan (your voiceover)
+  app.get("/api/plans/:id/voice/:name", async (req, res) => {
+    if (!/^[a-f0-9]{16}$/.test(req.params.id) || !/^voice-\d+-[a-f0-9]{6}\.wav$/.test(req.params.name)) return res.status(404).end();
+    const f = path.join(planDir(req.params.id), req.params.name);
+    return existsSync(f) ? res.sendFile(f) : res.status(404).end();
+  });
+  // Hear an English AI voice before choosing it.
+  app.get("/api/voices/:id/sample", async (req, res) => {
+    if (!EN_VOICES[req.params.id]) return res.status(404).end();
+    try { const s = await speak("Hi! This is how your videos will sound. Comment GERMANY and I'll send you the full guide.", "en", { voiceId: req.params.id }); if (!s) return res.status(400).json({ error: "No AI voice: add AZURE_SPEECH_KEY" }); res.type("audio/wav").sendFile(s.file); }
+    catch (e) { res.status(400).json({ error: e.message }); }
+  });
+
+  // Make one day again from its saved script (new voiceover or other AI voice). No new writing, no AI cost.
+  async function remakeOne(planId, n) {
+    const pl = await loadPlan(planId), it = pl.items[n];
+    const c = (await clients()).find((x) => x.id === pl.client);
+    try {
+      if (!it.draft) await writeDraft(pl, c, it);
+      const name = it.file ? it.file.replace(/\.mp4$/, "") : `${String(it.n + 1).padStart(2, "0")}-${slug(it.title).slice(0, 40) || "video"}`;
+      const file = path.join(planDir(pl.id), `${name}.mp4`), badge = pl.series ? `${pl.series} · Day ${it.n + 1}` : "";
+      const made = await renderDraft(pl, c, it, file, badge);
+      // same script, already approved: only the voice changed, so the approval stays (unless the quality check fails)
+      await finishItem(pl, it, file, name, badge, made?.fit, Boolean(it.approvedAt));
+    } catch (err) { it.state = "failed"; it.error = String(err.message || err).slice(0, 300); await log(c?.id, `Day ${it.n + 1} remake failed: ${it.error}`, "error"); }
+    await savePlan(pl);
+    if (pl.status === "scheduled") await packPlan(pl);
   }
 
   async function makePlan(planId) {
     const pl = await loadPlan(planId);
     const c = (await clients()).find((x) => x.id === pl.client);
-    const todo = pl.items.filter((x) => (x.state === "idea" || x.state === "failed") && !x.clip);
+    const todo = pl.items.filter((x) => (x.state === "idea" || x.state === "script" || (x.state === "failed" && (x.tries || 0) < 3)) && !x.clip);
     for (const [k, it] of todo.entries()) {
       try {
         const t = topicOf(it.topic);
-        pl.progress = `Writing ${k + 1} of ${todo.length}: ${it.title}`; it.state = "writing"; await savePlan(pl);
         const name = `${String(it.n + 1).padStart(2, "0")}-${slug(it.title).slice(0, 40) || "video"}`;
         const file = path.join(planDir(pl.id), `${name}.mp4`);
         const badge = pl.series ? `${pl.series} · Day ${it.n + 1}` : "";
-        if (t.format === "vocab") {
-          const [card] = await cards({ pack: t.pack, words: [it.title] });
-          pl.progress = `Making video ${k + 1} of ${todo.length}`; it.state = "making"; await savePlan(pl);
-          const broll = await pickSceneFootage(card, { dataDir, clientId: c.id, mode: pl.background });
-          await render(card, file, { brand: c.brand, pack: packOf(t.pack), voice: pl.voice === "ai", badge, broll });
-          it.video = { title: `${card.word}: ${card.meaning_en}`, caption: card.caption, hashtags: card.hashtags || [], sources: [], review_note: "" };
-        } else if (it.style === "overlay") {
-          const v = await overlays({ topic: it.topic, idea: `${it.title}. ${it.angle}`, lang: pl.lang, series: pl.series });
-          pl.progress = `Making video ${k + 1} of ${todo.length}`; it.state = "making"; await savePlan(pl);
-          const [bg] = v.layout === "ui" && !v.broll ? [null] : await pickSceneFootage({ title: v.title, broll: v.broll || it.title }, { dataDir, clientId: c.id, mode: pl.background, scenes: 1 });
-          await overlayRender(v, file, { brand: c.brand, voice: pl.voice === "ai", broll: bg });
-          setOverlayVideo(it, v);
-        } else {
-          const v = await videos({ topic: it.topic, idea: `${it.title}. ${it.angle}`, lang: pl.lang, series: pl.series });
-          pl.progress = `Making video ${k + 1} of ${todo.length}`; it.state = "making"; await savePlan(pl);
-          const broll = await pickSceneFootage(v, { dataDir, clientId: c.id, mode: pl.background, scenes: Math.min(6, v.beats.length) + 2 });
-          await render(null, file, { brand: c.brand, voice: pl.voice === "ai", badge, broll, video: v });
-          it.video = { title: v.title, caption: v.caption, hashtags: v.hashtags || [], sources: v.sources || [], review_note: v.review_note || "", has_numbers: hasNumbers(v), script: v };
-        }
-        await finishItem(pl, it, file, name, badge);
-      } catch (err) { it.state = "failed"; it.error = String(err.message || err).slice(0, 300); }
+        if (!it.draft) { pl.progress = `Writing ${k + 1} of ${todo.length}: ${it.title}`; it.state = "writing"; await savePlan(pl); await writeDraft(pl, c, it); }
+        pl.progress = `Making video ${k + 1} of ${todo.length}${it.voice ? " with your voice" : ""}`; it.state = "making"; await savePlan(pl);
+        const made = await renderDraft(pl, c, it, file, badge);
+        await finishItem(pl, it, file, name, badge, made?.fit);
+      } catch (err) { it.state = "failed"; it.tries = (it.tries || 0) + 1; it.error = String(err.message || err).slice(0, 300); await log(c.id, `Day ${it.n + 1} failed: ${it.error}`, "error"); }
       await savePlan(pl);
     }
     await packPlan(pl);
+    const done = todo.filter((x) => x.file && (x.state === "ready" || x.state === "needs_review")).length, wait = todo.filter((x) => x.state === "needs_review").length;
+    if (todo.length) {
+      await log(c.id, `Made ${done} of ${todo.length} videos${wait ? `, ${wait} wait for a check` : ""}`, "make");
+      await tell(c, `🎬 <b>${done} new videos ready</b> for ${telegram.tgEscape(c.name)}${wait ? `\n⚠️ ${wait} need your check (sent separately)` : ""}${pl.auto ? "" : "\nAutomatic posting is off: switch it on in ReelDesk."}`);
+    }
   }
 
   // Shared by all video kinds: cover picture, caption file, review gate.
-  async function finishItem(pl, it, file, name, badge) {
+  async function finishItem(pl, it, file, name, badge, fit = null, keepApproval = false) {
     const tags = it.video.hashtags.map((h) => "#" + String(h).replace(/^#/, "").replace(/\s+/g, "")).join(" ");
     const src = it.video.sources.length ? `\n\nSources: ${it.video.sources.map((x) => x.url).join(" ")}` : "";
     const kw = it.dm?.keyword && !it.video.caption.toUpperCase().includes(it.dm.keyword) ? `\n\n💬 Comment "${it.dm.keyword}"` : "";
@@ -493,7 +784,16 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     it.caption = `${badge ? badge + "\n" : ""}${it.video.caption}${kw}${src}\n\n${tags}`;
     it.file = `${name}.mp4`;
     await fs.writeFile(path.join(planDir(pl.id), `${name}.txt`), `${it.video.title}\n\n${it.caption}\n`);
-    it.state = needsReview(it) ? "needs_review" : "ready"; it.error = null;
+    // automatic quality check: anything wrong → a person looks first
+    try { it.qa = await qa(file, { fit }); } catch (e) { it.qa = { ok: false, issues: [`Quality check could not run: ${e.message}`], fixed: [] }; }
+    it.state = needsReview(it) && !(keepApproval && it.qa?.ok) ? "needs_review" : "ready"; it.error = null;
+    if (it.state === "needs_review") {
+      const c = (await clients()).find((x) => x.id === pl.client);
+      const why = [it.qa && !it.qa.ok ? `Quality check: ${it.qa.issues.join("; ")}` : "", it.video.review_note || ""].filter(Boolean).join("\n");
+      const src = (it.video.sources || []).slice(0, 3).map((x) => `🔗 ${telegram.tgEscape(x.url)}`).join("\n");
+      await tell(c, `🔎 <b>Please check: Day ${it.n + 1} · ${telegram.tgEscape(it.date)} ${telegram.tgEscape(it.time)}</b>\n${telegram.tgEscape(it.video.title)}\n\n${telegram.tgEscape(why)}${src ? "\n" + src : ""}`,
+        { video: file, buttons: [["✅ Approve", `ok:${pl.id}:${it.n}`], ["⏭ Skip this day", `skip:${pl.id}:${it.n}`]] });
+    }
   }
 
   async function packPlan(pl) {
@@ -512,7 +812,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
     if (!it?.file) return res.status(404).json({ error: "not found" });
     it.state = "ready"; it.approvedBy = req.user.username; it.approvedAt = new Date().toISOString();
-    await savePlan(pl); res.json(pl);
+    await savePlan(pl); await log(pl.client, `Day ${it.n + 1} approved by ${req.user.username}`, "approve"); res.json(pl);
   });
 
   app.post("/api/plans/:id/items/:n/post-now", async (req, res) => {
@@ -544,6 +844,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const c = (await clients()).find((x) => x.id === pl.client);
     const file = path.join(planDir(pl.id), it.file);
     const post = { title: it.video.title, caption: it.caption, hashtags: it.video.hashtags };
+    const before = Object.fromEntries(Object.entries(it.posts || {}).map(([p, r]) => [p, r.status === "posted" ? "posted" : r.status === "failed" ? "failed:" + r.tries : ""]).filter(([, v]) => v));
     const exp = Date.now() + 3 * 3600e3;
     const link = publicUrl ? `${publicUrl.replace(/\/$/, "")}/pub/${pl.id}/${it.file}?e=${exp}&s=${pubSig(pl.id, it.file, exp)}` : "";
     for (const p of pl.platforms.filter((x) => AUTO_PLATFORMS.includes(x))) {
@@ -554,12 +855,66 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     }
     const results = pl.platforms.filter((x) => AUTO_PLATFORMS.includes(x)).map((p) => it.posts[p]?.status);
     if (results.length && results.every((x) => x === "posted")) it.state = "posted";
+    const okNow = Object.entries(it.posts).filter(([p, r]) => r.status === "posted" && !before[p]).map(([p]) => PLATFORMS[p]?.label || p);
+    const badNow = Object.entries(it.posts).filter(([p, r]) => r.status === "failed" && before[p] !== "failed:" + r.tries).map(([p, r]) => `${PLATFORMS[p]?.label || p}: ${r.error}`);
+    if (okNow.length) { await log(c?.id, `Day ${it.n + 1} posted to ${okNow.join(", ")}`, "post"); await tell(c, `✅ <b>Posted</b> day ${it.n + 1}: ${telegram.tgEscape(it.video.title)}\n${okNow.join(", ")}`); }
+    if (badNow.length) {
+      await log(c?.id, `Day ${it.n + 1} posting failed: ${badNow.join(" | ")}`, "error");
+      const last = Object.values(it.posts).some((r) => r.status === "failed" && r.tries >= 3);
+      await tell(c, `⚠️ <b>Posting failed</b> day ${it.n + 1}: ${telegram.tgEscape(it.video.title)}\n${telegram.tgEscape(badNow.join("\n"))}${last ? "\nTried 3 times: fix the connection in ReelDesk (step 5), then press Post now." : "\nReelDesk tries again in a minute."}`);
+    }
   }
 
   // Local date+time in the posting time zone, e.g. "2026-12-23 19:00".
   const nowIn = (tz) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`; };
   let ticking = false;
-  let lastDm = 0;
+  let lastDm = 0, lastStats = 0;
+  const tgOffset = new Map(), driveTried = new Map();
+  // A press on ✅ Approve / ⏭ Skip in Telegram.
+  async function telegramButtons() {
+    const done = new Set();
+    for (const c of await clients()) {
+      const cfg = tgCfg(c);
+      if (!telegram.telegramReady(cfg) || done.has(cfg.botToken + cfg.chatId)) continue;
+      done.add(cfg.botToken + cfg.chatId);
+      let r;
+      try { r = await notifier.readButtons(cfg, tgOffset.get(cfg.botToken) || 0); } catch { continue; }
+      tgOffset.set(cfg.botToken, r.offset);
+      for (const a of r.actions) {
+        const pl = await loadPlan(a.plan), it = pl?.items[a.n];
+        if (!it || pl.client !== c.id) { await notifier.answerButton(cfg, a.id, "Not found"); continue; }
+        if (a.action === "ok" && it.state === "needs_review") { it.state = "ready"; it.approvedBy = `${a.from} (Telegram)`; it.approvedAt = new Date().toISOString(); }
+        else if (a.action === "skip" && it.state !== "posted") it.state = "skipped";
+        else { await notifier.answerButton(cfg, a.id, `Already ${it.state}`); continue; }
+        await savePlan(pl);
+        await log(c.id, `Day ${it.n + 1} ${a.action === "ok" ? "approved" : "skipped"} by ${a.from} in Telegram`, "approve");
+        await notifier.answerButton(cfg, a.id, a.action === "ok" ? "Approved ✅ It will post on its day." : "Skipped ⏭");
+      }
+    }
+  }
+  // "Keep going": when fewer than 7 days are left, plan and make the next 14 (approval rules still apply).
+  async function keepGoing(pl) {
+    const today = nowIn(postTz).slice(0, 10);
+    const left = pl.items.filter((x) => x.date >= today && !["posted", "skipped"].includes(x.state)).length;
+    if (left >= 7) return false;
+    const c = (await clients()).find((x) => x.id === pl.client);
+    if (!c) return false;
+    const last = pl.items.map((x) => x.date).sort().pop();
+    const d = new Date((last && last >= today ? last : today) + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1);
+    pl.status = "planning"; pl.progress = "Planning the next 2 weeks"; await savePlan(pl);
+    planQueue = planQueue.then(async () => {
+      const fresh = await loadPlan(pl.id);
+      try {
+        const n = await planIdeas(fresh, c, 14, d.toISOString().slice(0, 10));
+        fresh.days = fresh.items.length; fresh.status = "making"; await savePlan(fresh);
+        await log(c.id, `Keep going: planned ${n} more days from ${d.toISOString().slice(0, 10)}`, "plan");
+        await tell(c, `📅 <b>Next 2 weeks planned</b> for ${telegram.tgEscape(c.name)}: making the videos now.`);
+        await makePlan(fresh.id);
+      } catch (err) { fresh.status = "scheduled"; fresh.error = String(err.message || err).slice(0, 300); await savePlan(fresh); await log(c.id, `Keep going failed: ${fresh.error}`, "error"); }
+    }).catch(() => {});
+    return true;
+  }
+
   app.tick = async () => {
     if (ticking) return; ticking = true;
     try {
@@ -567,6 +922,14 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       for (const p of existsSync(root) ? await fs.readdir(root) : []) {
         const pl = await loadPlan(p);
         if (!pl?.auto) continue;
+        if (pl.continuous && pl.status === "scheduled" && (await keepGoing(pl))) continue;
+        // a video that failed to make is tried again automatically (twice), as long as its day hasn't passed
+        if (pl.status === "scheduled" && pl.items.some((x) => x.state === "failed" && !x.clip && (x.tries || 0) < 3 && x.date >= now.slice(0, 10))) {
+          pl.status = "making"; pl.progress = "Trying the failed videos again"; await savePlan(pl);
+          await log(pl.client, "Trying failed videos again", "make");
+          planQueue = planQueue.then(() => makePlan(pl.id)).catch(() => {});
+          continue;
+        }
         let changed = false;
         for (const it of pl.items) {
           if (it.state !== "ready" || `${it.date} ${it.time}` > now) continue;
@@ -594,10 +957,53 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
           if (changed) await savePlan(pl);
         }
       }
+      try { await telegramButtons(); } catch (e) { console.error("telegram:", e.message); }
+      // Google Drive folders: read again every 12 hours (new files are picked up, removed ones dropped).
+      for (const c of await clients()) {
+        const k = await loadKnowledge(dataDir, c.id);
+        if (k.link && k.status !== "syncing" && Date.now() - Date.parse(k.syncedAt || 0) > 12 * 3600e3 && Date.now() - (driveTried.get(c.id) || 0) > 3600e3) { driveTried.set(c.id, Date.now()); await startDriveSync(c); }
+      }
+      // Results from the platforms every 6 hours.
+      if (Date.now() - lastStats >= 6 * 3600e3) {
+        lastStats = Date.now();
+        for (const p of existsSync(root) ? await fs.readdir(root) : []) {
+          const pl = await loadPlan(p);
+          if (!pl?.items.some((it) => it.state === "posted" || Object.values(it.posts || {}).some((x) => x.status === "posted"))) continue;
+          const c = (await clients()).find((x) => x.id === pl.client);
+          try { if (await statsFn(c?.social || {}, pl.items)) await savePlan(pl); } catch (e) { await log(c?.id, `Reading results failed: ${e.message}`, "warn"); }
+        }
+      }
     } finally { ticking = false; }
   };
 
-  app.whenIdle = () => Promise.all([queue, planQueue]);
+  // After a restart: carry on with what was being made (nothing is lost).
+  app.resume = async () => {
+    const root = path.join(dataDir, "plans");
+    for (const p of existsSync(root) ? await fs.readdir(root) : []) {
+      const pl = await loadPlan(p);
+      if (!pl) continue;
+      const clipsBusy = pl.items.filter((it) => it.clip && ["writing", "making"].includes(it.state));
+      if (pl.status === "making" || clipsBusy.length) {
+        for (const it of pl.items) if (!it.clip && (it.state === "writing" || it.state === "making")) it.state = "idea";
+        if (pl.status === "making") pl.progress = "Carrying on after a restart";
+        await savePlan(pl);
+        if (pl.status === "making") planQueue = planQueue.then(() => makePlan(pl.id)).catch(() => {});
+        for (const it of clipsBusy) planQueue = planQueue.then(() => makeClip(pl.id, it.n)).catch(() => {});
+        await log(pl.client, "Server restarted: carrying on with the videos that were being made", "info");
+      } else if (pl.status === "planning") {
+        const c = (await clients()).find((x) => x.id === pl.client);
+        if (!c) continue;
+        planQueue = planQueue.then(async () => {
+          const fresh = await loadPlan(pl.id);
+          try { if (!fresh.items.length) await planIdeas(fresh, c, fresh.days, fresh.start); fresh.status = "review-ideas"; fresh.progress = "Check the ideas, then press Make all videos"; }
+          catch (err) { fresh.status = "failed"; fresh.error = String(err.message || err).slice(0, 300); }
+          await savePlan(fresh);
+        }).catch(() => {});
+      }
+    }
+  };
+
+  app.whenIdle = () => Promise.all([queue, planQueue, driveQueue]);
   return app;
 }
 
@@ -611,12 +1017,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const f = path.join(root, b, "meta.json");
     try { const m = JSON.parse(await fs.readFile(f, "utf8")); if (m.status === "running" || m.status === "queued") { m.status = m.voice === "own" && m.items?.length ? "script" : "failed"; m.error = m.status === "failed" ? "Server restarted: make the batch again" : null; m.progress = "Stopped by restart"; await fs.writeFile(f, JSON.stringify(m, null, 1)); } } catch {}
   }
-  const pr = path.join(dataDir, "plans");
-  if (existsSync(pr)) for (const p of await fs.readdir(pr)) {
-    const f = path.join(pr, p, "plan.json");
-    try { const m = JSON.parse(await fs.readFile(f, "utf8")); if (m.status === "making" || m.status === "planning") { m.status = m.items?.length ? "review-ideas" : "failed"; m.progress = "Stopped by restart: press Make all videos again"; for (const it of m.items || []) if (it.state === "writing" || it.state === "making") it.state = "idea"; await fs.writeFile(f, JSON.stringify(m, null, 1)); } } catch {}
-  }
   const app = createApp({ dataDir });
+  await app.resume();
   setInterval(() => app.tick().catch((e) => console.error("posting:", e.message)), 60_000);
   app.listen(port, "0.0.0.0", () => console.log(`ReelDesk on port ${port}${demoMode() ? " (DEMO: sample words, no AI)" : ""}`));
 }

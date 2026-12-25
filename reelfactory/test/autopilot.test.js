@@ -20,7 +20,7 @@ const fakePublish = async (platform, cfg, { file, publicUrl, post }) => { posts.
 
 before(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), "reeldesk-ap-"));
-  app = createApp({ dataDir: dir, token: "tok-123", render: fakeRender, publish: fakePublish, publicUrl: "https://reels.example.com", postTz: "UTC" });
+  app = createApp({ dataDir: dir, token: "tok-123", render: fakeRender, publish: fakePublish, publicUrl: "https://reels.example.com", postTz: "UTC", qa: async () => ({ ok: true, issues: [], fixed: [] }) });
   server = app.listen(0); await new Promise((ok) => server.once("listening", ok));
   base = `http://127.0.0.1:${server.address().port}`;
 });

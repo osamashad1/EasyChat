@@ -27,7 +27,7 @@ const fakeDm = async (cfg, it) => { dms.push(it.dm.keyword); it.dm.log = [{ user
 
 before(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), "reeldesk-ov-"));
-  app = createApp({ dataDir: dir, token: "tok-9", render: fakeRender, overlayRender: fakeOverlay, publish: fakePublish, stt: fakeStt, dmReply: fakeDm, publicUrl: "https://r.example.com", postTz: "UTC" });
+  app = createApp({ dataDir: dir, token: "tok-9", render: fakeRender, overlayRender: fakeOverlay, publish: fakePublish, stt: fakeStt, dmReply: fakeDm, publicUrl: "https://r.example.com", postTz: "UTC", qa: async () => ({ ok: true, issues: [], fixed: [] }) });
   server = app.listen(0); await new Promise((ok) => server.once("listening", ok));
   base = `http://127.0.0.1:${server.address().port}`;
 });

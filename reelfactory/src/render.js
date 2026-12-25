@@ -18,6 +18,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { packOf } from "./packs.js";
 import { narration, sceneAudio, voiceProvider, duration } from "./voice.js";
+import { FIT_SCRIPT } from "./qa.js";
 
 const run = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -245,7 +246,7 @@ export function footageFilter(L, tint, accent, alpha = 0.45) {
 
 export const TRANSITIONS = ["zoomin", "slideleft", "circleopen", "slideup", "fade"];
 
-export async function renderReel(card, outFile, { brand, music, workDir, pack, voice = true, audioFiles = null, broll = null, badge = "", sfx = true, video = null } = {}) {
+export async function renderReel(card, outFile, { brand, music, workDir, pack, voice = true, audioFiles = null, broll = null, badge = "", sfx = true, video = null, aiVoice = "" } = {}) {
   const { chromium } = require("playwright");
   const dir = workDir || (await fs.mkdtemp(path.join(path.dirname(outFile), ".frames-")));
   const pk = pack || packOf("de");
@@ -255,13 +256,13 @@ export async function renderReel(card, outFile, { brand, music, workDir, pack, v
   // 1. Voice decides how long each scene stays on screen.
   const audio = [];
   if (Array.isArray(audioFiles)) audioFiles.slice(0, list.length).forEach((a, i) => { audio[i] = a || null; });
-  else if (voice && voiceProvider() !== "none") for (const [i, lines] of (video ? videoNarration(video) : narration(card, pk)).entries()) audio[i] = await sceneAudio(lines, path.join(dir, `a${i}.wav`));
+  else if (voice && voiceProvider() !== "none") for (const [i, lines] of (video ? videoNarration(video) : narration(card, pk)).entries()) audio[i] = await sceneAudio(lines, path.join(dir, `a${i}.wav`), { voiceId: aiVoice });
   list.forEach((s, i) => { if (audio[i]) s.d = Math.max(s.d, audio[i].seconds + 0.5 + (i < list.length - 1 ? FADE : 0)); });
   if (!video) list[1].els.forEach((e) => { if (e[4] && e[1] === "1") e[4] = [e[4][0], list[1].d]; }); // last digit stays to the end
 
   // 2. Cut every text line out as a transparent PNG and remember where it sits.
   const browser = await chromium.launch();
-  const layers = [];
+  const layers = [], fit = { shrunk: 0, overflow: 0 };
   try {
     const p = await browser.newPage({ viewport: { width: W, height: H } });
     const fpath = path.join(dir, "frame.html");
@@ -274,6 +275,7 @@ export async function renderReel(card, outFile, { brand, music, workDir, pack, v
       const html = path.join(dir, `s${i}.html`);
       await fs.writeFile(html, page(s));
       await p.goto(pathToFileURL(html).href); await p.evaluate(() => document.fonts.ready);
+      { const r = await p.evaluate(FIT_SCRIPT); fit.shrunk += r.shrunk; fit.overflow += r.overflow; }
       layers[i] = [];
       for (const [j, h] of (await p.$$(".el")).entries()) {
         const [, , delay, anim, win] = s.els[j];
@@ -360,7 +362,7 @@ export async function renderReel(card, outFile, { brand, music, workDir, pack, v
   try { await run("ffmpeg", args, { maxBuffer: 1 << 25 }); }
   catch (err) { throw new Error("Video step failed: " + String(err.stderr || err.message).split("\n").filter(Boolean).slice(-3).join(" | ")); }
   if (!workDir) await fs.rm(dir, { recursive: true, force: true });
-  return { file: outFile, seconds: Number(total.toFixed(1)), voiced: audio.some(Boolean), broll: perScene.filter(Boolean).length, scenes: list.length };
+  return { file: outFile, seconds: Number(total.toFixed(1)), voiced: audio.some(Boolean), broll: perScene.filter(Boolean).length, scenes: list.length, fit };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -512,7 +514,7 @@ export function talkTimeline(v, clipSeconds) {
 
 // Overlay-style reel. v = overlay video JSON; opts.clip = the user's own recording (talking head / screen recording):
 // its sound is kept and words come from opts.words [{w,s,e}] (transcript). Otherwise narration is synthesised.
-export async function renderOverlay(v, outFile, { brand, music, workDir, voice = true, broll = null, clip = null, words = null, sfx = true } = {}) {
+export async function renderOverlay(v, outFile, { brand, music, workDir, voice = true, broll = null, clip = null, words = null, sfx = true, audioFiles = null, aiVoice = "" } = {}) {
   const { chromium } = require("playwright");
   const dir = workDir || (await fs.mkdtemp(path.join(path.dirname(outFile), ".frames-")));
   const list = overlayScenes(v, brand), b = list[0].brand;
@@ -526,12 +528,18 @@ export async function renderOverlay(v, outFile, { brand, music, workDir, voice =
     windows = talkTimeline(v, len);
     capWords = (words || []).filter((x) => x.e > x.s);
   } else {
-    if (voice && voiceProvider() !== "none") for (const [i, lines] of overlayNarration(v).entries()) if (lines[0][1]) audio[i] = await sceneAudio(lines, path.join(dir, `a${i}.wav`));
+    if (Array.isArray(audioFiles)) audioFiles.slice(0, list.length).forEach((a, i) => { audio[i] = a || null; });
+    else if (voice && voiceProvider() !== "none") for (const [i, lines] of overlayNarration(v).entries()) if (lines[0][1]) audio[i] = await sceneAudio(lines, path.join(dir, `a${i}.wav`), { voiceId: aiVoice });
     list.forEach((s, i) => { if (audio[i]) s.d = Math.max(s.d, audio[i].seconds + 0.35); });
     let t = 0;
     windows = list.map((s) => { const w = [t, t + s.d]; t += s.d; return w; });
     // captions: spread each narration line over the time its voice speaks (not the CTA scene: it has its own text)
-    overlayNarration(v).forEach((lines, i) => { if (audio[i] && i < list.length - 1) capWords.push(...evenWords(lines[0][1], windows[i][0] + 0.1, windows[i][0] + 0.1 + audio[i].seconds)); });
+    // (own voiceover: the words that were really said, at the moment they were said)
+    overlayNarration(v).forEach((lines, i) => {
+      if (!audio[i] || i >= list.length - 1) return;
+      if (audio[i].words?.length) capWords.push(...audio[i].words.map((w) => ({ w: w.w, s: windows[i][0] + w.s, e: windows[i][0] + w.e })));
+      else capWords.push(...evenWords(lines[0][1], windows[i][0] + 0.1, windows[i][0] + 0.1 + audio[i].seconds));
+    });
   }
   const total = windows[windows.length - 1][1];
   const chunks = capsOn ? captionChunks(capWords) : [];
@@ -539,13 +547,15 @@ export async function renderOverlay(v, outFile, { brand, music, workDir, voice =
   // 2. Cut out each element; an element that stays in the same place in the next scene is one layer.
   const browser = await chromium.launch();
   const layers = [];
-  const top = 150;
+  const top = 150, fit = { shrunk: 0, overflow: 0 };
   try {
     const p = await browser.newPage({ viewport: { width: W, height: H } });
     const open = async (html, name) => { const f = path.join(dir, name); await fs.writeFile(f, html); await p.goto(pathToFileURL(f).href); await p.evaluate(() => document.fonts.ready); };
+    const fitPage = async () => { const r = await p.evaluate(FIT_SCRIPT); fit.shrunk += r.shrunk; fit.overflow += r.overflow; };
     const live = new Map();
     for (const [i, s] of list.entries()) {
       await open(overlayPage(s, top), `o${i}.html`);
+      await fitPage();
       const seen = new Set();
       for (const [j, h] of (await p.$$(".el")).entries()) {
         const [cls, html, delay, anim] = s.els[j];
@@ -633,7 +643,7 @@ export async function renderOverlay(v, outFile, { brand, music, workDir, voice =
   try { await run("ffmpeg", args, { maxBuffer: 1 << 25 }); }
   catch (err) { throw new Error("Video step failed: " + String(err.stderr || err.message).split("\n").filter(Boolean).slice(-3).join(" | ")); }
   if (!workDir) await fs.rm(dir, { recursive: true, force: true });
-  return { file: outFile, seconds: Number(total.toFixed(1)), voiced: audio.some(Boolean) || clipAudio, scenes: list.length, captions: chunks.length };
+  return { file: outFile, seconds: Number(total.toFixed(1)), voiced: audio.some(Boolean) || clipAudio, scenes: list.length, captions: chunks.length, fit };
 }
 
 export async function hasAudio(file) {

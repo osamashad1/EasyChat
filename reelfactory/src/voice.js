@@ -21,6 +21,17 @@ export const VOICES = {
   espeak: { bn: ["bn", "bn"], de: ["de", "de"], en: ["en-gb", "en-gb"] },
 };
 
+// Natural English AI voices to choose from (per plan, or per day). [label, azure locale, azure voice, google voice]
+export const EN_VOICES = {
+  "uk-f": ["🇬🇧 British · female (Sonia)", "en-GB", "en-GB-SoniaNeural", "en-GB-Neural2-A"],
+  "uk-m": ["🇬🇧 British · male (Ryan)", "en-GB", "en-GB-RyanNeural", "en-GB-Neural2-B"],
+  "us-f": ["🇺🇸 American · female (Ava)", "en-US", "en-US-AvaMultilingualNeural", "en-US-Neural2-F"],
+  "us-m": ["🇺🇸 American · male (Andrew)", "en-US", "en-US-AndrewMultilingualNeural", "en-US-Neural2-D"],
+  "in-f": ["🇮🇳 Indian English · female (Neerja)", "en-IN", "en-IN-NeerjaNeural", "en-IN-Neural2-A"],
+  "in-m": ["🇮🇳 Indian English · male (Prabhat)", "en-IN", "en-IN-PrabhatNeural", "en-IN-Neural2-B"],
+};
+export const enVoice = (id) => (EN_VOICES[id] ? id : "uk-f");
+
 let espeakFound;
 const hasEspeak = () => (espeakFound ??= ["/usr/bin/espeak-ng", "/usr/local/bin/espeak-ng"].some((p) => existsSync(p)));
 
@@ -35,9 +46,10 @@ export function voiceProvider() {
 const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
 
 // Exported for tests: the exact HTTP request each cloud provider gets.
-export function cloudRequest(provider, text, lang, { rate = 0.9 } = {}) {
+export function cloudRequest(provider, text, lang, { rate = 0.9, voiceId = "" } = {}) {
+  const en = lang === "en" && EN_VOICES[voiceId];
   if (provider === "azure") {
-    const [locale, name] = VOICES.azure[lang] || VOICES.azure.en;
+    const [locale, name] = en ? [en[1], en[2]] : VOICES.azure[lang] || VOICES.azure.en;
     return {
       url: `https://${encodeURIComponent(process.env.AZURE_SPEECH_REGION || "")}.tts.speech.microsoft.com/cognitiveservices/v1`,
       init: {
@@ -48,10 +60,10 @@ export function cloudRequest(provider, text, lang, { rate = 0.9 } = {}) {
     };
   }
   if (provider === "google") {
-    const [code] = VOICES.google[lang] || VOICES.google.en;
+    const [code] = en ? [en[1]] : VOICES.google[lang] || VOICES.google.en;
     return {
       url: `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(process.env.GOOGLE_TTS_KEY || "")}`,
-      init: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input: { text }, voice: { languageCode: code }, audioConfig: { audioEncoding: "LINEAR16", sampleRateHertz: 24000, speakingRate: rate } }) },
+      init: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input: { text }, voice: { languageCode: code, ...(en ? { name: en[3] } : {}) }, audioConfig: { audioEncoding: "LINEAR16", sampleRateHertz: 24000, speakingRate: rate } }) },
     };
   }
   throw new Error("not a cloud provider");
@@ -63,11 +75,11 @@ export async function duration(file) {
 }
 
 // Speak one line. Cached by provider + language + text, so repeats cost nothing.
-export async function speak(text, lang, { provider = voiceProvider(), fetchImpl = fetch } = {}) {
+export async function speak(text, lang, { provider = voiceProvider(), fetchImpl = fetch, voiceId = "" } = {}) {
   text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 600);
   if (!text || provider === "none") return null;
   await fs.mkdir(CACHE, { recursive: true });
-  const key = crypto.createHash("sha256").update(`${provider}|${lang}|${text}`).digest("hex").slice(0, 32);
+  const key = crypto.createHash("sha256").update(`${provider}|${lang}|${lang === "en" && EN_VOICES[voiceId] ? voiceId + "|" : ""}${text}`).digest("hex").slice(0, 32);
   const out = path.join(CACHE, `${key}.wav`);
   if (!existsSync(out)) {
     const tmp = `${out}.${process.pid}.tmp.wav`;
@@ -75,7 +87,7 @@ export async function speak(text, lang, { provider = voiceProvider(), fetchImpl 
       const [, voice] = VOICES.espeak[lang] || VOICES.espeak.en;
       await run("espeak-ng", ["-v", voice, "-s", lang === "bn" ? "135" : "120", "-w", tmp, "--", text]);
     } else {
-      const { url, init } = cloudRequest(provider, text, lang);
+      const { url, init } = cloudRequest(provider, text, lang, { voiceId });
       const res = await fetchImpl(url, init);
       if (!res.ok) throw new Error(`${provider} voice failed: HTTP ${res.status}`);
       const buf = provider === "google" ? Buffer.from((await res.json()).audioContent || "", "base64") : Buffer.from(await res.arrayBuffer());

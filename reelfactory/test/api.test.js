@@ -14,7 +14,7 @@ const fakeRender = async (card, out) => { await fs.writeFile(out, "fake mp4"); r
 
 before(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), "reeldesk-"));
-  app = createApp({ dataDir: dir, token: "tok-123", render: fakeRender });
+  app = createApp({ dataDir: dir, token: "tok-123", render: fakeRender, qa: async () => ({ ok: true, issues: [], fixed: [] }) });
   server = app.listen(0); await new Promise((ok) => server.once("listening", ok));
   base = `http://127.0.0.1:${server.address().port}`;
 });

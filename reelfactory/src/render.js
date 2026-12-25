@@ -30,6 +30,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 // Client branding. Everything is checked, because it ends up inside HTML and ffmpeg filters.
 const HEX = /^#[0-9a-f]{6}$/i;
+const LOOK_THEMES = ["midnight", "neon", "gold", "paper", "sunset", "pop", "aurora", "diagonal"];
 export function cleanBrand(b = {}) {
   const pick = (v, d) => (HEX.test(String(v || "")) ? v : d);
   const logo = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(b.logo || "")) && b.logo.length < 1_500_000 ? b.logo : "";
@@ -37,6 +38,9 @@ export function cleanBrand(b = {}) {
     name: String(b.name || "Deutsch Shikhi").slice(0, 60),
     primary: pick(b.primary, "#0b5d3b"), secondary: pick(b.secondary, "#111827"), accent: pick(b.accent, "#ffce00"),
     contact: String(b.contact || "").slice(0, 70), cta: String(b.cta || "Follow · প্রতিদিন একটি নতুন শব্দ").slice(0, 60), logo,
+    // the fixed design of each kind of video the brand changed (type id → theme), and how characters are drawn
+    looks: Object.fromEntries(Object.entries(b.looks && typeof b.looks === "object" ? b.looks : {}).filter(([k, v]) => /^[a-z0-9_]{2,40}$/.test(k) && LOOK_THEMES.includes(v)).slice(0, 80)),
+    toon: b.toon === "2d" ? "2d" : "3d",
   };
 }
 

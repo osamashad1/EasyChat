@@ -1,5 +1,6 @@
 // Speech to text with word times, for the person's own clips (talking head, screen recording with voice).
 // Providers, first that works:
+//   elevenlabs  ElevenLabs Scribe (same key as the voices: ELEVENLABS_API_KEY), Bangla/German/English with word times
 //   azure    Azure Speech "fast transcription" (same key as the voice: AZURE_SPEECH_KEY, AZURE_SPEECH_REGION)
 //   whisper  faster-whisper on the server, free and offline (pip install faster-whisper; WHISPER_MODEL=small by default)
 //   typed    the person types what they said; words are spread over the parts of the clip where someone speaks
@@ -8,6 +9,7 @@ import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { duration } from "./voice.js";
+import { elevenWords } from "./voiceedit.js";
 
 const run = promisify(execFile);
 const LOCALES = { bn: "bn-IN", de: "de-DE", en: "en-US" };
@@ -20,6 +22,7 @@ export async function whisperAvailable() {
 }
 
 export async function transcribeProvider() {
+  if (process.env.ELEVENLABS_API_KEY) return "elevenlabs";
   if (process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION) return "azure";
   if (await whisperAvailable()) return "whisper";
   return "typed";
@@ -112,8 +115,21 @@ export async function transcribe(file, { lang = "en", text = "", workDir } = {})
     const seconds = await duration(wav);
     if (String(text).trim()) return { words: spreadWords(text, await speechParts(wav, seconds)), seconds, provider: "typed" };
     const p = await transcribeProvider();
+    if (p === "elevenlabs") return { words: await elevenWords(wav, lang), seconds, provider: p };
     if (p === "azure") return { words: await azureTranscribe(wav, lang), seconds, provider: p };
     if (p === "whisper") return { words: await whisperTranscribe(wav, lang), seconds, provider: p };
     return { words: [], seconds, provider: "none" };
+  } finally { await fs.rm(wav, { force: true }); }
+}
+
+// Real speech-to-text only (no typed text): what was actually said, with times. null when none is set up.
+export async function listen(file, lang = "en", { workDir } = {}) {
+  const p = await transcribeProvider();
+  if (p === "typed") return null;
+  const dir = workDir || path.dirname(file);
+  const wav = await toWav(file, path.join(dir, `stt-${process.pid}-${Date.now()}.wav`));
+  try {
+    const words = p === "elevenlabs" ? await elevenWords(wav, lang) : p === "azure" ? await azureTranscribe(wav, lang) : await whisperTranscribe(wav, lang);
+    return { words, provider: p };
   } finally { await fs.rm(wav, { force: true }); }
 }

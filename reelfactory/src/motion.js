@@ -64,6 +64,12 @@ const rnd = (key) => { let h = 2166136261; for (const ch of String(key)) { h ^= 
 
 // Decide the look of one video: theme + a frame per scene, never the same frame twice in a row,
 // and (with `recent`) avoiding the theme and frame order of the last videos.
+// Friendly names and colours of the themes (for the Brand look page), and the transition that belongs to each.
+export const THEME_INFO = {
+  midnight: ["Midnight blue", "#101a3d", "#ff8a3d", "streak"], neon: ["Neon purple", "#2a0d55", "#c6ff3d", "pixel"], gold: ["Black & gold", "#211a0d", "#ffc53d", "wipe"],
+  paper: ["Paper (light)", "#f6f1e8", "#c2561a", "wipe"], sunset: ["Sunset", "#4a1631", "#ff5d73", "streak"], pop: ["Cartoon pop (light)", "#fbf3e6", "#ff8a00", "pixel"],
+  aurora: ["Aurora glass", "#0d0a26", "#b36bff", "streak"], diagonal: ["Diagonal purple", "#3a1c8c", "#c6ff3d", "wipe"],
+};
 export function design(m, { seed = m.title || "", recent = [] } = {}) {
   const r = rnd(seed);
   const names = Object.keys(THEMES);
@@ -300,7 +306,7 @@ export function motionPage(m, plan, th, b) {
   const cast = castOf(m);
   const story = (p, i) => {
     const bg = p.frame === "panel" ? `<svg class="bgsvg" width="${W}" height="${H}"><defs><linearGradient id="g${i}" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="${th.bg[0]}"/><stop offset="1" stop-color="${th.bg[1]}"/></linearGradient><pattern id="d${i}" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3.2" fill="rgba(255,255,255,.55)"/></pattern><pattern id="e${i}" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="2.2" fill="rgba(30,30,60,.12)"/></pattern><filter id="b${i}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="70"/></filter></defs><rect width="${W}" height="${H}" fill="url(#g${i})"/>${decoSvg(th, i, "panel")}</svg>` : "";
-    return bg + storySceneHtml(p.scene, p.frame, cast, { dur: p.e - p.s, i, title: p.scene.title ? (p.scene.hl2 && p.scene.title.includes(p.scene.hl2) ? hl(p.scene.title, p.scene.hl).replace(esc(p.scene.hl2), `<em>${esc(p.scene.hl2)}</em>`) : hl(p.scene.title, p.scene.hl)) : "" });
+    return bg + storySceneHtml(p.scene, p.frame, cast, { d3: m.toon !== "2d", dur: p.e - p.s, i, title: p.scene.title ? (p.scene.hl2 && p.scene.title.includes(p.scene.hl2) ? hl(p.scene.title, p.scene.hl).replace(esc(p.scene.hl2), `<em>${esc(p.scene.hl2)}</em>`) : hl(p.scene.title, p.scene.hl)) : "" });
   };
   // the ending of a cartoon story: the cast waves goodbye on the street, the ask on a card above
   const ids = Object.keys(cast);
@@ -308,7 +314,7 @@ export function motionPage(m, plan, th, b) {
     const s = p.scene, last = [...plan].reverse().find((x) => x.scene.type === "story")?.scene;
     const stage = { place: last?.place === "street" || !last ? "street" : last.place, chars: ids.slice(0, 2).map((id, k) => ({ id, pose: k ? "wave" : "hips", emotion: "happy" })) };
     const card = `<div class="a toonend" data-in="0.25" data-fx="pop"><div>${hl(s.text || s.title || "", s.keyword)}</div>${s.keyword ? `<span class="a kw" data-in="0.7" data-fx="pop" data-pulse="1">💬 ${esc(s.keyword)}</span>` : ""}${s.sub ? `<small>${esc(s.sub)}</small>` : ""}<b>${esc(b.name)}</b></div>`;
-    return storySceneHtml(stage, "stage", cast, { dur: p.e - p.s, i }) + card;
+    return storySceneHtml(stage, "stage", cast, { d3: m.toon !== "2d", dur: p.e - p.s, i }) + card;
   };
   const sc = plan.map((p, i) => `<section class="scene${p.frame === "full" ? " onfoot" : ""}${p.scene.type === "story" ? " toonscene" : ""}" data-s="${p.s}" data-e="${p.e}">${p.scene.type === "story" ? story(p, i) : p.frame === "stage" ? toonEnd(p, i) : sceneHtml(p.scene, p.frame, p.holes, th, b, i)}</section>`).join("");
   const capTop = (p) => {
@@ -482,8 +488,10 @@ export async function renderMotion(m, outFile, { brand, clips = [], usage = {}, 
   const b = cleanBrand(brand);
   const dir = workDir || (await fs.mkdtemp(path.join(path.dirname(outFile), ".motion-")));
   await fs.mkdir(dir, { recursive: true });
-  const look = design(m, { seed: `${m.title}|${b.name}|${m.seed || ""}`, recent });
+  // a fixed look per video type: the type is the seed, so the same type always gets the same design system
+  const look = design(m, { seed: m.lookSeed ? `look|${m.lookSeed}` : `${m.title}|${b.name}|${m.seed || ""}`, recent: m.lookSeed ? [] : recent });
   const th = THEMES[look.theme];
+  if (!m.toon) m = { ...m, toon: b.toon };
 
   // 1. timing: voice decides, else reading time
   const audio = [];

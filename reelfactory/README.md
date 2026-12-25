@@ -49,7 +49,8 @@ frame by frame (Playwright) over the brand's own footage (ffmpeg). Scene kinds: 
 quote, search (glass search bar, typing, cursor click), app (editor window with timeline bars), windows (3 glass browser windows), cta.
 Themes: midnight, neon, gold, paper, sunset, pop (cartoon stickers, dotted blobs), aurora, diagonal (purple + lime labels).
 Frames: full, split, window, phone, circle, duo, photo, app. Transitions: light streak, pixel blocks, colour wipe.
-Every video picks another theme, other frames, the least-used clips and unused parts of each clip (`motion-usage.json`).
+Each video type has a fixed design system (`lookOf` in `src/server.js`: theme + transition by group, cartoon stories = pop;
+the brand can override per type in `brand.looks`); frames, clips and the parts of each clip still change every video (`motion-usage.json`).
 
 **Cartoon stories** (`src/cartoon.js`, style `cartoon`, type "Cartoon story"): characters drawn in code (8 ready recurring
 characters such as Rafi, Nusrat, Ma, Baba, Frau Müller, Herr Weber, or custom: skin, hair, sari/hijab/kurta/panjabi/suit…,
@@ -57,6 +58,14 @@ glasses, beard), 7 poses, 8 emotions, 10 drawn places. They blink, breathe, wave
 into a speech bubble; emotion pops (❗💢💧😂❤️), narrator boxes, slow camera push to the speaker. Framings: *feed* (inside a
 phone newsfeed post under a big two-colour headline, like viral cartoon reels), *stage* (full screen), *panel* (comic panel).
 The AI writes the cast and the dialogue (`cast`, `story` scenes); the ending shows the cast waving under the comment card.
+*3D look* (default, `brand.toon`): SVG light filter (soft shadow and highlight rims), shaded faces, floor shadows,
+depth-of-field blur on the place, warm key light and vignette. *Story memory*: every cartoon story (title, logline, twist,
+cast, places) is saved in `data/clients/<id>/stories.json`; the writer and the month planner get the list and must not repeat it.
+
+**Voiceover AI edit** (`src/voiceedit.js`): record or upload → (ElevenLabs audio isolation) → speech-to-text with word times
+(ElevenLabs Scribe, Azure or Whisper) → the last take of each sentence is kept (restarts found by matching the script),
+fillers and long pauses cut → ffmpeg joins the parts with short fades. The original stays (`voice.raw`, *Use my original*).
+**Teleprompter** and **✨ easier to say** (`speakable` in `src/content.js`) are on the day panel.
 
 **AI footage detection** (`describeClip`/`scanLibrary` in `src/broll.js`): 3 frames per clip → description, tags, what it is good
 for, people, on-screen text, watermark, quality, mood. The writer sees that list and names a clip per scene; `pickClips` prefers

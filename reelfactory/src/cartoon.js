@@ -51,7 +51,18 @@ const shade = (hex, f) => {
 const col = (v, d) => (/^#[0-9a-f]{3,8}$/i.test(String(v || "")) ? v : d);
 
 // One character as SVG (viewBox 500 x 900, feet at the bottom). id is used for unique element ids.
-export function characterSvg(look = {}, { pose = "stand", emotion = "neutral", talk = null, flip = false, id = "c" } = {}) {
+// 3D look: light from the top left falls on a soft rounded surface made from the drawing's own shape
+// (blurred outline as a height map → diffuse + specular light), thin outlines, a soft shadow on the floor.
+const light3d = (id) => `<defs><filter id="t3${id}" x="-15%" y="-10%" width="130%" height="120%" color-interpolation-filters="sRGB">
+  <feGaussianBlur in="SourceAlpha" stdDeviation="16" result="b"/>
+  <feOffset in="b" dx="-16" dy="-18" result="bs"/><feComposite in="SourceAlpha" in2="bs" operator="arithmetic" k2="1" k3="-1" result="rimS"/>
+  <feFlood flood-color="#1a1030" flood-opacity=".42"/><feComposite in2="rimS" operator="in" result="shadow"/>
+  <feOffset in="b" dx="12" dy="14" result="bh"/><feComposite in="SourceAlpha" in2="bh" operator="arithmetic" k2="1" k3="-1" result="rimH"/>
+  <feFlood flood-color="#fff6e0" flood-opacity=".5"/><feComposite in2="rimH" operator="in" result="hi"/>
+  <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/><feMergeNode in="hi"/></feMerge>
+  <feComposite in2="SourceAlpha" operator="in"/></filter>
+  <radialGradient id="g3${id}"><stop offset="0" stop-color="#000" stop-opacity=".38"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`;
+export function characterSvg(look = {}, { pose = "stand", emotion = "neutral", talk = null, flip = false, id = "c", d3 = false } = {}) {
   const L = { gender: "m", age: "young", skin: "tan", hair: "short", hairColor: "#1b1b1f", outfit: "shirt", color: "#2f6bff", color2: "#1e293b", ...look };
   const skin = SKINS[L.skin] || col(L.skin, SKINS.tan), skinD = shade(skin, -0.14);
   const hairC = col(L.hairColor, "#1b1b1f"), c1 = col(L.color, "#2f6bff"), c2 = col(L.color2, "#1e293b");
@@ -66,7 +77,7 @@ export function characterSvg(look = {}, { pose = "stand", emotion = "neutral", t
   const ALd = { stand: [[188, 300], [162, 430], [168, 545]], hips: [[188, 300], [128, 405], [182, 486]], shrug: [[188, 300], [114, 360], [48, 300]] };
   const right = AR[P], left = ALd[P] || ALd.stand;
   const arm = ([s, e, h], swing) => {
-    const fore = `<path d="M${e[0]},${e[1]} L${h[0]},${h[1]}" stroke="${sleeve}" stroke-width="44" stroke-linecap="round"/><circle cx="${h[0]}" cy="${h[1]}" r="24" fill="${skin}" stroke="${ink}" stroke-width="5"/>`;
+    const fore = `<path d="M${e[0]},${e[1]} L${h[0]},${h[1]}" stroke="${sleeve}" stroke-width="44" stroke-linecap="round"/><circle cx="${h[0]}" cy="${h[1]}" r="24" fill="${skin}" stroke="${ink}" stroke-width="5"/>${d3 ? `<circle cx="${h[0] - 7}" cy="${h[1] - 8}" r="9" fill="#fff" opacity=".3"/>` : ""}`;
     const upper = `<path d="M${s[0]},${s[1]} L${e[0]},${e[1]}" stroke="${sleeve}" stroke-width="48" stroke-linecap="round"/>`;
     const sk = L.outfit === "sari" ? `<path d="M${s[0]},${s[1]} L${e[0]},${e[1]} L${h[0]},${h[1]}" stroke="${skin}" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" fill="none"/>` : "";
     return swing ? `${upper}${sk}<g data-swing="${swing}" style="transform-box:view-box;transform-origin:${e[0]}px ${e[1]}px">${fore}</g>` : upper + sk + fore;
@@ -121,6 +132,8 @@ export function characterSvg(look = {}, { pose = "stand", emotion = "neutral", t
   const covered = L.hair === "hijab" || L.hair === "headcover";
   if (!covered) parts.push(`<circle cx="${cx - hr + 2}" cy="${hy + 12}" r="20" fill="${skin}" stroke="${ink}" stroke-width="5"/><circle cx="${cx + hr - 2}" cy="${hy + 12}" r="20" fill="${skin}" stroke="${ink}" stroke-width="5"/>`);
   parts.push(`<ellipse cx="${cx}" cy="${hy}" rx="${covered ? hr - 12 : hr}" ry="${covered ? hr - 4 : hr + 4}" fill="${skin}" stroke="${ink}" stroke-width="6"/>`);
+  // 3D look: a round face, lit from the top left
+  if (d3) parts.push(`<defs><radialGradient id="hf${id}" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="#3a1a10" stop-opacity=".12"/><stop offset="1" stop-color="#3a1a10" stop-opacity=".3"/></radialGradient></defs><ellipse cx="${cx}" cy="${hy}" rx="${covered ? hr - 12 : hr}" ry="${covered ? hr - 4 : hr + 4}" fill="url(#hf${id})"/>`);
   if (L.beard) parts.push(`<path d="M${cx - hr + 10},${hy + 20} Q${cx - hr + 20},${hy + hr + 30} ${cx},${hy + hr + 36} Q${cx + hr - 20},${hy + hr + 30} ${cx + hr - 10},${hy + 20} Q${cx},${hy + 70} ${cx - hr + 10},${hy + 20} Z" fill="${hairC}" stroke="${ink}" stroke-width="5"/>`);
   // hair on top
   const top = { short: `<path d="M${cx - hr - 4},${hy - 4} Q${cx - hr},${hy - hr - 30} ${cx},${hy - hr - 26} Q${cx + hr},${hy - hr - 30} ${cx + hr + 4},${hy - 4} Q${cx + 40},${hy - 70} ${cx - hr - 4},${hy - 4} Z" fill="${hairC}" stroke="${ink}" stroke-width="5"/>`,
@@ -160,7 +173,11 @@ export function characterSvg(look = {}, { pose = "stand", emotion = "neutral", t
   const phone = P === "phone" ? `<rect x="${right[2][0] - 18}" y="${right[2][1] - 54}" width="40" height="76" rx="9" fill="#111827" stroke="${ink}" stroke-width="4"/>` : "";
   parts.push(arm(right, P === "wave" ? "16" : ""), phone);
   const talkAttr = talk ? ` data-talk="${talk[0].toFixed(2)},${talk[1].toFixed(2)}"` : "";
-  return `<svg class="toon" viewBox="0 0 500 900" width="500" height="900" style="overflow:visible${flip ? ";transform:scaleX(-1)" : ""}"${talkAttr}><g data-bob>${parts.join("")}</g></svg>`;
+  let body = parts.join("");
+  if (d3) body = body.replace(new RegExp(`stroke="${ink}" stroke-width="[4-6]"`, "g"), `stroke="${ink}" stroke-opacity=".32" stroke-width="2.5"`);
+  return d3
+    ? `<svg class="toon t3d" viewBox="0 0 500 900" width="500" height="900" style="overflow:visible${flip ? ";transform:scaleX(-1)" : ""}"${talkAttr}>${light3d(id)}<ellipse cx="250" cy="884" rx="190" ry="34" fill="url(#g3${id})"/><g data-bob><g filter="url(#t3${id})">${body}</g></g></svg>`
+    : `<svg class="toon" viewBox="0 0 500 900" width="500" height="900" style="overflow:visible${flip ? ";transform:scaleX(-1)" : ""}"${talkAttr}><g data-bob>${body}</g></svg>`;
 }
 
 // Places drawn in a 1080 x 1920 box (floor from about y 1450).
@@ -213,7 +230,7 @@ const EMOTE = { surprised: "❗", angry: "💢", sad: "💧", worried: "💦", l
 
 // One story moment on a stage of w x h: place, up to 3 characters, a speech bubble that types in, a narrator box.
 // `lt0` = when the line starts (scene time); `dur` = scene length.
-export function stageHtml(s, cast, { w = 1080, h = 1920, dur = 4, id = "s", lineStart = 0.35, cps = 14 } = {}) {
+export function stageHtml(s, cast, { w = 1080, h = 1920, dur = 4, id = "s", lineStart = 0.35, cps = 14, d3 = false } = {}) {
   const chars = (s.chars || []).slice(0, 3);
   const scale = (h / 1920) * 1.18;
   const n = chars.length;
@@ -227,7 +244,7 @@ export function stageHtml(s, cast, { w = 1080, h = 1920, dur = 4, id = "s", line
     const x = w * (ch.side === "left" ? 0.28 : ch.side === "right" ? 0.72 : slots[i]);
     const flip = (ch.side === "right" || (n > 1 && i === n - 1 && ch.side !== "left"));
     const talking = key === speaker && text;
-    const svg = characterSvg(look, { pose: ch.pose, emotion: ch.emotion, talk: talking ? [lineStart, talkEnd] : null, flip, id: `${id}${i}` });
+    const svg = characterSvg(look, { pose: ch.pose, emotion: ch.emotion, talk: talking ? [lineStart, talkEnd] : null, flip, id: `${id}${i}`, d3 });
     const emo = EMOTE[ch.emotion] ? `<div class="a emote" data-in="${(0.25 + i * 0.1).toFixed(2)}" data-fx="pop" style="left:${(cw * 0.62).toFixed(0)}px;top:${(-chh * 0.02).toFixed(0)}px">${EMOTE[ch.emotion]}</div>` : "";
     const name = ch.label !== false && look.name ? `<div class="a nametag" data-in="${(0.4 + i * 0.12).toFixed(2)}" data-fx="up" style="left:50%;bottom:${(-40 * scale).toFixed(0)}px">${esc(look.name)}</div>` : "";
     return { x, key, html: `<div class="a toonwrap" data-in="${(0.05 + i * 0.12).toFixed(2)}" data-fx="${x < w / 2 ? "left" : "right"}" style="left:${(x - cw / 2).toFixed(0)}px;top:${(feet - chh).toFixed(0)}px;width:${cw.toFixed(0)}px;height:${chh.toFixed(0)}px"><div style="transform:scale(${scale.toFixed(3)});transform-origin:0 0;width:500px;height:900px">${svg}</div>${emo}${name}</div>` };
@@ -245,12 +262,15 @@ export function stageHtml(s, cast, { w = 1080, h = 1920, dur = 4, id = "s", line
   }
   const cap = s.caption ? `<div class="a narr" data-in="0.1" data-fx="down" style="font-size:${Math.round(40 * (h / 1920) * 1.3)}px">${esc(s.caption)}</div>` : "";
   const focus = sp ? (sp.x / w).toFixed(2) : "0.5";
-  return `<div class="stage" style="width:${w}px;height:${h}px"><div class="cam" data-zoom="${focus}" style="width:${w}px;height:${h}px"><svg class="place" viewBox="0 0 1080 1920" width="${w}" height="${h}" preserveAspectRatio="xMidYMax slice">${placeSvg(s.place, { id })}</svg>${people.map((p) => p.html).join("")}</div>${bubble}${cap}</div>`;
+  return `<div class="stage" style="width:${w}px;height:${h}px"><div class="cam" data-zoom="${focus}" style="width:${w}px;height:${h}px"><svg class="place" viewBox="0 0 1080 1920" width="${w}" height="${h}" preserveAspectRatio="xMidYMax slice"${d3 ? ` style="filter:blur(${h > 1500 ? 5 : 4}px) saturate(1.08) brightness(.97)"` : ""}>${placeSvg(s.place, { id })}</svg>${d3 ? `<div class="lit3d"></div>` : ""}${people.map((p) => p.html).join("")}</div>${d3 ? `<div class="vig3d"></div>` : ""}${bubble}${cap}</div>`;
 }
 
 export const CARTOON_CSS = `
 .stage{position:relative;overflow:hidden}.cam{position:absolute;left:0;top:0;transform-origin:50% 70%}.place{position:absolute;left:0;top:0}
 .toonwrap{position:absolute}.toon{display:block}
+.lit3d{position:absolute;inset:0;background:radial-gradient(ellipse 70% 45% at 30% 18%,rgba(255,244,214,.35),transparent 70%),linear-gradient(180deg,transparent 62%,rgba(20,12,40,.22));pointer-events:none}
+.vig3d{position:absolute;inset:0;background:radial-gradient(ellipse 85% 75% at 50% 52%,transparent 60%,rgba(0,0,0,.38));pointer-events:none}
+.t3d{filter:drop-shadow(0 18px 22px rgba(0,0,0,.28))}
 .emote{position:absolute;font:900 110px "Noto Color Emoji",Inter;filter:drop-shadow(0 6px 8px rgba(0,0,0,.25))}
 .nametag{position:absolute;transform:translateX(-50%);background:#16161d;color:#fff;font:800 30px Inter,NotoBn;padding:6px 18px;border-radius:30px;white-space:nowrap}
 .bubble{position:absolute;background:#fff;color:#16161d;border:6px solid #16161d;border-radius:44px;padding:26px 34px;font-family:NotoBn,Inter;font-weight:800;line-height:1.3;box-shadow:8px 10px 0 rgba(0,0,0,.25);text-align:center}
@@ -275,7 +295,7 @@ export const CARTOON_CSS = `
 
 // A story scene in one of three framings: "stage" (full screen), "feed" (inside a phone's newsfeed post,
 // headline above, like viral cartoon reels), "panel" (comic panel on the theme background).
-export function storySceneHtml(s, frame, cast, { dur, i, title }) {
+export function storySceneHtml(s, frame, cast, { dur, i, title, d3 = false }) {
   if (frame === "feed") {
     const pw = 660, ph = 1160, px = (1080 - pw) / 2, py = 640;
     const iw = pw - 32, ih = Math.round(iw * 1.25), sc = iw / 1080;
@@ -285,12 +305,12 @@ export function storySceneHtml(s, frame, cast, { dur, i, title }) {
       <div class="a fphone" data-in="0.15" data-fx="up" style="left:${px}px;top:${py}px;width:${pw}px;height:${ph}px"><div class="isl"></div>
         <div class="fhead">${esc(s.feedName || "নিউজফিড")}<span><b></b><b></b><b></b></span></div>
         <div class="fpost"><i></i><div style="flex:1"><u style="width:60%"></u><u style="width:35%;margin-top:10px"></u></div></div>
-        <div class="fimg" style="width:${iw}px;height:${ih}px"><div style="transform:scale(${sc.toFixed(4)});transform-origin:0 0;width:1080px;height:1350px">${stageHtml(s, cast, { w: 1080, h: 1350, dur, id: `f${i}` })}</div><div class="a fhl" data-in="0.9" data-fx="pop" data-pulse="1"></div></div>
+        <div class="fimg" style="width:${iw}px;height:${ih}px"><div style="transform:scale(${sc.toFixed(4)});transform-origin:0 0;width:1080px;height:1350px">${stageHtml(s, cast, { w: 1080, h: 1350, dur, id: `f${i}`, d3 })}</div><div class="a fhl" data-in="0.9" data-fx="pop" data-pulse="1"></div></div>
         <div class="freact">👍 ❤️ 😂<u></u></div><div class="fpost"><i style="background:#facc15"></i><div style="flex:1"><u style="width:50%"></u></div></div></div>`;
   }
   if (frame === "panel") {
     const w = 940, h = 1180, x = 70, y = 470;
-    return `${title ? `<div class="a ftitle" data-in="0.05" data-fx="blur" style="top:150px;color:#16161d;text-shadow:none">${title}</div>` : ""}<div class="a panel" data-in="0.1" data-fx="pop" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform-origin:50% 50%"><div style="transform:scale(${(w / 1080).toFixed(4)});transform-origin:0 0;width:1080px;height:1356px">${stageHtml(s, cast, { w: 1080, h: 1356, dur, id: `p${i}` })}</div></div>`;
+    return `${title ? `<div class="a ftitle" data-in="0.05" data-fx="blur" style="top:150px;color:#16161d;text-shadow:none">${title}</div>` : ""}<div class="a panel" data-in="0.1" data-fx="pop" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform-origin:50% 50%"><div style="transform:scale(${(w / 1080).toFixed(4)});transform-origin:0 0;width:1080px;height:1356px">${stageHtml(s, cast, { w: 1080, h: 1356, dur, id: `p${i}`, d3 })}</div></div>`;
   }
-  return stageHtml(s, cast, { w: 1080, h: 1920, dur, id: `s${i}` });
+  return stageHtml(s, cast, { w: 1080, h: 1920, dur, id: `s${i}`, d3 });
 }

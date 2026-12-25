@@ -7,9 +7,18 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import { writeCards, demoMode, writeVideo, planMonth, writeOverlay, editTalk, writeMotion } from "./content.js";
-import { renderMotion, noteUsage, motionNarration } from "./motion.js";
-import { transcribe as speechToText, transcribeProvider } from "./transcribe.js";
+import { writeCards, demoMode, writeVideo, planMonth, writeOverlay, editTalk, writeMotion, speakable } from "./content.js";
+import { renderMotion, noteUsage, motionNarration, THEME_INFO } from "./motion.js";
+
+// The fixed look of each kind of video: by group, cartoon stories their own; the brand can change any of them.
+export const GROUP_LOOK = { "Abroad & Germany": "diagonal", "Money & career": "gold", "Tech & AI": "neon", Learning: "paper", "Stories & entertainment": "sunset", Life: "aurora", "For a business": "midnight", "My own types": "midnight" };
+export function lookOf(brand, topic) {
+  const t = topicOf(topic), own = brand?.looks?.[topic];
+  const theme = THEME_INFO[own] ? own : t.format === "cartoon" ? "pop" : GROUP_LOOK[t.group] || Object.keys(THEME_INFO)[[...String(topic)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 8];
+  return { theme, transition: THEME_INFO[theme][3] };
+}
+import { transcribe as speechToText, transcribeProvider, listen, speechParts } from "./transcribe.js";
+import { aiEditVoice } from "./voiceedit.js";
 import { replyToComments } from "./dm.js";
 import { checkVideo } from "./qa.js";
 import { systemCheck } from "./health.js";
@@ -34,7 +43,7 @@ const id = () => crypto.randomBytes(8).toString("hex");
 // Cover picture for a video (phones show it before playing). Never fails the job.
 const thumb = (mp4, at = 2.5) => run("ffmpeg", ["-loglevel", "error", "-y", "-ss", String(at), "-i", mp4, "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", mp4.replace(/\.mp4$/, ".jpg")]).catch(() => {});
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, motions = writeMotion, motionRender = renderMotion, footageAI = undefined, talk = editTalk, stt = speechToText, dmReply = replyToComments, qa = checkVideo, health = systemCheck, statsFn = updatePlanStats, notifier = telegram, driveFetch = fetch, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, motions = writeMotion, motionRender = renderMotion, footageAI = undefined, talk = editTalk, stt = speechToText, hear = listen, polish = speakable, dmReply = replyToComments, qa = checkVideo, health = systemCheck, statsFn = updatePlanStats, notifier = telegram, driveFetch = fetch, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
   const app = express();
   app.set("trust proxy", "loopback, uniquelocal"); // behind Caddy/HTTPS proxy: real client IP and https flag
   app.disable("x-powered-by");
@@ -146,7 +155,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     delete CUSTOM[req.params.id]; await saveCustom();
     res.json({ ok: true });
   });
-  app.get("/api/status", async (req, res) => res.json({ topics: Object.fromEntries(Object.entries(allTopics()).map(([k, t]) => [k, { label: t.label, review: t.review, group: t.group, e: t.e, short: t.short, format: t.format, custom: Boolean(t.custom), brief: t.custom ? t.brief : undefined }])), groups: GROUPS, formats: FORMAT_NAMES, platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, p.label])), styles: STYLES, langs: LANGS, enVoices: Object.fromEntries(Object.entries(EN_VOICES).map(([k, v]) => [k, v[0]])), stt: await transcribeProvider(), publicUrl: Boolean(publicUrl), postTz, demo: demoMode(), voiceProvider: voiceProvider(), online: onlineSources(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
+  app.get("/api/status", async (req, res) => res.json({ topics: Object.fromEntries(Object.entries(allTopics()).map(([k, t]) => [k, { label: t.label, review: t.review, group: t.group, e: t.e, short: t.short, format: t.format, custom: Boolean(t.custom), brief: t.custom ? t.brief : undefined }])), groups: GROUPS, formats: FORMAT_NAMES, platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, p.label])), styles: STYLES, langs: LANGS, themes: THEME_INFO, looks: Object.fromEntries(Object.keys(allTopics()).map((k) => [k, lookOf({}, k).theme])), enVoices: Object.fromEntries(Object.entries(EN_VOICES).map(([k, v]) => [k, v[0]])), stt: await transcribeProvider(), publicUrl: Boolean(publicUrl), postTz, demo: demoMode(), voiceProvider: voiceProvider(), online: onlineSources(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
 
   const safe = (c) => { const { social, notify, ...rest } = c; return { ...rest, connected: { ...connected(social), telegram: telegram.telegramReady(tgCfg(c)) }, notifyChat: notify?.chatId ? String(notify.chatId).replace(/.(?=.{3})/g, "•") : "" }; };
   app.get("/api/clients", async (req, res) => res.json((await clients()).map(safe)));
@@ -508,7 +517,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   async function planIdeas(pl, c, count, start) {
     const plans = await clientPlans(c.id);
     const sources = await driveOverview(dataDir, c.id).catch(() => "");
-    const ideas = await planner({ topics: pl.topics, count, sources, notes: pl.notes || "", avoid: [...(c.usedIdeas || []), ...plans.flatMap((p) => p.items.map((x) => x.title))].slice(-200), winners: topVideos(plans, 5) });
+    const ideas = await planner({ topics: pl.topics, count, sources, notes: pl.notes || "", avoid: [...(c.usedIdeas || []), ...plans.flatMap((p) => p.items.map((x) => x.title)), ...(pl.topics.some((k) => topicOf(k).format === "cartoon") ? (await readJson(storiesFile(c.id), [])).map((x) => `${x.title}: ${x.logline}`) : [])].slice(-260), winners: topVideos(plans, 5) });
     const first = pl.items.length;
     ideas.slice(0, count).forEach((x, i) => {
       const d = new Date(start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
@@ -547,7 +556,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
     if (!it) return res.status(404).json({ error: "not found" });
     const b = req.body || {};
-    const drop = () => { delete it.draft; delete it.approvedAt; it.script = []; if (it.voice) { fs.rm(path.join(planDir(pl.id), it.voice.file), { force: true }).catch(() => {}); delete it.voice; } };
+    const drop = () => { delete it.draft; delete it.approvedAt; it.script = []; if (it.voice) { for (const f of new Set([it.voice.file, it.voice.raw].filter(Boolean))) fs.rm(path.join(planDir(pl.id), f), { force: true }).catch(() => {}); delete it.voice; } };
     if (b.title !== undefined && String(b.title).trim() && String(b.title).trim().slice(0, 90) !== it.title) { it.title = String(b.title).trim().slice(0, 90); drop(); if (it.state !== "idea") { it.state = "idea"; delete it.video; } }
     if (isTopic(b.topic) && b.topic !== it.topic) { it.topic = b.topic; drop(); if (it.state !== "idea" && !it.clip) { it.state = "idea"; delete it.video; } }
     if (/^\d{4}-\d{2}-\d{2}$/.test(b.date || "")) it.date = b.date;
@@ -661,6 +670,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   // ---------- script first, then the video (so a person can read it out before the video is made)
   async function writeDraft(pl, c, it) {
     const t = topicOf(it.topic);
+    delete it.speak; // a new script: the old easier-to-say version no longer fits
     if (t.format === "vocab") { const [card] = await cards({ pack: t.pack, words: [it.title] }); it.draft = { kind: "vocab", card }; }
     else {
       const src = await sourcesFor(c.id, `${it.title} ${it.angle} ${t.label}`); it.sources = src.files;
@@ -668,16 +678,31 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       const args = { topic: it.topic, idea: `${it.title}. ${it.angle}${pl.notes ? `\nWhat the creator wants: ${pl.notes}` : ""}${own}`, lang: pl.lang, series: pl.series, sources: src.text };
       if (it.style === "motion" || it.style === "cartoon") {
         const footage = (await listLibrary(dataDir, c.id).catch(() => [])).slice(0, 80).map((x) => ({ name: x.name, text: [x.description, x.tag, x.ai?.good_for?.length ? `good for ${x.ai.good_for.join(", ")}` : "", x.ai?.has_text ? "HAS ON-SCREEN TEXT" : "", x.ai?.watermark ? "HAS WATERMARK" : "", x.ai ? `quality ${x.ai.quality}/5, ${x.ai.mood}` : ""].filter(Boolean).join("; ").slice(0, 300) }));
-        it.draft = { kind: "motion", v: await motions({ ...args, footage, cartoon: it.style === "cartoon" }) };
+        const cartoon = it.style === "cartoon" || t.format === "cartoon";
+        const pastStories = cartoon ? await readJson(storiesFile(c.id), []) : [];
+        it.draft = { kind: "motion", v: await motions({ ...args, footage, cartoon, pastStories }) };
+        if (it.draft.v.cartoon) await rememberStory(c.id, it.draft.v, it);
       } else it.draft = it.style === "overlay" ? { kind: "overlay", v: await overlays(args) } : { kind: "classic", v: await videos(args) };
     }
     it.script = scriptLines(pl, it);
     return it.draft;
   }
+  // Every cartoon story a brand has had (title, logline, twist, cast, places), so new ones never repeat them.
+  const storiesFile = (cid) => path.join(dataDir, "clients", cid, "stories.json");
+  async function rememberStory(cid, v, it) {
+    const all = await readJson(storiesFile(cid), []);
+    const lines = (v.scenes || []).map((s) => s.line?.text).filter(Boolean);
+    all.push({ at: new Date().toISOString(), plan: it ? `${it.n}` : "", title: String(v.title || "").slice(0, 90),
+      logline: String(v.story?.logline || lines.slice(0, 2).join(" / ")).slice(0, 200), twist: String(v.story?.twist || "").slice(0, 120),
+      cast: (v.cast || []).map((c) => c.preset && c.preset !== "custom" ? c.preset : c.name || c.id).slice(0, 5),
+      places: [...new Set((v.scenes || []).map((s) => s.place).filter(Boolean))] });
+    await writeJson(storiesFile(cid), all.slice(-300));
+  }
   // What is said in each scene (shown on the day's card to read out).
   function scriptLines(pl, it) {
     const d = it.draft;
     if (!d) return [];
+    if (Array.isArray(it.speak) && it.speak.length) return it.speak;
     const narr = d.kind === "vocab" ? narration(d.card, packOf(topicOf(it.topic).pack)) : d.kind === "overlay" ? overlayNarration(d.v) : d.kind === "motion" ? motionNarration(d.v) : videoNarration(d.v);
     return sceneTexts(narr);
   }
@@ -691,8 +716,12 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       if (it.voice) { // your recording, cut into one piece per scene
         const wav = path.join(planDir(pl.id), it.voice.file);
         const texts = scriptLines(pl, it);
-        const heard = await stt(wav, { lang: pl.lang, text: texts.join(" "), workDir: work });
-        audioFiles = await splitVoice(wav, texts, heard.words, it.voice.seconds, work);
+        const raw = it.voice.useRaw && it.voice.raw ? path.join(planDir(pl.id), it.voice.raw) : "";
+        const src = raw || wav;
+        // the AI edit already knows where every word is; otherwise listen to the file that is used
+        const heard = !raw && it.voice.words?.length ? { words: it.voice.words, provider: it.voice.edit?.provider || "ai-edit" }
+          : await stt(src, { lang: pl.lang, text: texts.join(" "), workDir: work });
+        audioFiles = await splitVoice(src, texts, heard.words, raw ? it.voice.rawSeconds || it.voice.seconds : it.voice.seconds, work);
         it.voice.provider = heard.provider;
       }
       let made;
@@ -715,7 +744,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
           const [bg] = await pickSceneFootage({ title: d.v.title, broll: it.title }, { dataDir, clientId: c.id, mode: pl.background, scenes: 1 }).catch(() => [null]);
           if (bg) clips.push({ name: path.basename(bg), file: bg, seconds: await duration(bg).catch(() => 10) });
         }
-        made = await motionRender({ ...d.v, seed: `${pl.id}|${it.n}|${it.remakes || 0}` }, file, { brand: c.brand, clips, usage: mem.usage || {}, recent: mem.recent || [], voice, audioFiles, aiVoice });
+        made = await motionRender({ ...d.v, ...lookOf(c.brand, it.topic), lookSeed: it.topic, seed: `${pl.id}|${it.n}|${it.remakes || 0}` }, file, { brand: c.brand, clips, usage: mem.usage || {}, recent: mem.recent || [], voice, audioFiles, aiVoice });
         mem.usage ||= {};
         mem.recent = noteUsage(mem.usage, made.used || [], mem.recent, { theme: made.theme, frames: made.frames });
         await fs.mkdir(path.dirname(usageFile), { recursive: true });
@@ -771,18 +800,64 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const seconds = await duration(path.join(planDir(pl.id), wavName));
     if (seconds < 2) { await fs.rm(path.join(planDir(pl.id), wavName), { force: true }); return res.status(400).json({ error: "The recording is too short or silent" }); }
     if (seconds > 170) { await fs.rm(path.join(planDir(pl.id), wavName), { force: true }); return res.status(400).json({ error: "Keep the voiceover under 2½ minutes" }); }
-    if (it.voice?.file) await fs.rm(path.join(planDir(pl.id), it.voice.file), { force: true });
-    it.voice = { file: wavName, seconds: Number(seconds.toFixed(1)), at: new Date().toISOString(), by: req.user.username };
+    for (const f of [it.voice?.file, it.voice?.raw]) if (f) await fs.rm(path.join(planDir(pl.id), f), { force: true });
+    it.voice = { file: wavName, raw: wavName, seconds: Number(seconds.toFixed(1)), rawSeconds: Number(seconds.toFixed(1)), at: new Date().toISOString(), by: req.user.username, editing: true };
     it.state = "making"; await savePlan(pl);
-    await log(pl.client, `Voiceover recorded for day ${it.n + 1} (${Math.round(seconds)} s): remaking the video`, "make");
+    await log(pl.client, `Voiceover recorded for day ${it.n + 1} (${Math.round(seconds)} s): AI edit, then the video`, "make");
+    planQueue = planQueue.then(() => editVoice(pl.id, it.n)).then(() => remakeOne(pl.id, it.n)).catch(() => {});
+    res.status(202).json(pl);
+  });
+  // AI edit of a voiceover: clean the sound, keep the last take of every line, cut fillers and long pauses.
+  async function editVoice(planId, n) {
+    const pl = await loadPlan(planId), it = pl?.items[n];
+    if (!it?.voice?.raw) return;
+    const dir = planDir(pl.id), src = path.join(dir, it.voice.raw), name = it.voice.raw.replace(/\.wav$/, "-ai.wav");
+    try {
+      const r = await aiEditVoice(src, scriptLines(pl, it).join(" "), path.join(dir, name), { lang: pl.lang, hear: (f, lang) => hear(f, lang, { workDir: dir }), speechParts });
+      const x = await loadPlan(planId), v = x.items[n].voice;
+      if (!v || v.raw !== it.voice.raw) { await fs.rm(path.join(dir, name), { force: true }); return; } // re-recorded meanwhile
+      Object.assign(v, { file: name, seconds: Number(r.seconds.toFixed(1)), words: r.words, editing: false,
+        edit: { retakes: r.retakes, fillers: r.fillers, cut: Number(r.cut.toFixed(1)), isolated: r.isolated, provider: r.provider, before: Number(r.before.toFixed(1)) } });
+      await savePlan(x);
+      await log(pl.client, `Voiceover day ${n + 1}: AI edit${r.retakes ? `, ${r.retakes} retake(s) removed` : ""}${r.fillers ? `, ${r.fillers} filler(s)` : ""}, ${Math.round(r.cut)} s shorter${r.isolated ? ", background noise removed" : ""}`, "make");
+    } catch (err) {
+      const x = await loadPlan(planId), v = x.items[n].voice;
+      if (v) { v.editing = false; v.editError = String(err.message || err).slice(0, 200); await savePlan(x); }
+    }
+  }
+  // Use the edited voice (default) or the original recording
+  app.put("/api/plans/:id/items/:n/voice", async (req, res) => {
+    const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
+    if (!it?.voice) return res.status(404).json({ error: "not found" });
+    if (["writing", "making"].includes(it.state) || pl.status === "making") return res.status(409).json({ error: "Busy: wait a moment" });
+    const useRaw = Boolean(req.body?.useRaw);
+    if (useRaw === Boolean(it.voice.useRaw)) return res.json(pl);
+    it.voice.useRaw = useRaw; it.state = "making"; await savePlan(pl);
     planQueue = planQueue.then(() => remakeOne(pl.id, it.n)).catch(() => {});
     res.status(202).json(pl);
+  });
+  // AI makes the script easier to say out loud (short sentences, natural spoken language), then you read it
+  app.post("/api/plans/:id/items/:n/speakable", async (req, res) => {
+    const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
+    if (!it?.draft) return res.status(400).json({ error: "Make the script first (press 📝 Show the script)" });
+    if (["writing", "making"].includes(it.state) || pl.status === "making") return res.status(409).json({ error: "Busy: wait a moment" });
+    const lines = scriptLines(pl, it);
+    try {
+      const out = await polish({ lines, lang: pl.lang, topic: it.topic });
+      if (!Array.isArray(out) || out.length !== lines.length) throw new Error("The AI changed the number of parts: try again");
+      it.speak = out.map((x, i) => (lines[i] ? String(x || lines[i]).trim().slice(0, 600) : ""));
+      it.script = it.speak; // what the day panel and the teleprompter show
+      // the AI voice says the same polished words (motion and cartoon videos)
+      if (it.draft.kind === "motion") it.draft.v.scenes.forEach((sc, i) => { if (sc.say && it.speak[i]) { sc.say = it.speak[i]; if (sc.type === "story" && sc.line) sc.line.text = it.speak[i]; } });
+      await savePlan(pl);
+      res.json(pl);
+    } catch (err) { res.status(400).json({ error: String(err.message || err).slice(0, 200) }); }
   });
   app.delete("/api/plans/:id/items/:n/voice", async (req, res) => {
     const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
     if (!it?.voice) return res.status(404).json({ error: "not found" });
     if (["writing", "making"].includes(it.state)) return res.status(409).json({ error: "Busy: wait a moment" });
-    await fs.rm(path.join(planDir(pl.id), it.voice.file), { force: true });
+    for (const f of new Set([it.voice.file, it.voice.raw].filter(Boolean))) await fs.rm(path.join(planDir(pl.id), f), { force: true });
     delete it.voice;
     const again = Boolean(it.draft && it.file);
     if (again) it.state = "making";
@@ -792,7 +867,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   });
   // Hear one sound file of a plan (your voiceover)
   app.get("/api/plans/:id/voice/:name", async (req, res) => {
-    if (!/^[a-f0-9]{16}$/.test(req.params.id) || !/^voice-\d+-[a-f0-9]{6}\.wav$/.test(req.params.name)) return res.status(404).end();
+    if (!/^[a-f0-9]{16}$/.test(req.params.id) || !/^voice-\d+-[a-f0-9]{6}(-ai)?\.wav$/.test(req.params.name)) return res.status(404).end();
     const f = path.join(planDir(req.params.id), req.params.name);
     return existsSync(f) ? res.sendFile(f) : res.status(404).end();
   });

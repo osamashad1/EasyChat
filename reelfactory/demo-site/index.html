@@ -194,6 +194,22 @@ textarea{min-height:70px}
 .sline{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:19px;line-height:1.45}
 .sline i{font-style:normal;font:700 12px system-ui;color:var(--violet);padding-top:5px}
 .sline.now{outline:3px solid var(--pink);background:color-mix(in srgb,var(--pink) 12%,var(--paper))}
+.looks{margin-top:12px;background:var(--soft);border-radius:12px;padding:10px 12px}.looks summary{cursor:pointer;font-weight:700}
+.looklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin-top:10px;max-height:340px;overflow:auto}
+.lk{display:flex;align-items:center;gap:8px;font-size:14px}.lk i{width:22px;height:22px;border-radius:6px;flex:none;border:1px solid #0002}.lk span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lk select{width:130px;padding:4px}
+#f-toon{display:flex;gap:8px;flex-wrap:wrap}#f-toon input{width:auto;margin:0;flex:none}#f-toon .chip{white-space:nowrap;display:inline-flex;gap:6px;align-items:center;padding:7px 12px;border-radius:20px;background:var(--soft);font-weight:600;cursor:pointer;margin:0}
+#tp{position:fixed;inset:0;z-index:80;background:#0d0b16;color:#f4f1ff;display:flex;flex-direction:column}
+#tp .tph{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid #2c2640;flex-wrap:wrap}
+#tp .tph b{flex:1;font-size:17px}
+#tp .tpb{flex:1;overflow:auto;padding:34vh 7vw;scroll-behavior:smooth}
+#tp .tpl{font:700 clamp(28px,5.2vw,54px)/1.35 NotoBn,Inter,system-ui;margin:0 0 .9em;opacity:.35;transition:opacity .25s;cursor:pointer}
+#tp .tpl.now{opacity:1;color:#fff}
+#tp .tpl.done{opacity:.18}
+#tp .tpf{display:flex;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid #2c2640}
+#tp .tpf .meter{flex:1}
+#tp label{color:#c9c2e8;font-size:14px;display:flex;gap:8px;align-items:center}
+#tp.mirror .tpb{transform:scaleX(-1)}
+.vedit{background:color-mix(in srgb,var(--green,#16a34a) 10%,var(--paper));border-radius:12px;padding:10px 12px;margin-top:8px}
 .recbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .meter{height:8px;flex:1;min-width:80px;background:var(--line);border-radius:6px;overflow:hidden}.meter div{height:100%;width:0;background:var(--green);transition:width .08s}
 .kbd{font:600 11px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--mute)}
@@ -238,6 +254,12 @@ textarea{min-height:70px}
     <aside id="side"><div class="clients" id="clients"></div><nav id="nav" aria-label="Sections"></nav></aside>
     <section id="main"></section>
   </div>
+  <div id="tp" hidden><div class="tph"><b>📜 Teleprompter</b>
+      <label>Speed <input type="range" id="tpSpeed" min="8" max="22" value="13"> <span id="tpSpeedV">13</span></label>
+      <label><input type="checkbox" id="tpMirror"> Mirror</label>
+      <button class="btn ghost small" id="tpClose">✕ Close</button></div>
+    <div class="tpb" id="tpBody"></div>
+    <div class="tpf"><button class="btn rec" id="tpRec">● Record</button><div class="meter"><div id="tpMeter"></div></div><span class="note" id="tpMsg">Tap a line to start from there. Space = start/stop.</span></div></div>
   <div id="drawer" hidden><div class="dshade" data-close></div><div class="dpanel" role="dialog" aria-modal="true" aria-label="Day details"><div id="dbody"></div></div></div>
 </main>
 <script>
@@ -437,6 +459,9 @@ function paneBrand() {
       <div class="r2"><div><label for="f-contact">Contact line on every video</label><input id="f-contact" value="${esc(b.contact)}" placeholder="@banglaabroad · 01711-000000"></div><div><label for="f-cta">Follow button text</label><input id="f-cta" value="${esc(b.cta)}"></div></div>
       <label for="f-logo">Logo (PNG or JPG, under 1 MB)</label><input id="f-logo" type="file" accept="image/png,image/jpeg,image/webp">
       <label for="f-topics">What your page is about (helps the AI)</label><input id="f-topics" value="${esc(c.topics)}" placeholder="life in Germany, student tips, visa news">
+      <label>Cartoon characters</label><div class="seg" id="f-toon">${[["3d", "🧸 3D look (light, shadow, depth)"], ["2d", "✏️ Flat 2D drawing"]].map(([k, l]) => `<label class="chip"><input type="radio" name="toon" value="${k}" ${(b.toon || "3d") === k ? "checked" : ""}> ${l}</label>`).join(" ")}</div>
+      <details class="looks"><summary>🎨 Design of each video type <span class="note">(fixed: every video of a type looks the same, so people know your series)</span></summary>
+        <div class="looklist">${Object.entries(st.topics || {}).map(([k, t]) => { const own = b.looks?.[k] || "", def = st.looks?.[k] || "midnight", th = st.themes || {}; const sw = (n) => th[n] ? `background:linear-gradient(135deg,${th[n][1]} 60%,${th[n][2]} 60%)` : ""; return `<div class="lk"><i style="${sw(own || def)}"></i><span>${esc(t.e || "")} ${esc(t.label.replace(/ \(.*\)/, ""))}</span><select data-look="${esc(k)}" aria-label="Design for ${esc(t.label)}"><option value="">Fixed: ${esc(th[def]?.[0] || def)}</option>${Object.entries(th).filter(([n]) => n !== def).map(([n, x]) => `<option value="${n}" ${own === n ? "selected" : ""}>${esc(x[0])}</option>`).join("")}</select></div>`; }).join("")}</div></details>
       <div class="bar"><button class="btn" id="saveC">${c.id ? "Save" : "Create and continue →"}</button><span class="err" id="cErr"></span></div>
     </div><div><div class="phone" id="pv"></div><p class="note" style="text-align:center">Live preview</p></div></div>`;
   ["f-name", "f-primary", "f-secondary", "f-accent", "f-contact"].forEach((i) => $("#" + i).addEventListener("input", preview));
@@ -454,7 +479,11 @@ function paneBrand() {
   };
   preview();
 }
-function readBrand() { return { name: $("#f-name").value.trim(), primary: $("#f-primary").value, secondary: $("#f-secondary").value, accent: $("#f-accent").value, contact: $("#f-contact").value.trim(), cta: $("#f-cta").value.trim(), logo: cur.brand.logo || "" }; }
+function readBrand() {
+  const looks = {}; $$("[data-look]").forEach((x) => { if (x.value) looks[x.dataset.look] = x.value; });
+  return { name: $("#f-name").value.trim(), primary: $("#f-primary").value, secondary: $("#f-secondary").value, accent: $("#f-accent").value, contact: $("#f-contact").value.trim(), cta: $("#f-cta").value.trim(), logo: cur.brand.logo || "",
+    looks, toon: document.querySelector('input[name="toon"]:checked')?.value || "3d" };
+}
 function preview() {
   const b = readBrand(), p = $("#pv");
   p.style.background = `linear-gradient(160deg,${b.primary},${b.secondary})`;
@@ -657,8 +686,13 @@ async function renderDay() {
         ${it.clip ? "" : `<div class="sec" id="vosec"><h3>🎙 My voiceover</h3>
           ${!script.length ? `<p class="note">Read the script out yourself instead of the AI voice. First let the AI write it:</p><div class="bar"><button class="btn" data-script ${busy ? "disabled" : ""}>📝 Show the script</button></div>`
           : `<p class="note">Read it in one go, calmly, phone close to your mouth. Small pauses between parts are fine. ReelDesk cuts your recording into the scenes, times the text and captions to your voice and makes the video again.${it.voice ? "" : " Keys: <span class='kbd'>R</span> start/stop."}</p>
+            <div class="bar"><button class="btn ghost small" data-speak ${busy ? "disabled" : ""} title="Short spoken sentences, same meaning">✨ ${it.speak ? "Easier to say ✓ (again)" : "Make it easier to say (AI)"}</button><button class="btn small" data-tp ${busy ? "disabled" : ""}>📜 Teleprompter</button></div>
             <div class="script">${script.map((line, i) => line ? `<div class="sline" data-line="${i}"><i>${i + 1}</i><span>${esc(line)}</span></div>` : "").join("")}</div>
-            ${it.voice ? `<div class="recbar"><span class="ok">✓ Your voice (${esc(Math.round(it.voice.seconds))} s)</span><audio controls preload="none" src="/api/plans/${pl.id}/voice/${esc(it.voice.file)}"></audio></div>` : ""}
+            <p class="note">Made a mistake? Just say the sentence again: the AI keeps your last take, cuts "umm" and long pauses${provider === "elevenlabs" ? " and removes background noise" : ""}.</p>
+            ${it.voice ? (it.voice.editing ? `<div class="vedit">🤖 The AI is editing your voice… (retakes, pauses, noise)</div>`
+              : `<div class="vedit"><b>🤖 AI edit</b> <span class="note">${it.voice.edit ? [it.voice.edit.retakes ? `${it.voice.edit.retakes} retake${it.voice.edit.retakes > 1 ? "s" : ""} removed` : "no retakes", it.voice.edit.fillers ? `${it.voice.edit.fillers} “umm” cut` : "", it.voice.edit.cut >= 0.5 ? `${it.voice.edit.cut} s of pauses cut` : "", it.voice.edit.isolated ? "background noise removed" : "sound cleaned"].filter(Boolean).map(esc).join(" · ") : esc(it.voice.editError ? "Edit skipped: " + it.voice.editError : "")}</span>
+                <div class="recbar"><span class="ok">✓ ${it.voice.useRaw ? "Original recording" : "Edited voice"} (${esc(Math.round(it.voice.useRaw ? it.voice.rawSeconds || it.voice.seconds : it.voice.seconds))} s)</span><audio controls preload="none" src="/api/plans/${pl.id}/voice/${esc(it.voice.useRaw ? it.voice.raw : it.voice.file)}"></audio></div>
+                ${it.voice.raw && it.voice.raw !== it.voice.file ? `<button class="btn ghost small" data-vraw="${it.voice.useRaw ? 0 : 1}" ${busy ? "disabled" : ""}>${it.voice.useRaw ? "🤖 Use the AI-edited voice" : "↩ Use my original recording"}</button>` : ""}</div>`) : ""}
             <div class="recbar" style="margin-top:8px"><button class="btn rec" data-vrec ${busy ? "disabled" : ""}>● ${it.voice ? "Record again" : "Record"}</button><div class="meter"><div id="vmeter"></div></div><span class="note" id="vmsg"></span></div>
             <div class="recbar" style="margin-top:8px"><label class="btn ghost small" style="cursor:pointer">⬆ Upload a sound file<input type="file" accept="audio/*,video/*" data-vfile hidden></label>${it.voice ? `<button class="btn ghost small" data-vdel>🤖 Use the AI voice again</button>` : ""}${it.draft !== undefined || script.length ? `<button class="btn ghost small" data-script-again title="New wording from the AI">↻ New script</button>` : ""}</div>
             ${st.stt === "typed" ? `<p class="note">Captions use the script text. For captions that follow exactly what you say, turn on speech-to-text (System check).</p>` : ""}`}
@@ -675,7 +709,7 @@ async function renderDay() {
 }
 
 // Record the whole voiceover in one go, with a level meter and the current line highlighted.
-async function startVoice(btn) {
+async function startVoice(btn, tp = false) {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return alertIn(btn, "This browser can't record. Use Chrome, Edge, Firefox or Safari, or upload a sound file.");
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -683,25 +717,30 @@ async function startVoice(btn) {
   const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((x) => MediaRecorder.isTypeSupported?.(x)) || "";
   const mr = new MediaRecorder(stream, type ? { mimeType: type } : {}), chunks = [], started = Date.now();
   const ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser(); ctx.createMediaStreamSource(stream).connect(an); an.fftSize = 512;
-  const buf = new Uint8Array(an.fftSize), lines = $$("#vosec .sline");
+  const buf = new Uint8Array(an.fftSize), lines = tp ? $$("#tp .tpl") : $$("#vosec .sline");
+  const meter = tp ? "#tpMeter" : "#vmeter", msgSel = tp ? "#tpMsg" : "#vmsg";
+  const speed = () => (tp ? Number($("#tpSpeed").value) : 14);
+  let skip = 0; // characters before the line you tapped
+  if (tp) { const st0 = Number($("#tp").dataset.from || 0); lines.forEach((l, i) => { if (i < st0) skip += l.textContent.length; }); }
   const total = lines.reduce((n, l) => n + l.textContent.length, 0) || 1;
   vrec = { mr, stream, ctx, pid: dayOpen.pid, n: dayOpen.n, cancel: false };
   mr.ondataavailable = (ev) => ev.data.size && chunks.push(ev.data);
   const tick = setInterval(() => {
     const s = (Date.now() - started) / 1000; btn.textContent = `■ Stop (${Math.floor(s)}s)`;
-    an.getByteTimeDomainData(buf); let pk = 0; for (const v of buf) pk = Math.max(pk, Math.abs(v - 128)); const m = $("#vmeter"); if (m) m.style.width = Math.min(100, pk * 1.4) + "%";
-    // guide: highlight the line you are probably reading (about 14 characters a second)
-    let acc = 0, at = s * 14; lines.forEach((l) => { const len = l.textContent.length; l.classList.toggle("now", at >= acc && at < acc + len); acc += len; });
+    an.getByteTimeDomainData(buf); let pk = 0; for (const v of buf) pk = Math.max(pk, Math.abs(v - 128)); const m = $(meter); if (m) m.style.width = Math.min(100, pk * 1.4) + "%";
+    // guide: highlight the line you are probably reading (about 14 characters a second); the teleprompter scrolls to it
+    let acc = 0, at = skip + s * speed(); lines.forEach((l) => { const len = l.textContent.length, now = at >= acc && at < acc + len; if (now && !l.classList.contains("now") && tp) l.scrollIntoView({ block: "center" }); l.classList.toggle("now", now); l.classList.toggle("done", tp && at >= acc + len); acc += len; });
     if (s >= 170) mr.stop();
   }, 100);
   mr.onstop = async () => {
     clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); ctx.close().catch(() => {});
-    const r = vrec; vrec = null; lines.forEach((l) => l.classList.remove("now"));
-    if (r.cancel) return;
+    const r = vrec; vrec = null; lines.forEach((l) => l.classList.remove("now", "done"));
+    if (r.cancel) { if (tp) { btn.classList.remove("on"); btn.textContent = "● Record"; } return; }
     const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
-    await sendVoice(r.pid, r.n, blob, btn);
+    if (tp) closeTp();
+    await sendVoice(r.pid, r.n, blob, tp ? null : btn);
   };
-  mr.start(250); btn.classList.add("on"); btn.textContent = "■ Stop (0s)"; $("#vmsg").textContent = "Recording… read the script";
+  mr.start(250); btn.classList.add("on"); btn.textContent = "■ Stop (0s)"; $(msgSel).textContent = "Recording… read the script. Mistake? Just say the sentence again.";
 }
 function stopVoice(cancel) { if (!vrec) return; vrec.cancel = Boolean(cancel); vrec.mr.stop(); }
 async function sendVoice(pid, n, blob, btn) {
@@ -715,6 +754,23 @@ async function sendVoice(pid, n, blob, btn) {
     await loadPlans();
   } catch (err) { if (btn) { btn.disabled = false; btn.textContent = "● Record"; } if (msg) msg.textContent = err.message; }
 }
+
+// Teleprompter: big lines, scrolls with you while you record
+function openTp() {
+  const lines = $$("#vosec .sline span").map((x) => x.textContent);
+  if (!lines.length) return;
+  $("#tpBody").innerHTML = lines.map((l, i) => `<div class="tpl" data-tpl="${i}">${esc(l)}</div>`).join("");
+  $("#tp").dataset.from = "0"; $("#tp").hidden = false; $("#tpBody").scrollTop = 0;
+  $("#tpMsg").textContent = "Tap a line to start from there. Space = start/stop.";
+  $$("#tp .tpl")[0]?.classList.add("now");
+}
+function closeTp() { if (vrec) stopVoice(true); $("#tp").hidden = true; }
+$("#tpClose").onclick = closeTp;
+$("#tpRec").onclick = () => (vrec ? stopVoice() : startVoice($("#tpRec"), true));
+$("#tpSpeed").oninput = () => ($("#tpSpeedV").textContent = $("#tpSpeed").value);
+$("#tpMirror").onchange = () => $("#tp").classList.toggle("mirror", $("#tpMirror").checked);
+$("#tpBody").onclick = (e) => { const l = e.target.closest("[data-tpl]"); if (!l || vrec) return; $("#tp").dataset.from = l.dataset.tpl; $$("#tp .tpl").forEach((x) => x.classList.toggle("now", x === l)); l.scrollIntoView({ block: "center" }); };
+document.addEventListener("keydown", (e) => { if ($("#tp").hidden) return; if (e.key === " ") { e.preventDefault(); $("#tpRec").click(); } if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeTp(); } }, true);
 
 // ---------- 3 word reels ----------
 function paneWords() {
@@ -895,6 +951,9 @@ document.addEventListener("click", async (e) => {
     if (t.closest("[data-next]")) return openDay(pid, Number(n) + 1);
     if (t.closest("[data-vrec]")) { const b = t.closest("[data-vrec]"); return vrec ? stopVoice() : startVoice(b); }
     if (t.closest("[data-vdel]")) { await api("DELETE", `/api/plans/${pid}/items/${n}/voice`); return loadPlans(); }
+    if (t.closest("[data-tp]")) return openTp();
+    if (t.closest("[data-vraw]")) { try { await api("PUT", `/api/plans/${pid}/items/${n}/voice`, { useRaw: t.closest("[data-vraw]").dataset.vraw === "1" }); } catch (err) { alertIn(t.closest("[data-vraw]"), err.message); } return loadPlans(); }
+    if (t.closest("[data-speak]")) { const b = t.closest("[data-speak]"); b.disabled = true; b.textContent = "✨ Rewriting…"; try { await api("POST", `/api/plans/${pid}/items/${n}/speakable`); } catch (err) { b.disabled = false; alertIn(b, err.message); return; } return loadPlans(); }
     if (t.closest("[data-script]")) { t.closest("[data-script]").disabled = true; await api("POST", `/api/plans/${pid}/items/${n}/script`, {}); return loadPlans(); }
     if (t.closest("[data-script-again]")) { const b = t.closest("[data-script-again]"); if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Click again: new wording" + (day.querySelector("audio") ? " (your recording no longer fits)" : ""); return; } await api("POST", `/api/plans/${pid}/items/${n}/script`, { again: true }); return loadPlans(); }
     if (t.closest("[data-hear]")) return playSample(day.querySelector("[data-aiv]").value, t.closest("[data-hear]"), day.querySelector("[data-aiv]").dataset.lang || "en");

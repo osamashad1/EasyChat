@@ -22,14 +22,30 @@ Log in → pick your brand on the left → the menu shows every part.
      every video), 🧕 *Cartoon story* (drawn characters talking in speech bubbles, inside a newsfeed phone or comic
      panels: the AI writes the characters and the dialogue), 🧾 *Headline + list*, 🎴 *Animated cards*, or 🔀 *Mix all*.
      Tip: tick the type **🧕 Cartoon story** to get cartoon days whatever style you choose.
+   - Every **cartoon story is new**: the AI invents a new situation, conflict, twist and ending each time and remembers
+     every story your page had, so it never repeats one (plot, twist or ending), even months later.
    - language, AI voice (with ElevenLabs: any voice in any language, including **your own cloned voice**; cartoon
      characters get their own voices automatically), time, platforms, *Keep going* → **Plan my month**.
 2. Click any day to open it. Change the idea if you like, or **✍️ Write the words myself**: type what the video should say,
    the AI keeps your words and builds the scenes and graphics around them.
-3. Want your own voice on a day? In the day: **📝 Show the script → ● Record** (or upload a sound file). Done: the video is made with your voice.
+3. Want your own voice on a day? In the day: **📝 Show the script**, then
+   - **✨ Make it easier to say (AI)**: the AI rewrites the lines as short, natural spoken sentences (same facts), and
+     the AI voice and captions use the new words too;
+   - **📜 Teleprompter**: the script fills the screen in big letters and scrolls with you while you read. Tap a line to
+     start there, change the speed, *Mirror* for a glass teleprompter, **Space** starts/stops;
+   - **● Record** (or upload a sound file). Made a mistake? Don't stop: just say the sentence again. The **AI edit**
+     keeps your last take of every sentence, cuts "umm/äh/মানে" and long pauses, and (with ElevenLabs) removes
+     background noise. The day shows what it did ("1 retake removed · 2 umm cut · 4 s of pauses cut · background
+     noise removed") with a player; **↩ Use my original recording** switches back. Then the video is made with your voice.
 4. **🎬 Make all videos**.
 5. Days with numbers, rules or a quality problem wait for you (✋ on the menu, and in Telegram). Open → watch → **✓ Approve** (key **A**).
 6. Switch on **Post automatically**. With *Keep going* on, it never runs out.
+
+## Brand look: fixed design per video type
+**🎨 Brand look → Design of each video type**: each type of video always uses the same design (colours, background
+style, transitions), so followers recognise your series: e.g. money videos black & gold, Germany videos diagonal purple,
+cartoon stories cartoon pop. Change any type's design there. **Cartoon characters**: *3D look* (light, shadow, depth,
+blurred background; the default) or *Flat 2D drawing*. Both are drawn by ReelDesk itself, at no extra cost.
 
 ## Every day (1 minute)
 - Telegram: approve or skip the videos it sends you.

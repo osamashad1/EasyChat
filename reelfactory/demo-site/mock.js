@@ -184,7 +184,7 @@
       if (pw.length < 8) return json({ error: "Password needs at least 8 characters" }, 400);
       user.password = pw; save(); return json({ ok: true });
     }
-    if (p === "/api/status") return json({ styles: { mix: "Mix all styles", motion: "Motion graphics + my footage", cartoon: "Cartoon story (characters)", overlay: "Headline + list style", classic: "Animated cards style" }, groups: DT.groups, formats: DT.formats, langs: { bn: "বাংলা", en: "English", de: "Deutsch" }, stt: "azure", demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: allTopics(), platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin", enVoices: EN_VOICES, demoSite: true });
+    if (p === "/api/status") return json({ styles: { mix: "Mix all styles", motion: "Motion graphics + my footage", cartoon: "Cartoon story (characters)", overlay: "Headline + list style", classic: "Animated cards style" }, groups: DT.groups, formats: DT.formats, themes: DT.themes, looks: DT.looks, langs: { bn: "বাংলা", en: "English", de: "Deutsch" }, stt: "azure", demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: allTopics(), platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin", enVoices: EN_VOICES, demoSite: true });
     if (p === "/api/users") {
       if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
       if (method === "GET") return json(S.users.map(pub));
@@ -237,15 +237,27 @@
           if (it.script && !body_().again) { /* already there */ } else { it.state = "writing"; it.scriptAt = now(); }
         }
         else if (act === "/voice") {
-          if (method === "DELETE") { delete it.voice; if (it.file) { it.state = "making"; it.remakeAt = now(); } log(pl.client, `Day ${it.n + 1}: back to the AI voice`, "make"); }
+          if (method === "PUT") { const u = !!body_().useRaw; if (it.voice && u !== !!it.voice.useRaw) { it.voice.useRaw = u; if (it.file) { it.state = "making"; it.remakeAt = now(); } } }
+          else if (method === "DELETE") { delete it.voice; if (it.file) { it.state = "making"; it.remakeAt = now(); } log(pl.client, `Day ${it.n + 1}: back to the AI voice`, "make"); }
           else {
             if (!it.script) return json({ error: "Make the script first (press 📝 Show the script)" }, 400);
             if (!(body instanceof Blob) || body.size < 2000) return json({ error: "The recording is empty" }, 400);
             const name = `voice-${it.n + 1}-${rid().slice(0, 6)}.wav`; recs["voice/" + name] = URL.createObjectURL(body);
             const seconds = await new Promise((ok) => { const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => ok(isFinite(a.duration) ? a.duration : 20); a.onerror = () => ok(20); a.src = recs["voice/" + name]; setTimeout(() => ok(20), 3000); });
-            it.voice = { file: name, seconds: Math.round(seconds * 10) / 10, at: new Date().toISOString() }; it.state = "making"; it.remakeAt = now();
-            log(pl.client, `Voiceover recorded for day ${it.n + 1} (${Math.round(seconds)} s): remaking the video`, "make");
+            // the demo shows what the AI edit reports on your own server (the sound itself is not cut in the browser)
+            const ai = name.replace(/\.wav$/, "-ai.wav"); recs["voice/" + ai] = recs["voice/" + name];
+            const cut = Math.min(Math.round(seconds * 0.15 * 10) / 10, 6);
+            it.voice = { file: ai, raw: name, seconds: Math.round((seconds - cut) * 10) / 10, rawSeconds: Math.round(seconds * 10) / 10, at: new Date().toISOString(),
+              edit: { retakes: seconds > 8 ? 1 : 0, fillers: seconds > 5 ? 2 : 0, cut, isolated: true, provider: "elevenlabs" } };
+            it.state = "making"; it.remakeAt = now();
+            log(pl.client, `Voiceover recorded for day ${it.n + 1} (${Math.round(seconds)} s): AI edit, then the video`, "make");
           }
+        }
+        else if (act === "/speakable") {
+          if (!it.script?.length) return json({ error: "Make the script first (press 📝 Show the script)" }, 400);
+          // demo: short spoken sentences; on your own server the AI rewrites them in natural spoken language
+          it.speak = it.script.map((l) => String(l).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, "").replace(/\s*[;:]\s*/g, ". ").replace(/\s+/g, " ").trim());
+          it.script = it.speak;
         }
         else if (act === "/clip") {
           if (!(body instanceof Blob) || body.size < 2000) return json({ error: "The file is empty" }, 400);

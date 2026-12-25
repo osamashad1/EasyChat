@@ -1,7 +1,7 @@
 // Online demo: answers the dashboard's API calls inside the browser, so everything can be tried without a server.
 // Data is kept in this browser only. Videos are pre-made samples from the real ReelDesk engine.
 (() => {
-  const D = window.DEMO_DATA, KEY = "reeldesk-demo-v3";
+  const D = window.DEMO_DATA, SC = window.DEMO_SCRIPTS || { overlay: {}, classic: {} }, KEY = "reeldesk-demo-v4";
   const now = () => Date.now();
   const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
@@ -11,7 +11,25 @@
     clients: [{ id: "c0demo0000000001", name: "Dhaka German Centre", pack: "de", topics: "visa interview, daily life in Germany", brand: { ...D.brand, cta: "Follow · প্রতিদিন একটি নতুন শব্দ", logo: "" }, used: [] }],
     batches: [], broll: {}, plans: [], social: {},
   };
-  S.plans ||= []; S.social ||= {};
+  S.plans ||= []; S.social ||= {}; S.activity ||= {}; S.drive ||= {}; S.notify ||= {};
+  const log = (cid, text, kind = "info") => { (S.activity[cid] ||= []).unshift({ at: new Date().toISOString(), kind, text }); S.activity[cid] = S.activity[cid].slice(0, 150); };
+  const EN_VOICES = { "uk-f": "🇬🇧 British · female (Sonia)", "uk-m": "🇬🇧 British · male (Ryan)", "us-f": "🇺🇸 American · female (Ava)", "us-m": "🇺🇸 American · male (Andrew)", "in-f": "🇮🇳 Indian English · female (Neerja)", "in-m": "🇮🇳 Indian English · male (Prabhat)" };
+  // Example files for the Drive page (the real server reads your actual folder)
+  const DRIVE_SAMPLE = [
+    ["Offers & prices 2026.gdoc", "doc", 5400], ["Student questions from Instagram.gsheet", "doc", 8800], ["My Germany notes.pdf", "doc", 23100],
+    ["Reels ideas/Hooks that worked.docx", "doc", 3100], ["Duisburg street.mp4", "video"], ["Uni campus.mp4", "video"], ["Me at the Bürgeramt.jpg", "image"], ["old-backup.zip", "skip"]];
+  const driveView = (cid) => {
+    const k = S.drive[cid]; if (!k) return { link: "", status: "none", error: "", progress: "", syncedAt: "", mode: "api", files: [] };
+    const v = JSON.parse(JSON.stringify(k));
+    if (v.status === "syncing") {
+      const n = Math.floor((now() - v.startAt) / 700);
+      if (n >= DRIVE_SAMPLE.length) { Object.assign(k, { status: "ok", syncedAt: new Date().toISOString(), files: DRIVE_SAMPLE.map(([path, kind, chars], i) => ({ id: "f" + i, name: path.split("/").pop(), path, kind, state: kind === "skip" ? "skipped" : "ok", error: kind === "skip" ? "This kind of file isn't used" : "", chars: chars || 0, library: kind === "video" || kind === "image" ? "drive-" + i + ".mp4" : "" })) });
+        log(cid, "Google Drive synced (demo example files): 4 documents for facts, 3 clips/photos for footage", "drive"); save(); return driveView(cid); }
+      v.progress = `Reading ${n + 1} of ${DRIVE_SAMPLE.length}: ${DRIVE_SAMPLE[n][0]}`;
+    }
+    return v;
+  };
+  const driveOn = (cid) => S.drive[cid]?.status === "ok";
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
   const recs = {}; // recording blob URLs (this tab only)
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -59,7 +77,11 @@
   };
   const MONEY = /[€$£৳%]|\b(euro|tax|salary|gross|net|rent|visa|fee|loan)\b|টাকা|বেতন/i;
   const styleFor = (style, topic, i) => (topic.startsWith("vocab") ? "classic" : style === "classic" ? "classic" : style === "overlay" ? "overlay" : i % 2 ? "classic" : "overlay");
-  function finishItem(it) {
+  function finishItem(it, pl) {
+    it.qa = { ok: true, issues: [], fixed: [], seconds: it.voice ? Math.max(12, Math.round(it.voice.seconds + 2)) : 28 };
+    if (pl && driveOn(pl.client) && !it.clip && it.n % 2 === 0) it.sources = ["Offers & prices 2026.gdoc", "My Germany notes.pdf"].slice(0, 1 + (it.n % 4 ? 1 : 0));
+    if (!it.clip && !it.script) it.script = scriptFor(it);
+    it.caption ||= `${it.title}\n\n#germany #students #bangladesh`;
     if (it.clip) {
       const money = MONEY.test(it.clipText || "") && /\d/.test(it.clipText || "");
       it.file = "own_clip.mp4"; it.video = { title: it.title === "My own video" ? "My screen recording, edited by AI" : it.title, has_numbers: money, style: "overlay",
@@ -83,6 +105,11 @@
     it.video = { title: it.title, has_numbers: money, review_note: TOPICS[it.topic].review || money ? "Demo: check the current rules and numbers on the official page, then approve." : "" };
     it.state = TOPICS[it.topic].review || money ? "needs_review" : "ready";
   }
+  function scriptFor(it) {
+    const list = (it.style === "overlay" ? SC.overlay[it.topic] : SC.classic[it.topic]) || SC.overlay[it.topic] || [it.title, "Here is what you need to know.", "Save this video and share it with a friend.", "Comment your question below."];
+    return list.slice();
+  }
+  const keepState = (it) => (it.approvedAt || !(it.video?.has_numbers || TOPICS[it.topic].review) ? "ready" : "needs_review");
   // Plans progress with time, like the real server: planning ~2.5 s, then ~1.5 s per video.
   function planView(pl) {
     const v = JSON.parse(JSON.stringify(pl));
@@ -91,7 +118,7 @@
       const k = Math.floor((now() - v.makeAt) / 1500);
       (v.queue || []).forEach((n, j) => {
         const it = v.items[n];
-        if (j < k) { finishItem(it); return; }
+        if (j < k) { finishItem(it, v); return; }
         if (false) { it.file = SAMPLE[it.topic] + ".mp4"; it.video = { title: SAMPLE_TITLE[it.topic] ? `${it.title}` : it.title, review_note: TOPICS[it.topic].review ? "Demo: check the current rules and numbers on the official page before posting." : "", sources: TOPICS[it.topic].review ? [{ title: "Make it in Germany", url: "https://www.make-it-in-germany.com" }] : [] }; it.state = TOPICS[it.topic].review ? "needs_review" : "ready"; }
         else if (j === k) it.state = "making";
       });
@@ -100,7 +127,11 @@
     }
     for (const it of v.items) if (it.clipAt && (it.state === "writing" || it.state === "making")) {
       const t = now() - it.clipAt;
-      if (t > 6000) { finishItem(it); } else it.state = t > 2500 ? "making" : "writing";
+      if (t > 6000) { finishItem(it, v); } else it.state = t > 2500 ? "making" : "writing";
+    }
+    for (const it of v.items) {
+      if (it.scriptAt && it.state === "writing") { if (now() - it.scriptAt > 2000) { it.script = scriptFor(it); it.state = it.file ? keepState(it) : "script"; } }
+      if (it.remakeAt && it.state === "making") { if (now() - it.remakeAt > 4000) { if (!it.file) finishItem(it, v); else it.state = keepState(it); it.qa = { ok: true, issues: [], fixed: [], seconds: it.voice ? Math.max(12, Math.round(it.voice.seconds + 2)) : 28 }; } }
     }
     if (v.status === "scheduled") v.progress = v.auto ? "Posting automatically on each day" : "Ready: turn on automatic posting or download";
     return v;
@@ -126,7 +157,7 @@
       if (pw.length < 8) return json({ error: "Password needs at least 8 characters" }, 400);
       user.password = pw; save(); return json({ ok: true });
     }
-    if (p === "/api/status") return json({ styles: { mix: "Mix both styles", overlay: "Headline + list style", classic: "Animated cards style" }, langs: { bn: "বাংলা", en: "English", de: "Deutsch" }, stt: "azure", demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: TOPICS, platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin" });
+    if (p === "/api/status") return json({ styles: { mix: "Mix both styles", overlay: "Headline + list style", classic: "Animated cards style" }, langs: { bn: "বাংলা", en: "English", de: "Deutsch" }, stt: "azure", demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: TOPICS, platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin", enVoices: EN_VOICES, demoSite: true });
     if (p === "/api/users") {
       if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
       if (method === "GET") return json(S.users.map(pub));
@@ -141,7 +172,7 @@
       if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
       S.users = S.users.filter((x) => x.id !== r[1] || x.id === user.id); save(); return json({ ok: true });
     }
-    if (p === "/api/clients" && method === "GET") return json(S.clients.map((c) => ({ ...c, connected: S.social[c.id] || {} })));
+    if (p === "/api/clients" && method === "GET") return json(S.clients.map((c) => ({ ...c, connected: { ...(S.social[c.id] || {}), telegram: !!S.notify[c.id] }, notifyChat: S.notify[c.id]?.chat || "" })));
     if ((r = m(/^\/api\/clients\/([^/]+)\/social$/))) {
       if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
       const b = body_(), cn = (S.social[r[1]] ||= {});
@@ -157,22 +188,38 @@
         const topic = topics[i % topics.length], pool = IDEAS[topic], d = new Date(start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
         return { n: i, date: d.toISOString().slice(0, 10), time, topic, title: pool[Math.floor(i / topics.length) % pool.length], angle: "", state: "idea", posts: {}, style: styleFor(b.style || "mix", topic, i) };
       });
-      const pl = { id: rid(), client: r[1], created: new Date().toISOString(), plannedAt: now(), status: "planning", topics, days, start, time, style: b.style || "mix", lang: b.lang || "bn", dm: b.dm !== false, platforms: b.platforms || [], series: String(b.series || "").trim(), auto: false, items };
-      S.plans.push(pl); save(); return json(planView(pl), 202);
+      const pl = { id: rid(), client: r[1], created: new Date().toISOString(), plannedAt: now(), status: "planning", topics, days, start, time, style: b.style || "mix", lang: b.lang || "bn", dm: b.dm !== false, platforms: b.platforms || [], series: String(b.series || "").trim(), auto: false, items, aiVoice: EN_VOICES[b.aiVoice] ? b.aiVoice : "uk-f", continuous: !!b.continuous };
+      S.plans.push(pl); log(r[1], `Planned ${days} days from ${start}${driveOn(r[1]) ? " (about half the ideas from your Drive files)" : ""}`, "plan"); save(); return json(planView(pl), 202);
     }
     if ((r = m(/^\/api\/plans\/([^/]+)(\/.*)?$/))) {
       const pl = S.plans.find((x) => x.id === r[1]); if (!pl) return json({ error: "not found" }, 404);
       const rest = r[2] || "", v = planView(pl); Object.assign(pl, { status: v.status, items: v.items });
       let q;
-      if (!rest && method === "PUT") { const b = body_(); if (b.auto !== undefined) pl.auto = !!b.auto; }
+      if (!rest && method === "PUT") { const b = body_(); if (b.auto !== undefined) pl.auto = !!b.auto; if (b.continuous !== undefined) pl.continuous = !!b.continuous; if (EN_VOICES[b.aiVoice]) pl.aiVoice = b.aiVoice; }
       else if (rest === "/items" && method === "POST") {
         const b = body_(), last = pl.items[pl.items.length - 1], d = new Date((last?.date || pl.start) + "T12:00:00Z"); if (last) d.setUTCDate(d.getUTCDate() + 1);
         pl.items.push({ n: pl.items.length, date: d.toISOString().slice(0, 10), time: pl.time, topic: pl.topics[0], title: String(b.title || "My own video").slice(0, 90), angle: "", state: "idea", posts: {}, style: "overlay" });
       }
-      else if (rest === "/make") { pl.status = "making"; pl.makeAt = now(); pl.queue = pl.items.filter((x) => x.state === "idea" || x.state === "failed").map((x) => x.n); }
+      else if (rest === "/make") { pl.status = "making"; pl.makeAt = now(); pl.queue = pl.items.filter((x) => x.state === "idea" || x.state === "failed" || x.state === "script").map((x) => x.n); log(pl.client, `Making ${pl.queue.length} videos`, "make"); }
+      else if ((q = rest.match(/^\/voice\/(.+)$/))) { return json({ error: "played from this browser" }, 404); }
       else if ((q = rest.match(/^\/items\/(\d+)(\/\w[\w-]*)?$/))) {
         const it = pl.items[+q[1]], act = q[2] || ""; if (!it) return json({ error: "not found" }, 404);
-        if (act === "/approve") it.state = "ready";
+        if (act === "/approve") { it.state = "ready"; it.approvedAt = new Date().toISOString(); log(pl.client, `Day ${it.n + 1} approved by ${user.username}`, "approve"); }
+        else if (act === "/script") {
+          if (it.clip) return json({ error: "This day uses your own clip" }, 400);
+          if (it.script && !body_().again) { /* already there */ } else { it.state = "writing"; it.scriptAt = now(); }
+        }
+        else if (act === "/voice") {
+          if (method === "DELETE") { delete it.voice; if (it.file) { it.state = "making"; it.remakeAt = now(); } log(pl.client, `Day ${it.n + 1}: back to the AI voice`, "make"); }
+          else {
+            if (!it.script) return json({ error: "Make the script first (press 📝 Show the script)" }, 400);
+            if (!(body instanceof Blob) || body.size < 2000) return json({ error: "The recording is empty" }, 400);
+            const name = `voice-${it.n + 1}-${rid().slice(0, 6)}.wav`; recs["voice/" + name] = URL.createObjectURL(body);
+            const seconds = await new Promise((ok) => { const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => ok(isFinite(a.duration) ? a.duration : 20); a.onerror = () => ok(20); a.src = recs["voice/" + name]; setTimeout(() => ok(20), 3000); });
+            it.voice = { file: name, seconds: Math.round(seconds * 10) / 10, at: new Date().toISOString() }; it.state = "making"; it.remakeAt = now();
+            log(pl.client, `Voiceover recorded for day ${it.n + 1} (${Math.round(seconds)} s): remaking the video`, "make");
+          }
+        }
         else if (act === "/clip") {
           if (!(body instanceof Blob) || body.size < 2000) return json({ error: "The file is empty" }, 400);
           if (!/^video\//.test(body.type || "video/mp4")) return json({ error: "Upload a video file" }, 400);
@@ -181,13 +228,15 @@
         else if (act === "/post-now") {
           if (it.state === "needs_review") return json({ error: "Approve this video first: it is about rules and laws" }, 409);
           if (it.state === "needs_review") return json({ error: "Approve this video first: it has rules, laws or money numbers" }, 409);
-          for (const pf of pl.platforms.filter((x) => x !== "tiktok")) it.posts[pf] = (S.social[pl.client] || {})[pf] ? { status: "simulated" } : { status: "not-connected" };
+          for (const pf of pl.platforms.filter((x) => x !== "tiktok")) it.posts[pf] = (S.social[pl.client] || {})[pf] ? { status: "simulated", at: new Date().toISOString() } : { status: "not-connected", at: new Date().toISOString() };
+          if (Object.values(it.posts).some((x) => x.status === "simulated")) { it.state = "posted"; const v0 = 800 + Math.floor(Math.random() * 9000); it.stats = { views: v0, likes: Math.round(v0 * 0.07), comments: Math.round(v0 * 0.012), at: new Date().toISOString(), instagram: { views: v0, likes: Math.round(v0 * 0.07), comments: Math.round(v0 * 0.012) } }; log(pl.client, `Day ${it.n + 1} posted (demo: simulated)`, "post"); }
           if (it.dm?.keyword && it.posts.instagram?.status === "simulated") { it.dm.log = [{ user: "anna.k", ok: true }, { user: "rafi_de", ok: true }, { user: "nusrat.b", ok: true }]; it.dm.checked = new Date().toISOString(); }
         } else { const b = body_();
           if (b.style === "overlay" || b.style === "classic") { if (it.style !== b.style && !it.clip) { it.style = b.style; if (it.file) { it.state = "idea"; delete it.file; delete it.video; } } }
           if (b.clipText !== undefined) it.clipText = String(b.clipText).slice(0, 5000);
           if (b.dm) { it.dm ||= {}; if (b.dm.text !== undefined) it.dm.text = String(b.dm.text).slice(0, 1000); if (b.dm.off !== undefined) it.dm.off = !!b.dm.off; }
-          if (b.title) { it.title = String(b.title).slice(0, 90); it.state = "idea"; delete it.file; delete it.video; } if (b.skip !== undefined) it.state = b.skip ? "skipped" : it.file ? (it.video?.has_numbers || TOPICS[it.topic].review ? "needs_review" : "ready") : "idea"; }
+          if (EN_VOICES[b.aiVoice] && b.aiVoice !== it.aiVoice) { it.aiVoice = b.aiVoice; if (it.file && !it.voice) { it.state = "making"; it.remakeAt = now(); } }
+          if (b.title && b.title !== it.title) { it.title = String(b.title).slice(0, 90); it.state = "idea"; delete it.file; delete it.video; delete it.script; delete it.voice; delete it.approvedAt; } if (b.skip !== undefined) it.state = b.skip ? "skipped" : it.file ? (it.video?.has_numbers || TOPICS[it.topic].review ? "needs_review" : "ready") : "idea"; }
       }
       save(); return json(planView(pl));
     }
@@ -233,6 +282,40 @@
       const b = S.batches.find((x) => x.id === r[1]);
       if (!b) return json({ error: "not found" }, 404);
       b.renderRequested = true; b.renderAt = now(); b.status = "running"; save(); return json({ ok: true }, 202);
+    }
+    if ((r = m(/^\/api\/clients\/([^/]+)\/activity$/))) return json(S.activity[r[1]] || []);
+    if ((r = m(/^\/api\/clients\/([^/]+)\/results$/))) {
+      const plans = S.plans.filter((x) => x.client === r[1]).map(planView), items = plans.flatMap((pl) => pl.items.map((it) => ({ ...it, plan: pl.id })));
+      const sum = (k) => items.reduce((t, it) => t + (it.stats?.[k] || 0), 0), today = new Date().toISOString().slice(0, 10);
+      return json({ totals: { views: sum("views"), likes: sum("likes"), comments: sum("comments"), posted: items.filter((x) => x.state === "posted").length, waiting: items.filter((x) => x.state === "needs_review").length, scheduled: items.filter((x) => x.state === "ready").length, failed: items.filter((x) => x.state === "failed").length, dms: items.reduce((t, x) => t + (x.dm?.log || []).length, 0) },
+        platforms: { youtube: { views: 0, likes: 0, comments: 0 }, instagram: { views: sum("views"), likes: sum("likes"), comments: sum("comments") }, facebook: { views: 0, likes: 0, comments: 0 } },
+        best: items.filter((x) => x.stats).sort((a, b) => b.stats.views - a.stats.views).slice(0, 5).map((x) => ({ title: x.video?.title || x.title, topic: x.topic, style: x.style, ...x.stats })),
+        next: items.filter((x) => (x.state === "ready" || x.state === "needs_review") && x.date >= today).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 5).map((x) => ({ plan: x.plan, n: x.n, date: x.date, time: x.time, title: x.video?.title || x.title, state: x.state })) });
+    }
+    if ((r = m(/^\/api\/clients\/([^/]+)\/health$/))) {
+      const cn = S.social[r[1]] || {}, k = driveView(r[1]);
+      const row = (id, label, state, detail, fix = "") => ({ id, label, state, detail, fix });
+      const checks = [row("ffmpeg", "Video engine (ffmpeg)", "ok", "demo"), row("browser", "Text renderer (Chromium)", "ok", "demo"), row("disk", "Free disk space", "ok", "demo"),
+        row("ai", "AI writer (Claude)", "warn", "Demo site: sample scripts", "On your server: add ANTHROPIC_API_KEY in .env"),
+        row("voice", "AI voice", "warn", "Demo site: sample voices", "On your server: add AZURE_SPEECH_KEY + AZURE_SPEECH_REGION for natural voices"),
+        row("stt", "Speech-to-text (own clips & voiceovers)", "warn", "Demo site", "On your server: WHISPER=1 (free) or AZURE_SPEECH_KEY"),
+        row("drive", "Google Drive source folder", k.link ? (k.status === "ok" ? "ok" : "warn") : "off", k.link ? (k.status === "ok" ? "4 documents (facts), 3 clips/photos (footage) · demo example files" : "reading") : "No folder", k.link ? "" : "Google Drive sources page: paste a folder link"),
+        ...["youtube", "facebook", "instagram"].map((pf) => row(pf, { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels + comment replies" }[pf], cn[pf] ? "ok" : "off", cn[pf] ? "connected (demo)" : "Not connected", cn[pf] ? "" : "Accounts & alerts page")),
+        row("telegram", "Telegram alerts", S.notify[r[1]] ? "ok" : "off", S.notify[r[1]] ? "set (demo)" : "Not set up", S.notify[r[1]] ? "" : "Accounts & alerts page: make a bot with @BotFather")];
+      return json({ state: "warn", checks, at: new Date().toISOString() });
+    }
+    if ((r = m(/^\/api\/clients\/([^/]+)\/drive(\/sync)?$/))) {
+      if (method === "GET") return json(driveView(r[1]));
+      if (method === "DELETE") { delete S.drive[r[1]]; log(r[1], "Google Drive folder removed", "drive"); save(); return json({ ok: true }); }
+      const link = r[2] ? S.drive[r[1]]?.link : String(body_().link || "").trim();
+      if (!/drive\.google\.com\/(drive\/)?(u\/\d+\/)?folders\/[\w-]{10,}|[?&]id=[\w-]{10,}/.test(link || "")) return json({ error: r[2] ? "Add a Google Drive folder link first" : "Paste a Google Drive folder link, like https://drive.google.com/drive/folders/…" }, 400);
+      S.drive[r[1]] = { ...(S.drive[r[1]] || {}), link, status: "syncing", startAt: now(), error: "", files: S.drive[r[1]]?.files || [], mode: "api" }; save(); return json(driveView(r[1]), 202);
+    }
+    if ((r = m(/^\/api\/clients\/([^/]+)\/notify(\/test)?$/))) {
+      if (r[2]) return S.notify[r[1]] ? json({ ok: true }) : json({ error: "Add the bot token and chat ID first" }, 400);
+      if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
+      const b = body_(); if (b.remove) delete S.notify[r[1]]; else if (String(b.botToken || "").length > 8 && String(b.chatId || "").length > 3) S.notify[r[1]] = { chat: String(b.chatId).replace(/.(?=.{3})/g, "•") }; else if (!S.notify[r[1]]) return json({ error: "Paste the bot token and the chat ID" }, 400);
+      save(); const c = S.clients.find((x) => x.id === r[1]); return json({ ...c, connected: { ...(S.social[r[1]] || {}), telegram: !!S.notify[r[1]] }, notifyChat: S.notify[r[1]]?.chat || "" });
     }
     if ((r = m(/^\/api\/clients\/([^/]+)\/broll$/))) {
       const list = (S.broll[r[1]] ||= []);
@@ -280,6 +363,10 @@
 
   // Recordings play back from this browser: point the studio's audio players at them.
   new MutationObserver(() => {
+    document.querySelectorAll('audio[src*="/voice/voice-"]').forEach((a) => {
+      const k = "voice/" + a.getAttribute("src").split("/voice/")[1];
+      if (recs[k] && a.src !== recs[k]) a.src = recs[k];
+    });
     document.querySelectorAll('audio[src*="/rec-"]').forEach((a) => {
       const k = a.getAttribute("src").replace(/^\/files\//, "").replace(/\.wav.*$/, "");
       if (recs[k] && a.src !== recs[k]) a.src = recs[k];

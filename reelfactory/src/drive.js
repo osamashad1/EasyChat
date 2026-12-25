@@ -194,11 +194,14 @@ export async function syncDrive(dataDir, cid, { link, apiKey = process.env.GOOGL
     k.files = [];
   }
   k.link = String(link ?? k.link); k.folderId = folderId;
-  const list = await listFolder(folderId, { apiKey, fetchImpl });
+  let list;
+  try { list = await listFolder(folderId, { apiKey, fetchImpl }); }
+  catch (e) { if (/fetch failed|ENOTFOUND|ECONN|ETIMEDOUT|network/i.test(String(e.message) + String(e.cause?.code || ""))) throw new Error("Can't reach Google Drive from the server: check its internet connection"); throw e; }
   const old = new Map(k.files.map((f) => [f.id, f]));
   const files = [];
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "drive-"));
   let added = 0, failed = 0;
+  const newNames = [];
   try {
     for (const [i, f] of list.entries()) {
       const kind = kindOf(f);
@@ -225,7 +228,7 @@ export async function syncDrive(dataDir, cid, { link, apiKey = process.env.GOOGL
           const item = await addMedia(dest, { image: kind === "image", tag, name: f.name });
           rec.library = item?.name || "";
         }
-        added++;
+        added++; newNames.push(f.path);
       } catch (e) { rec.state = "failed"; rec.error = String(e.message || e).slice(0, 200); failed++; }
       finally { await fs.rm(dest, { force: true }); }
       files.push(rec);
@@ -235,7 +238,7 @@ export async function syncDrive(dataDir, cid, { link, apiKey = process.env.GOOGL
   } finally { await fs.rm(tmp, { recursive: true, force: true }); }
   Object.assign(k, { files, syncedAt: new Date().toISOString(), status: "ok", error: "" });
   await saveKnowledge(dataDir, cid, k);
-  return { added, failed, removed: old.size, total: files.length, docs: files.filter((f) => f.kind === "doc" && f.state === "ok").length, media: files.filter((f) => f.library).length };
+  return { added, failed, newNames, removed: old.size, total: files.length, docs: files.filter((f) => f.kind === "doc" && f.state === "ok").length, media: files.filter((f) => f.library).length };
 }
 
 export const driveMode = () => (process.env.GOOGLE_API_KEY ? "api" : "public-page");

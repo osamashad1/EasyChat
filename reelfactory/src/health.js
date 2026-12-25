@@ -73,11 +73,11 @@ export async function systemCheck({ dataDir, client = null, publicUrl = "", fetc
 
   if (knowledge) await add(async () => {
     const k = knowledge, docs = k.files.filter((f) => f.kind === "doc" && f.state === "ok").length, media = k.files.filter((f) => f.library).length, bad = k.files.filter((f) => f.state === "failed").length;
-    if (!k.link) return row("drive", "Google Drive source folder", "off", "No folder", "Step 1: paste a Google Drive folder link so the AI uses your own files");
+    if (!k.link) return row("drive", "Google Drive source folder", "off", "No folder", "Google Drive sources page: paste a folder link so the AI uses your own files");
     if (k.status === "failed") return row("drive", "Google Drive source folder", "fail", k.error, "Share the folder as 'Anyone with the link can view'; for big files add GOOGLE_API_KEY");
     if (k.status === "syncing") return row("drive", "Google Drive source folder", "ok", "Reading the folder now");
     const detail = `${docs} documents (facts), ${media} clips/photos (footage)${bad ? `, ${bad} unreadable` : ""}${process.env.GOOGLE_API_KEY ? "" : " · no Google API key"}`;
-    return row("drive", "Google Drive source folder", bad || !process.env.GOOGLE_API_KEY ? "warn" : "ok", detail, bad ? "Open the folder list in step 1 to see which files failed and why" : !process.env.GOOGLE_API_KEY ? "Add GOOGLE_API_KEY (free) to read subfolders and big files reliably" : "");
+    return row("drive", "Google Drive source folder", bad || !process.env.GOOGLE_API_KEY ? "warn" : "ok", detail, bad ? "Open the Google Drive sources page to see which files failed and why" : !process.env.GOOGLE_API_KEY ? "Add GOOGLE_API_KEY (free) to read subfolders and big files reliably" : "");
   });
 
   if (client) {
@@ -91,18 +91,18 @@ export async function systemCheck({ dataDir, client = null, publicUrl = "", fetc
       const t = await ok(await fetchImpl("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: c.clientId, client_secret: c.clientSecret, refresh_token: c.refreshToken, grant_type: "refresh_token" }) }), "YouTube login");
       const ch = await ok(await fetchImpl("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { headers: { authorization: `Bearer ${t.access_token}` } }), "YouTube channel");
       return `channel: ${ch.items?.[0]?.snippet?.title || "?"}`;
-    }, "Step 5: paste a new refresh token (it stops working if the Google app is in testing mode for over 7 days)"));
+    }, "Accounts & alerts page: paste a new refresh token (it stops working if the Google app is in testing mode for over 7 days)"));
     await add(() => plat("facebook", "Facebook Reels", s.facebook, async (c) => {
       const p = await ok(await fetchImpl(`${GRAPH}/${c.pageId}?fields=name&access_token=${encodeURIComponent(c.pageToken)}`), "Facebook page");
       return `page: ${p.name}`;
-    }, "Step 5: paste a fresh long-lived Page token"));
+    }, "Accounts & alerts page: paste a fresh long-lived Page token"));
     await add(() => plat("instagram", "Instagram Reels + comment replies", s.instagram, async (c) => {
       const p = await ok(await fetchImpl(`${GRAPH}/${c.igUserId}?fields=username&access_token=${encodeURIComponent(c.pageToken)}`), "Instagram account");
       return `@${p.username}`;
-    }, "Step 5: check the Instagram business account ID and Page token"));
+    }, "Accounts & alerts page: check the Instagram business account ID and Page token"));
     await add(async () => {
       const n = client.notify || {};
-      if (!telegramReady(n)) return row("telegram", "Telegram alerts", "off", "Not set up", "Step 5: make a bot with @BotFather and paste its token and your chat ID");
+      if (!telegramReady(n)) return row("telegram", "Telegram alerts", "off", "Not set up", "Accounts & alerts page: make a bot with @BotFather and paste its token and your chat ID");
       if (!live) return row("telegram", "Telegram alerts", "ok", "set");
       try { return row("telegram", "Telegram alerts", "ok", `bot @${await checkBot(n, { fetchImpl })}`); } catch (e) { return row("telegram", "Telegram alerts", "fail", short(e), "Check the bot token; send /start to your bot once"); }
     });

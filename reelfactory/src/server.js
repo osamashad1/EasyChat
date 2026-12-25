@@ -417,11 +417,13 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   });
   let driveQueue = Promise.resolve();
   const driveBusy = new Set();
-  async function startDriveSync(c, link) {
+  async function startDriveSync(c, link, quiet = false) {
     const k = await loadKnowledge(dataDir, c.id);
     if (driveBusy.has(c.id)) return k;
     driveBusy.add(c.id);
-    k.status = "syncing"; k.progress = "Waiting"; k.error = ""; if (link !== undefined) k.link = link;
+    const prev = k.status;
+    if (!quiet) { k.status = "syncing"; k.progress = "Waiting"; k.error = ""; }
+    if (link !== undefined) k.link = link;
     await saveKnowledge(dataDir, c.id, k);
     driveQueue = driveQueue.then(async () => {
       try {
@@ -429,10 +431,11 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
           addMedia: (file, o) => addToLibrary(dataDir, c.id, file, o.tag, { image: o.image, source: "drive", credit: `Google Drive: ${o.name}` }),
           removeMedia: (name) => removeFromLibrary(dataDir, c.id, name),
           onProgress: async (t) => { const kk = await loadKnowledge(dataDir, c.id); kk.progress = t; await saveKnowledge(dataDir, c.id, kk); } });
-        await log(c.id, `Google Drive synced: ${r.docs} documents for facts, ${r.media} clips/photos for footage${r.failed ? `, ${r.failed} could not be read` : ""}`, "drive");
+        if (!quiet || r.added || r.removed || r.failed) await log(c.id, `Google Drive ${quiet ? "checked" : "synced"}: ${r.newNames.length ? `new or changed: ${r.newNames.slice(0, 6).join(", ")}${r.newNames.length > 6 ? ` +${r.newNames.length - 6} more` : ""}. ` : ""}${r.removed ? `${r.removed} removed. ` : ""}Now ${r.docs} documents for facts, ${r.media} clips/photos for footage${r.failed ? `, ${r.failed} could not be read` : ""}`, "drive");
       } catch (e) {
-        const kk = await loadKnowledge(dataDir, c.id); kk.status = "failed"; kk.error = String(e.message || e).slice(0, 300); kk.progress = ""; await saveKnowledge(dataDir, c.id, kk);
-        await log(c.id, `Google Drive sync failed: ${kk.error}`, "error");
+        // the files read before stay in use; a person is told once, not every few minutes
+        const kk = await loadKnowledge(dataDir, c.id); kk.status = "failed"; kk.error = String(e.message || e).slice(0, 300); kk.progress = ""; kk.syncedAt = new Date().toISOString(); await saveKnowledge(dataDir, c.id, kk);
+        if (prev !== "failed") { await log(c.id, `Google Drive check failed: ${kk.error}`, "error"); await tell(c, `⚠️ <b>Google Drive folder can't be read</b> for ${telegram.tgEscape(c.name)}: ${telegram.tgEscape(kk.error)}\nThe files read before are still used.`); }
       } finally { driveBusy.delete(c.id); }
     }).catch(() => {});
     return k;
@@ -870,6 +873,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   let ticking = false;
   let lastDm = 0, lastStats = 0;
   const tgOffset = new Map(), driveTried = new Map();
+  const DRIVE_EVERY = Math.max(1, Number(process.env.DRIVE_EVERY_MIN) || 5) * 60e3;
   // A press on ✅ Approve / ⏭ Skip in Telegram.
   async function telegramButtons() {
     const done = new Set();
@@ -958,10 +962,11 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
         }
       }
       try { await telegramButtons(); } catch (e) { console.error("telegram:", e.message); }
-      // Google Drive folders: read again every 12 hours (new files are picked up, removed ones dropped).
+      // Google Drive folders: checked every few minutes (DRIVE_EVERY_MIN, default 5): new files are picked up, removed ones dropped.
       for (const c of await clients()) {
         const k = await loadKnowledge(dataDir, c.id);
-        if (k.link && k.status !== "syncing" && Date.now() - Date.parse(k.syncedAt || 0) > 12 * 3600e3 && Date.now() - (driveTried.get(c.id) || 0) > 3600e3) { driveTried.set(c.id, Date.now()); await startDriveSync(c); }
+        // listing a folder is one cheap request; only new or changed files are downloaded
+        if (k.link && k.status !== "syncing" && Date.now() - Date.parse(k.syncedAt || 0) > DRIVE_EVERY && Date.now() - (driveTried.get(c.id) || 0) > DRIVE_EVERY) { driveTried.set(c.id, Date.now()); await startDriveSync(c, undefined, true); }
       }
       // Results from the platforms every 6 hours.
       if (Date.now() - lastStats >= 6 * 3600e3) {

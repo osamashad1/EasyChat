@@ -62,13 +62,13 @@ Members can make reels for every client; only owners can add or remove people.
 
 ## Automatic posting (30-day autopilot)
 
-1. In the app: **5 Connect accounts**. Each card lists the steps to get the keys:
+1. In the app: **🔌 Accounts & alerts**. Each card lists the steps to get the keys:
    - **YouTube Shorts**: Google Cloud project with YouTube Data API v3, an OAuth client and a refresh token.
      New projects upload as *private* until Google approves the project (apply for the API audit in the console).
    - **Facebook Reels** and **Instagram Reels**: a Meta developer app, your Page, a long-lived Page token.
      Instagram must be a Business/Creator account linked to the Page.
    - **TikTok**: TikTok only lets approved apps post, so download the ZIP and upload in the TikTok app.
-2. **2 30-day autopilot**: pick kinds of videos → Plan my month → change any idea → Make all videos → check → switch on **Post automatically**.
+2. **📅 30-day autopilot**: pick kinds of videos → Plan my month → change any idea → Make all videos → check → switch on **Post automatically**.
 3. Videos post on their day at their time (time zone `POST_TZ`, default Europe/Berlin). Failed posts are retried up to 3 times.
 4. **Immigration/law videos are never posted until someone presses Approve**: the AI researches them on official sites
    (make-it-in-germany.com, bamf.de, auswaertiges-amt.de, …) and lists what to double-check.
@@ -102,6 +102,34 @@ day card (edit it there: put your link or guide in it). ReelDesk checks comments
 Needs, in the Meta app: `instagram_manage_comments` and `instagram_manage_messages` (plus the posting permissions), and in the
 Instagram app: Settings → Messages → Connected tools → allow access to messages. Instagram allows one private reply per comment,
 within 7 days. Turn it off per video (**Turn off**) or per plan (the switch when planning).
+
+### Google Drive source folder
+
+**📁 Google Drive sources**: paste one folder link (share it as *Anyone with the link → Viewer*).
+Documents (Google Docs/Sheets/Slides, PDF, Word, text, CSV) become the brand's facts and ideas: for every video the parts that fit
+are given to the AI, and about half of each month's ideas come from them. Videos and photos go into the footage library.
+The folder is checked every `DRIVE_EVERY_MIN` minutes (default 5): new and changed files are read, removed ones dropped.
+Set `GOOGLE_API_KEY` (free: Google Cloud → enable *Google Drive API* → Credentials → API key) to read sub-folders and big files;
+without it only the top folder's public page is read. Scanned PDFs (pictures of text) can't be read: export them as text PDFs.
+
+### Your own voiceover, English AI voices
+
+Open a day → **🎙 My voiceover** → **📝 Show the script** → **● Record** (read it in one go) or **⬆ Upload a sound file**.
+ReelDesk cleans the sound, finds where each scene starts, times the text boxes and captions to your voice and makes the video again.
+**🤖 Use the AI voice again** undoes it. English AI voice: choose per plan, or per day (the day is made again, no new AI writing).
+Natural voices need `AZURE_SPEECH_KEY` (or `GOOGLE_TTS_KEY`); without them a robotic test voice is used.
+
+### Quality check, Telegram, results, system check
+
+- Every finished video is checked automatically (vertical 1080×1920, length, sound present and not silent, not black, text fits).
+  Text that is too long is made smaller first; anything still wrong waits for **Approve** with the reason.
+- **Telegram** (Accounts & alerts): a bot from @BotFather + your chat ID. Videos to check arrive *as videos* with ✅ Approve / ⏭ Skip
+  buttons; posted/failed/new-videos messages too. One bot for all brands: `TELEGRAM_BOT_TOKEN` in `.env`.
+- **🏠 Overview**: views, likes, comments (read every 6 hours from the platforms), private replies sent, what is next, what waits for
+  you, best videos and everything ReelDesk did. The planner gets the best videos and makes more ideas like them.
+- **🔁 Keep going** (per plan): when fewer than 7 days are left, the next 2 weeks are planned and made automatically.
+- Failed videos are made again automatically (up to 3 tries); after a restart the server carries on where it stopped.
+- **🩺 System check**: tests every key and connection live and says exactly what to fix.
 
 ## Everyday server tasks
 

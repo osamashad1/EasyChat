@@ -42,6 +42,15 @@ Code: `src/formats.js` (types), `writeVideo`/`planMonth` in `src/content.js`, `v
 → `editTalk` (AI places headline and callouts at the moments they're said) → rendered over the clip with its own sound.
 **Comment → DM**: `src/dm.js` sends one Instagram private reply per keyword comment. **Numbers check**: `hasNumbers` in `src/formats.js`.
 
+## The full harness
+
+- **Laptop and phone dashboard**: side menu (Overview, Autopilot, Google Drive sources, Word reels, Footage, Brand, Accounts & alerts, System check); each day opens in a panel with the video, the script and a recorder.
+- **Google Drive folder** as the brand's source: documents become facts and ideas, clips and photos become footage, checked every few minutes.
+- **Your own voiceover** per day (record or upload) or a natural **English AI voice** (6 to choose from).
+- **Automatic quality check** of every video, **Telegram** alerts with Approve/Skip buttons, **results** from the platforms that make the next plans better, **Keep going** (never runs out), automatic retries and restart recovery, **System check**.
+
+See [HOW-TO-USE.md](HOW-TO-USE.md).
+
 ## Run
 
 ```bash

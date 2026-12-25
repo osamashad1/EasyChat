@@ -2,239 +2,174 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>ReelDesk: complete product workflow</title>
+<title>ReelDesk: the complete product guide</title>
 <style>
 @font-face{font-family:Inter;font-weight:400;src:url(../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2)}
 @font-face{font-family:Inter;font-weight:800;src:url(../node_modules/@fontsource/inter/files/inter-latin-800-normal.woff2)}
 @font-face{font-family:NotoBn;font-weight:400;src:url(../node_modules/@fontsource/noto-sans-bengali/files/noto-sans-bengali-bengali-400-normal.woff2)}
 @font-face{font-family:NotoBn;font-weight:700;src:url(../node_modules/@fontsource/noto-sans-bengali/files/noto-sans-bengali-bengali-700-normal.woff2)}
-@page{size:A4;margin:16mm 14mm 16mm}
+@page{size:A4;margin:15mm 14mm 15mm}
 *{box-sizing:border-box}
-body{font:10.5pt/1.5 Inter,NotoBn,sans-serif;color:#16202c;margin:0}
-h1{font:800 26pt/1.1 Inter,NotoBn,sans-serif;margin:0 0 6pt;letter-spacing:-.01em}
-h2{font:800 15pt/1.2 Inter,NotoBn,sans-serif;margin:18pt 0 6pt;padding-top:6pt;border-top:2.5pt solid #1f5fbf;break-after:avoid}
-h3{font:800 11.5pt Inter,NotoBn,sans-serif;margin:10pt 0 4pt;break-after:avoid}
+body{font:10.3pt/1.5 Inter,NotoBn,sans-serif;color:#16202c;margin:0}
+h1{font:800 27pt/1.1 Inter,NotoBn,sans-serif;margin:0 0 4pt;letter-spacing:-.01em;background:linear-gradient(90deg,#6d28d9,#db2777,#f97316);-webkit-background-clip:text;color:transparent}
+h2{font:800 15pt/1.2 Inter,NotoBn,sans-serif;margin:16pt 0 6pt;padding-top:6pt;border-top:2.5pt solid #7c3aed;break-after:avoid}
+h3{font:800 11.3pt Inter,NotoBn,sans-serif;margin:9pt 0 3pt;break-after:avoid}
 p{margin:0 0 6pt}
 .lead{font-size:12pt;color:#34404d}
 .muted{color:#5b6472;font-size:9pt}
-table{width:100%;border-collapse:collapse;margin:4pt 0 8pt;font-size:9.5pt;break-inside:auto}
+table{width:100%;border-collapse:collapse;margin:4pt 0 8pt;font-size:9.4pt}
 tr{break-inside:avoid}
-th,td{border:0.6pt solid #cfd6df;padding:4pt 6pt;text-align:left;vertical-align:top}
-th{background:#eef3fb;font-weight:800}
+th,td{border:0.6pt solid #d6d0e6;padding:4pt 6pt;text-align:left;vertical-align:top}
+th{background:#f3eefe;font-weight:800}
 td.n{white-space:nowrap}
-.flow{display:flex;gap:4pt;align-items:stretch;margin:8pt 0}
-.flow div{flex:1;background:#1f5fbf;color:#fff;border-radius:5pt;padding:7pt 6pt;font-size:9pt;font-weight:800;text-align:center;position:relative}
-.flow div span{display:block;font-weight:400;font-size:8pt;opacity:.9;margin-top:2pt}
-.flow div.alt{background:#f5b301;color:#111}
-.box{background:#f4f7fb;border:0.6pt solid #cfd6df;border-radius:5pt;padding:7pt 9pt;margin:6pt 0}
-.warn{background:#fff4f2;border-left:3pt solid #b42318;padding:6pt 9pt;margin:6pt 0}
+.flow{display:flex;gap:4pt;margin:8pt 0}
+.flow div{flex:1;background:#6d28d9;color:#fff;border-radius:6pt;padding:7pt 5pt;font-size:8.8pt;font-weight:800;text-align:center}
+.flow div:nth-child(2n){background:#db2777}.flow div:nth-child(3n){background:#ea580c}
+.flow div span{display:block;font-weight:400;font-size:7.8pt;opacity:.92;margin-top:2pt}
+.box{background:#f6f3fe;border:0.6pt solid #d6d0e6;border-radius:6pt;padding:7pt 9pt;margin:6pt 0;break-inside:avoid}
+.warn{background:#fff4f2;border-left:3pt solid #b42318;padding:6pt 9pt;margin:6pt 0;break-inside:avoid}
 ol,ul{margin:2pt 0 6pt;padding-left:16pt}
 li{margin-bottom:2pt}
 .check li{list-style:none;position:relative;padding-left:4pt}
 .check li::before{content:"☐";position:absolute;left:-13pt}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:10pt}
 .pb{break-before:page}
+img{max-width:100%;border-radius:6pt;border:0.6pt solid #d6d0e6;display:block;margin:4pt 0 3pt}
+.cap{font-size:8.5pt;color:#5b6472;margin-bottom:8pt}
+code{font-size:9pt;background:#f1f1f5;padding:0 3pt;border-radius:3pt}
 </style>
 </head>
 <body>
 
-<h1>ReelDesk: complete product workflow</h1>
-<p class="lead">ReelDesk makes short vertical videos (reels) that teach one German or English word to Bangladeshi learners, branded for a client: a coaching centre, a study-abroad agency, or your own page. AI writes everything; the studio turns it into finished videos with captions and a posting calendar.</p>
-<p class="muted">Version: December 2026 · Code: <b>reelfactory/</b> in your repository · All prices are estimates; check current prices before you sell.</p>
+<h1>ReelDesk: the complete product</h1>
+<p class="lead">ReelDesk plans, writes, voices, edits and posts short vertical videos (Instagram Reels, Facebook Reels, YouTube Shorts, TikTok) on a 30-day autopilot. You choose the kinds of video and the style; the AI does the rest, using your own footage from Google Drive. Family and team members use it from any phone or computer.</p>
+<p class="muted">Version: December 2026 · Code: <b>reelfactory/</b> · Prices are estimates; check current prices before relying on them.</p>
 
 <h2>1. The whole process at a glance</h2>
 <div class="flow">
-  <div>Set up once<span>install, keys, password</span></div>
-  <div>Add client<span>logo, colours, subject</span></div>
-  <div>Footage<span>upload + AI tags, online search</span></div>
-  <div class="alt">Make batch<span>AI writes 7–30 scripts</span></div>
-  <div>Voice<span>record, AI voice or none</span></div>
-  <div>Make videos<span>ZIP + calendar</span></div>
-  <div class="alt">Post & grow<span>schedule, reply, improve</span></div>
-  <div>Get paid<span>monthly client fee</span></div>
+  <div>Set up once<span>server, password, keys</span></div>
+  <div>Brand<span>logo, colours, Drive folder</span></div>
+  <div>Plan a month<span>types, style, voice, time</span></div>
+  <div>AI writes<span>30 ideas + scripts</span></div>
+  <div>You check<span>approve, change, own words</span></div>
+  <div>Videos made<span>voice, footage, motion</span></div>
+  <div>Posts itself<span>+ comment → DM</span></div>
+  <div>Keeps going<span>next 2 weeks auto</span></div>
 </div>
 
-<h2>2. What is inside every reel (about 18–24 seconds)</h2>
+<h2>2. What it makes</h2>
+<h3>43 kinds of video, in 8 groups, plus your own</h3>
 <table>
-  <tr><th>#</th><th>Part</th><th>What the viewer sees</th><th>Why it keeps them watching</th></tr>
-  <tr><td>1</td><td><b>Hook</b> (0–2 s)</td><td>White flash, camera shake, a big hook line pops in with an emoji, plus an "open loop" line: শেষে একটা বোনাস টিপ আছে</td><td>The first second decides if people stay. 7 hook styles rotate: curiosity, mistake, quiz, POV, versus, challenge, story</td></tr>
-  <tr><td>2</td><td><b>Quiz</b></td><td>The word pops in with pronunciation in Bangla letters, "মানে কী? অনুমান করুন", a ticking 3-2-1 countdown</td><td>Viewers play along and wait for the answer</td></tr>
-  <tr><td>3</td><td><b>Reveal</b></td><td>Flash + "ding", the meaning pops in, ✓ সঠিক উত্তর</td><td>Pay-off moment, feels rewarding</td></tr>
-  <tr><td>4</td><td><b>Real-life scenario</b></td><td>A real place (🏢 Ausländerbehörde, 🍞 bakery, 🚉 station…) and a 2-line chat between recurring characters, the word highlighted</td><td>Makes sense for every topic; recurring characters (রাফি, নুসরাত, Frau Müller…) turn reels into a story people follow</td></tr>
-  <tr><td>5</td><td><b>Bonus tip</b></td><td>The tip promised in the hook</td><td>Keeps the promise, so they watch to the end</td></tr>
-  <tr><td>6</td><td><b>Engage</b></td><td>Comment question, follow button, "Save · ↻ আবার দেখুন"</td><td>Comments, saves and replays make platforms show it to more people</td></tr>
+  <tr><th>Group</th><th>Examples</th></tr>
+  <tr><td>Abroad &amp; Germany</td><td>Life in Germany, immigration rules (checked against official sites, always approved by you), Anmeldung, student jobs, costs</td></tr>
+  <tr><td>Money &amp; career</td><td>Money tips, side income, CV &amp; interviews, budgeting</td></tr>
+  <tr><td>Tech &amp; AI</td><td>Tech hacks, AI tools, phone tricks</td></tr>
+  <tr><td>Learning</td><td>German / English word reels, study tips, exam prep</td></tr>
+  <tr><td>Stories &amp; entertainment</td><td>Storytelling, documentary, <b>cartoon stories</b>, myth vs fact, POV</td></tr>
+  <tr><td>Life, For a business</td><td>Life hacks, health, before/after, offers, testimonials, behind the scenes</td></tr>
+  <tr><td>My own types</td><td>Write your own: a name and one sentence about what the videos are. The AI follows it every time</td></tr>
 </table>
-<p><b>Throughout:</b> progress bar · moving footage behind the text (a different clip per scene) · varied transitions (zoom, slide, circle) · sound effects (whoosh, pop, tick, ding, made by the tool, no licence needed) · optional series badge ("30 দিনে জার্মান · Day 12") · client logo and contact line.</p>
+<p>You can also give the AI notes for the month ("Talk like a friend, mention my WhatsApp group"), or type <b>your own words</b> for any day: the AI keeps them and builds the scenes around them.</p>
 
-<h2 class="pb">3. One-time setup (about 30–45 minutes)</h2>
+<h3>Four styles (or mix them day by day)</h3>
+<img src="img/styles.jpg">
+<div class="cols">
+<div>
+<p><b>✨ Motion graphics + your footage.</b> Your Drive clips inside animated frames (phone, window, circle, split, app editor), 8 colour themes (dark, neon, gold, paper, sunset, cartoon-pop, aurora glass, diagonal), counters, lists, comparisons, a search bar that types, glass browser windows, stickers and number badges, 3 kinds of transitions. No two videos look the same: themes, frames and clips rotate.</p>
+<p><b>🧾 Headline + list</b> and <b>🎴 Animated cards</b>: bold text reels with tables, pills and pop-up boxes over footage or colour.</p>
+</div>
+<div>
+<p><b>🧕 Cartoon story.</b> Characters drawn by ReelDesk (Rafi, Nusrat, Ma, Baba, Frau Müller, Herr Weber… or new ones the AI designs). They blink, breathe, wave and talk in speech bubbles, with emotions, drawn places (home, flat, street, office, station, café), narrator boxes and a camera that moves to the speaker. Shown inside a phone "newsfeed" post under a big two-colour headline, as comic panels, or full screen. Each character speaks in their own voice.</p>
+</div>
+</div>
+<img src="img/motion.jpg">
+<p class="cap">Motion graphics: three styles from the same engine (placeholder footage here; on your server it uses your own clips).</p>
+<img src="img/cartoon.jpg">
+<p class="cap">Cartoon story: the newsfeed hook, then comic panels with dialogue.</p>
+
+<h3>Inside every video</h3>
+<ul>
+  <li><b>Hook in the first second</b> (question, mistake, number, POV…), an open loop that makes people stay, and a clear ending: "Comment KEYWORD 👇".</li>
+  <li>Word-by-word captions in time with the voice, progress bar, sound effects, music, your logo and colours.</li>
+  <li><b>AI footage detection:</b> every clip in your library is looked at by the AI (what's in it, place, people, mood, on-screen text, watermark, quality). The writer picks the right clip for each scene and avoids clips with text, watermarks or poor quality. Clips are used in different parts and orders so videos don't repeat.</li>
+</ul>
+
+<h2 class="pb">3. Voices</h2>
+<table>
+  <tr><th>Option</th><th>How it sounds</th><th>Cost</th></tr>
+  <tr><td><b>ElevenLabs</b> (recommended)</td><td>The most natural Bangla, German and English. <b>Your own cloned voice</b> in any of the three. Cartoon characters each get a fitting voice (Ma an older woman, Rafi a young man) and keep it in every video</td><td>Starter plan ≈ $5/month ≈ 50 reels; one reel uses about 400–700 characters</td></tr>
+  <tr><td>Your own recording</td><td>Each day shows the script. Press Record, read it in one go; ReelDesk cuts it into scenes and times text and captions to your voice</td><td>free</td></tr>
+  <tr><td>Azure Speech</td><td>Good neural Bangla/German/English voices</td><td>free tier, then low per character</td></tr>
+  <tr><td>No voice</td><td>Text, captions and music only</td><td>free</td></tr>
+</table>
+<div class="box"><b>Clone your own voice (5 minutes):</b> elevenlabs.io → Voices → Add a new voice → Instant voice clone → upload 1–2 minutes of you talking clearly in a quiet room → save. In ReelDesk it appears first in every voice picker ("🎙 My voices"). Only clone your own voice, or a voice you have written permission to use.</div>
+
+<h2>4. Set up once (about 30–40 minutes)</h2>
 <table>
   <tr><th>Step</th><th>What to do</th><th>Time</th></tr>
-  <tr><td>1</td><td>Install Node.js 22+ and ffmpeg. Windows: <code>winget install OpenJS.NodeJS.LTS Gyan.FFmpeg</code> · Mac: <code>brew install node ffmpeg</code></td><td class="n">10 min</td></tr>
-  <tr><td>2</td><td>Unzip ReelDesk, open a terminal in the folder, run <code>npm install</code>, then <code>npx playwright install chromium</code></td><td class="n">5 min</td></tr>
-  <tr><td>3</td><td>Get the keys below and set them as environment variables</td><td class="n">15–30 min</td></tr>
-  <tr><td>4</td><td>Start with <code>npm start</code> and open <b>http://localhost:3200</b>. No keys yet? <code>npm run start:demo</code> shows everything with sample words</td><td class="n">1 min</td></tr>
+  <tr><td>1</td><td><b>Rent a server:</b> hetzner.com/cloud → new project → Add server → location Nuremberg or Falkenstein, image <b>Ubuntu 24.04</b>, type <b>CX32</b> (4 CPU, 8 GB). Note its IP address</td><td class="n">10 min</td></tr>
+  <tr><td>2</td><td>On your laptop, in the folder with <b>ReelDesk.zip</b>: <code>scp ReelDesk.zip root@YOUR-IP:</code> then <code>ssh root@YOUR-IP</code> and <code>apt-get install -y unzip &amp;&amp; unzip ReelDesk.zip &amp;&amp; cd ReelDesk</code></td><td class="n">5 min</td></tr>
+  <tr><td>3</td><td><code>bash deploy/setup.sh</code>: press Enter for the free web address (<i>1-2-3-4.sslip.io</i>, with HTTPS), choose the owner password, skip or paste keys. It builds and starts everything</td><td class="n">10–15 min</td></tr>
+  <tr><td>4</td><td>Open the address on your phone or laptop, log in as <b>owner</b>. <b>Settings → 🔑 Keys &amp; voices</b>: paste your keys</td><td class="n">5 min</td></tr>
+  <tr><td>5</td><td><b>Account → Add a person</b> for each family member. On phones: Share → <b>Add to Home Screen</b></td><td class="n">5 min</td></tr>
 </table>
+<img src="img/keys.jpg" style="max-width:78%">
+<p class="cap">Keys &amp; voices: keys are saved on your server only, used at once, and only their last 4 characters are ever shown.</p>
 <table>
-  <tr><th>Key (environment variable)</th><th>What it does</th><th>Where</th><th>Needed?</th></tr>
-  <tr><td>ADMIN_TOKEN</td><td>Your dashboard password</td><td>You choose it</td><td>Yes</td></tr>
-  <tr><td>ANTHROPIC_API_KEY</td><td>AI writes the scripts, hooks, scenarios and captions, and tags your footage</td><td>console.anthropic.com</td><td>Yes, for real use</td></tr>
-  <tr><td>AZURE_SPEECH_KEY + AZURE_SPEECH_REGION</td><td>Natural AI voice in Bangla, German, English</td><td>portal.azure.com → Speech service</td><td>Only for AI voice</td></tr>
-  <tr><td>PEXELS_API_KEY</td><td>Free stock footage the AI searches for each scene</td><td>pexels.com/api</td><td>Optional</td></tr>
-  <tr><td>PIXABAY_API_KEY</td><td>Second free stock footage source</td><td>pixabay.com/api/docs</td><td>Optional</td></tr>
+  <tr><th>Key</th><th>What it does</th><th>Where to get it</th><th>Needed?</th></tr>
+  <tr><td>Anthropic</td><td>The AI writer: plans, scripts, cartoon stories, footage detection</td><td>console.anthropic.com</td><td><b>Yes</b></td></tr>
+  <tr><td>ElevenLabs</td><td>Natural voices, your own voice, character voices</td><td>elevenlabs.io → Settings → API keys</td><td>Recommended</td></tr>
+  <tr><td>Google API key</td><td>Reads big Google Drive folders and large files</td><td>console.cloud.google.com → enable Drive API → API key</td><td>Recommended</td></tr>
+  <tr><td>Pexels / Pixabay</td><td>Free stock footage when your own clips don't fit</td><td>pexels.com/api · pixabay.com/api/docs</td><td>Optional</td></tr>
+  <tr><td>Telegram bot</td><td>Alerts: "video ready to approve", "posted", "failed"</td><td>@BotFather in Telegram</td><td>Optional</td></tr>
+  <tr><td>Azure Speech</td><td>Second voice option, speech-to-text for your own clips</td><td>portal.azure.com</td><td>Optional</td></tr>
 </table>
 
-<h2>4. Add a client (5 minutes)</h2>
-<ol>
-  <li><b>+ New client</b>: client or page name, subject (German for Bangladeshis, or English/IELTS).</li>
-  <li>Three brand colours, the contact line shown on every reel (phone, area), the last-scene button text, the logo (PNG/JPG under 1 MB), default topics.</li>
-  <li>Check the phone preview on the right, then <b>Create client</b>.</li>
-</ol>
-
-<h2>5. Footage: your library and online search</h2>
-<div class="cols">
-<div>
-<h3>Your footage library</h3>
-<ol>
-  <li>Open the client, scroll to <b>Footage library</b>.</li>
-  <li>Choose many videos or pictures at once: the client's classroom and students, your city footage, illustrated European scenes, your story characters.</li>
-  <li>Optional: add tag words (e.g. "berlin office").</li>
-  <li><b>Upload</b>. Each file is turned into a vertical clip; pictures get slow camera motion (a 3D feel). AI looks at each clip and tags it (place, objects, people, mood).</li>
-</ol>
-</div>
-<div>
-<h3>AI finds footage online</h3>
-<ol>
-  <li>For each reel the AI writes search words per scene (e.g. "government office waiting room" for the scenario).</li>
-  <li>If your library has no match, ReelDesk searches <b>Pexels</b> and <b>Pixabay</b>, whose licences allow editing and commercial use.</li>
-  <li>The clip is saved in the library with its source and author, so it's reused and its origin is on record.</li>
-  <li>Each batch ZIP gets a <b>credits.txt</b> listing online clips used.</li>
-</ol>
-</div>
-</div>
-<div class="box"><b>Why the result is new content, not a copy:</b> every clip is re-cut for each scene with its own start point, a slow pan across a wider crop, a push-in, a slight speed change, the client's colour grade, vignette and film grain, and a brand tint. Then your text, scenario, characters, voice and sound effects go on top. Each scene uses a different clip.</div>
-<div class="warn"><b>Never</b> download videos from YouTube, TikTok, Facebook, films, anime or TV. That is someone else's copyrighted work, even if you edit it. Use only your own footage, footage you are licensed to use, Pexels/Pixabay through ReelDesk, or pictures you made or bought.</div>
-
-<h2>6. Every month, for every client (about 1–1.5 hours for 30 reels)</h2>
+<h2 class="pb">5. Every month (about 30–60 minutes of your time)</h2>
 <table>
-  <tr><th>Step</th><th>What to do in the dashboard</th><th>Time</th></tr>
-  <tr><td>1</td><td><b>Make a batch</b>: a topic ("visa interview") or your own word list; 7, 14 or 30 reels; first post date and time</td><td class="n">2 min</td></tr>
-  <tr><td>2</td><td>Series name (optional, e.g. "30 দিনে জার্মান") and start day: every reel shows "Day N"</td><td class="n">1 min</td></tr>
-  <tr><td>3</td><td><b>Background</b>: Auto (library → online → animated), only my library, only online, or animated colours</td><td class="n">—</td></tr>
-  <tr><td>4</td><td><b>Voice</b>: My own voice, AI voice, or no voice. Press <b>Make reels</b>: AI writes all scripts in about a minute</td><td class="n">1–2 min</td></tr>
-  <tr><td>5</td><td>With your own voice: record each part in the <b>Recording studio</b> (see section 7)</td><td class="n">≈ 1 min per reel</td></tr>
-  <tr><td>6</td><td><b>Make videos</b>: about 40–60 seconds per reel on a normal laptop; you can do other work meanwhile</td><td class="n">20–30 min for 30</td></tr>
-  <tr><td>7</td><td>Watch 3–5 reels. Check words, scenario and footage fit. If one is wrong, re-record or make that word again</td><td class="n">10 min</td></tr>
-  <tr><td>8</td><td><b>Download all (ZIP)</b>: MP4s + captions + credits, and the <b>Posting calendar (CSV)</b></td><td class="n">1 min</td></tr>
-  <tr><td>9</td><td>Schedule in Meta Business Suite (Facebook + Instagram), YouTube Studio (Shorts) and TikTok, using the calendar</td><td class="n">20 min</td></tr>
+  <tr><th>Step</th><th>In the app</th><th>Time</th></tr>
+  <tr><td>1</td><td><b>📁 Google Drive sources:</b> paste your folder link once. Drop new videos, photos and notes in the folder any time: ReelDesk checks it every few minutes, tags new clips with AI, and uses documents as facts and ideas</td><td class="n">once</td></tr>
+  <tr><td>2</td><td><b>📅 30-day autopilot:</b> ① tick the kinds of video (search box, groups, or write your own) and add notes ② pick a style ③ days, first day, post time, language, voice ④ platforms ⑤ <i>Keep going</i> → <b>Plan my month</b></td><td class="n">5 min</td></tr>
+  <tr><td>3</td><td>Look at the 30 ideas. Change any idea, switch a day's style, type your own words, or use your own clip for a day</td><td class="n">10 min</td></tr>
+  <tr><td>4</td><td><b>Make all videos.</b> Each takes about 2–4 minutes on the server; you can close the browser. Telegram tells you when they're ready</td><td class="n">—</td></tr>
+  <tr><td>5</td><td>Watch a few. Days marked ✋ (law, visa, tax or money numbers) wait for your approval. Change the voice or remake a day if needed (no new AI cost)</td><td class="n">15 min</td></tr>
+  <tr><td>6</td><td>Turn on <b>Post automatically</b>. Videos post at your time; comments with the keyword get the promised link by private message (Instagram). TikTok: download and upload (TikTok only allows approved apps to post)</td><td class="n">1 min</td></tr>
 </table>
+<p>With <b>Keep going</b> on, when fewer than 7 days are left ReelDesk plans and makes the next 2 weeks by itself (approval rules still apply).</p>
 
-<h2>7. Recording studio (your own voice)</h2>
-<ol>
-  <li>Each reel's script is split into 6 parts, each shown in large text with language tags (BN, DE, EN): 1 hook · 2 the word (twice) · 3 meaning · 4 scenario (both lines, then Bangla) · 5 bonus tip · 6 question.</li>
-  <li>The next part to record is highlighted. Tap <b>Record</b> (or press <b>R</b>), read it, tap <b>Stop</b>.</li>
-  <li>Listen back. <b>Record again</b> if needed. Silence at the start and end is trimmed and the volume levelled automatically.</li>
-  <li>Parts you skip stay silent. When done, press <b>Make videos</b>.</li>
-</ol>
-<p class="muted">Tips: quiet room, phone or headset mic 10–15 cm from your mouth, say the hook with energy, smile while you speak.</p>
-
-<h2>8. After posting: making reels spread</h2>
+<h2>6. Running costs (estimates)</h2>
 <table>
-  <tr><th>When</th><th>Do this</th><th>Why</th></tr>
-  <tr><td>First hour</td><td>Reply to every comment; pin a comment with the quiz answer or a mini challenge</td><td>Early engagement tells the platform to show it to more people</td></tr>
-  <tr><td>Daily</td><td>Post at the same time; keep the series numbering going</td><td>Habit: followers come back for the next day</td></tr>
-  <tr><td>When posting</td><td>Add trending music inside the app, at low volume (the platform licenses it); use the caption and 3–5 hashtags from the ZIP</td><td>Trending sounds get extra reach</td></tr>
-  <tr><td>Every 2 weeks</td><td>Check 3-second hold, average watch time, shares and saves. Note which hook style and topics win; ask for more of those</td><td>Improve with real numbers, not guesses</td></tr>
-  <tr><td>Monthly</td><td>Send the client a short report: reels posted, views, new followers, top 3 reels</td><td>Clients renew when they see results</td></tr>
+  <tr><th>Item</th><th>Per month</th><th>Note</th></tr>
+  <tr><td>Hetzner CX32 server</td><td>≈ €7–9</td><td>Makes and posts everything; backups with <code>bash deploy/backup.sh</code></td></tr>
+  <tr><td>Anthropic (AI writer)</td><td>≈ €3–10 for 30 videos</td><td>Pay as you go; set a monthly limit in the console</td></tr>
+  <tr><td>ElevenLabs</td><td>≈ $5 (Starter) – $22 (Creator)</td><td>Starter ≈ 50 reels; Creator for several brands</td></tr>
+  <tr><td>Google, Pexels, Pixabay, Telegram</td><td>free</td><td></td></tr>
+  <tr><td><b>Total</b></td><td><b>≈ €15–25</b></td><td>for one brand posting daily</td></tr>
 </table>
 
-<h2>9. Selling and pricing</h2>
-<div class="cols">
-<div>
-<h3>How to sell</h3>
-<ol>
-  <li>List 20 coaching centres and study-abroad agencies (German, IELTS).</li>
-  <li>Make 3 sample reels with each prospect's own logo and colours.</li>
-  <li>Show them in person or on WhatsApp; offer one free week.</li>
-  <li>After the week, send the results and the monthly offer.</li>
-  <li>Invoice monthly; keep a sheet of clients, batches and payments.</li>
-</ol>
-</div>
-<div>
-<h3>Suggested prices (estimates)</h3>
-<table>
-  <tr><th>Package</th><th>Bangladesh</th><th>Europe</th></tr>
-  <tr><td>14 reels / month</td><td>৳5,000–8,000</td><td>€60–100</td></tr>
-  <tr><td>30 reels / month</td><td>৳8,000–15,000</td><td>€100–200</td></tr>
-  <tr><td>30 reels + your voice</td><td>৳12,000–20,000</td><td>€150–250</td></tr>
-</table>
-</div>
-</div>
-
-<h2>10. Running costs (estimates)</h2>
-<table>
-  <tr><th>Item</th><th>Cost</th><th>Note</th></tr>
-  <tr><td>AI scripts and footage tagging</td><td>a few cents per reel</td><td>Pay-as-you-go Anthropic API</td></tr>
-  <tr><td>AI voice (Azure)</td><td>free tier for small use, then low per-character price</td><td>Not needed if you record your own voice</td></tr>
-  <tr><td>Pexels / Pixabay footage</td><td>free</td><td>Keep credits.txt</td></tr>
-  <tr><td>Your computer</td><td>—</td><td>Rendering runs locally</td></tr>
-  <tr><td>Online server (later)</td><td>≈ €5–15 / month</td><td>So family and clients can use it from a phone</td></tr>
-</table>
-
-<h2>11. Checklists</h2>
-<div class="cols">
-<div>
-<h3>Before the first client</h3>
-<ul class="check">
-  <li>Ausländerbehörde permission for self-employment (written)</li>
-  <li>Keys set; demo and one real batch tested</li>
-  <li>3 sample reels with a prospect's logo</li>
-  <li>Price list and a simple invoice template</li>
-  <li>Footage library with 10+ clips or pictures</li>
-</ul>
-</div>
-<div>
-<h3>Every batch</h3>
-<ul class="check">
-  <li>Topic fits the client's students</li>
-  <li>Scripts checked (words, articles, Bangla)</li>
-  <li>Voice recorded or AI voice chosen</li>
-  <li>3–5 reels watched before delivery</li>
-  <li>ZIP, calendar and credits.txt delivered</li>
-</ul>
-</div>
-</div>
-
-<h2>12. Rules</h2>
+<h2>7. Rules</h2>
 <ul>
-  <li>Only your own footage and designs, licensed voices, Pexels/Pixabay footage, or pictures you made or bought. Never film, anime, TV or social-media clips.</li>
-  <li>Hooks must be true: no fake numbers, no false promises about visas, exams or jobs.</li>
-  <li>Check AI-written words and scenarios before posting; AI can make mistakes.</li>
-  <li>People in footage: don't show recognisable people in negative or embarrassing situations.</li>
-  <li>Get the Ausländerbehörde's permission before you earn money in Germany; if your family runs the Bangladesh side as their own business, set that up properly with a tax adviser.</li>
+  <li>Use only your own footage, footage you are licensed to use, Pexels/Pixabay (through ReelDesk), and pictures you made. Never clips from films, TV, YouTube or other people's posts.</li>
+  <li>Cartoon stories are original: no real people, no copied characters.</li>
+  <li>Hooks must be true. Law, visa, tax and money videos are checked against official sources and always wait for your approval: still read them before posting.</li>
+  <li>Clone only your own voice, or one you have written permission to use.</li>
+  <li>Before earning money with ReelDesk in Germany, check what your residence permit allows (Ausländerbehörde) and register the business properly.</li>
 </ul>
 
-<h2>13. Using it online: phones and computers</h2>
-<ol>
-  <li><b>Rent a small server</b> (e.g. Hetzner Cloud, Ubuntu 24.04, CX32, about €5–9/month, German location).</li>
-  <li><b>Copy ReelDesk</b> to it (<code>scp ReelDesk.zip root@IP:</code>), unzip, and run <code>bash deploy/setup.sh</code>. It asks for the web address (free <i>IP.sslip.io</i> or your domain), the owner password and your keys, then starts everything with automatic HTTPS.</li>
-  <li><b>Log in</b> as <b>owner</b>, then <b>Account → Add a person</b> for each family member (own username and password; Member or Owner).</li>
-  <li>Everyone opens the address on a phone or computer. On phones: <b>Add to Home Screen</b> to use it like an app. Recording, uploading footage and downloading ZIPs all work from the phone.</li>
-  <li><b>Netlify</b> can be put in front for a <i>netlify.app</i> address (deploy/netlify/netlify.toml), but the videos are always made on the server: Netlify can't run the video engine.</li>
-  <li>Back up weekly with <code>bash deploy/backup.sh</code>. Full guide: <b>DEPLOY.md</b>.</li>
-</ol>
-
-<h2>14. If something goes wrong</h2>
+<h2>8. If something goes wrong</h2>
 <table>
   <tr><th>Problem</th><th>Fix</th></tr>
-  <tr><td>"DEMO mode" banner</td><td>Set ANTHROPIC_API_KEY and restart</td></tr>
-  <tr><td>AI voice option disabled</td><td>Set the Azure keys, or choose "My own voice"</td></tr>
-  <tr><td>"Microphone blocked"</td><td>Allow the microphone in the browser's address bar; use Chrome, Edge, Firefox or Safari</td></tr>
-  <tr><td>Online footage option disabled</td><td>Set PEXELS_API_KEY or PIXABAY_API_KEY and restart</td></tr>
-  <tr><td>Footage doesn't fit the topic</td><td>Upload better clips and tag them, or remove the wrong clip from the library</td></tr>
-  <tr><td>A batch failed</td><td>Read the red message under the batch; make it again with fewer reels</td></tr>
-  <tr><td>Can't log in</td><td>Check username (lowercase). After 10 wrong tries wait 15 minutes. The owner can remove and re-add a member with a new password</td></tr>
-  <tr><td>Site not opening</td><td>On the server: <code>docker compose ps</code> and <code>docker compose logs app</code>; restart with <code>docker compose restart</code></td></tr>
+  <tr><td>Blue banner "No AI key yet"</td><td>Settings → 🔑 Keys &amp; voices → paste the Anthropic key → Save. Works at once</td></tr>
+  <tr><td>Robotic or no voice</td><td>Paste the ElevenLabs key. <b>🩺 System check</b> shows if it works and how many characters are left</td></tr>
+  <tr><td>"ElevenLabs: no characters left"</td><td>Top up or upgrade at elevenlabs.io, then press <i>Make again</i> on the failed day</td></tr>
+  <tr><td>Drive files not used</td><td>Share the folder as "Anyone with the link"; add the Google API key for big folders; see the badge on 📁 Google Drive sources</td></tr>
+  <tr><td>Footage doesn't fit</td><td>Footage library → 🔍 AI footage detection → scan again; delete poor clips; add better clips to Drive</td></tr>
+  <tr><td>A day failed</td><td>Open the day: the red message says why. Press Make again</td></tr>
+  <tr><td>Not posting</td><td>Accounts &amp; alerts: reconnect the platform; System check → Public address must be OK</td></tr>
+  <tr><td>Site not opening</td><td>On the server: <code>cd ReelDesk &amp;&amp; docker compose ps</code>, <code>docker compose logs app</code>, <code>docker compose restart</code></td></tr>
+  <tr><td>Forgot a family password</td><td>Owner: Account → remove and add the person again</td></tr>
 </table>
+<p class="muted">More detail: HOW-TO-USE.md (every screen), DEPLOY.md (server, domain, Netlify in front, backups), README.md (technical).</p>
 
 </body>
 </html>

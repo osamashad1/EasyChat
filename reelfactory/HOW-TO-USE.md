@@ -19,7 +19,9 @@ Log in → pick your brand on the left → the menu shows every part.
      give it a name and one or two sentences about what the videos should be; it is saved and can be ticked every month.
    - **Anything you want the AI to know** (optional): e.g. "show my life in Duisburg, talk like a friend".
    - **Style**: ✨ *Motion graphics* (your own footage in frames, animated words, counters, glass cards; a different look
-     every video), 🧾 *Headline + list*, 🎴 *Animated cards*, or 🔀 *Mix all*.
+     every video), 🧕 *Cartoon story* (drawn characters talking in speech bubbles, inside a newsfeed phone or comic
+     panels: the AI writes the characters and the dialogue), 🧾 *Headline + list*, 🎴 *Animated cards*, or 🔀 *Mix all*.
+     Tip: tick the type **🧕 Cartoon story** to get cartoon days whatever style you choose.
    - language, English AI voice, time, platforms, *Keep going* → **Plan my month**.
 2. Click any day to open it. Change the idea if you like, or **✍️ Write the words myself**: type what the video should say,
    the AI keeps your words and builds the scenes and graphics around them.

@@ -52,11 +52,9 @@
     return out;
   }
 
-  const TOPICS = {
-    life_hacks: { label: "Life hacks", review: false }, germany_life: { label: "Life & study in Germany", review: false },
-    immigration: { label: "Immigration rules (checked by a person)", review: true }, tech_hacks: { label: "Tech & phone hacks", review: false },
-    documentary: { label: "Mini documentary", review: false }, story: { label: "Story with characters", review: false },
-    vocab_de: { label: "German word of the day", review: false }, vocab_en: { label: "English/IELTS word of the day", review: false } };
+  const DT = window.DEMO_TOPICS || { topics: {}, groups: [], formats: {} };
+  const TOPICS = new Proxy({}, { get: (_, k) => DT.topics[k] || (S.custom || {})[k], has: (_, k) => k in DT.topics || k in (S.custom || {}) });
+  const allTopics = () => ({ ...DT.topics, ...(S.custom || {}) });
   const IDEAS = {
     life_hacks: ["3 hacks to save money every month", "Cook for a whole week in 2 hours", "Never lose your keys again", "Make your phone battery last all day"],
     germany_life: ["First week in Germany: 3 must-dos", "Find a room in Germany without scams", "Cheapest way to travel across Germany", "Grocery shopping in Germany on a budget"],
@@ -65,6 +63,7 @@
     documentary: ["How the Berlin Wall fell in one night", "The first Bangladeshis in Germany", "The story of the Autobahn", "Why Germans love bread"],
     story: ["Rafi's first day at the Ausländerbehörde (Part 1)", "Rafi finds a flat (Part 2)", "Rafi's first German exam (Part 3)", "Nusrat's secret job tip (Part 4)"],
     vocab_de: ["der Termin", "die Kündigung", "Danke schön"], vocab_en: ["significant", "nevertheless"] };
+  const ideasFor = (topic) => IDEAS[topic] || [1, 2, 3, 4].map((n) => `${(TOPICS[topic] || {}).label || "Video"}: idea ${n}`);
   const SAMPLE = { life_hacks: "life_hacks", germany_life: "germany_life", immigration: "immigration", tech_hacks: "tech_hacks", documentary: "documentary", story: "story", vocab_de: "vocab_de", vocab_en: "vocab_de" };
   const SAMPLE_TITLE = { life_hacks: "3 hacks to save money every month", germany_life: "First week in Germany: 3 must-dos", immigration: "Student job hours in Germany", tech_hacks: "Translate any sign with your phone camera", documentary: "How the Berlin Wall fell in one night", story: "Rafi's first day at the Ausländerbehörde (Part 1)" };
   const OV = { // info-reel style samples: keyword + private message, numbers → person checks first
@@ -76,7 +75,7 @@
     story: { kw: "PART2", dm: "Part 2 is coming tomorrow 🙌", money: false, title: "My first day at the Bürgeramt (Part 1)" },
   };
   const MONEY = /[€$£৳%]|\b(euro|tax|salary|gross|net|rent|visa|fee|loan)\b|টাকা|বেতন/i;
-  const styleFor = (style, topic, i) => (topic.startsWith("vocab") ? "classic" : style === "classic" ? "classic" : style === "overlay" ? "overlay" : i % 2 ? "classic" : "overlay");
+  const styleFor = (style, topic, i) => (topic.startsWith("vocab") ? "classic" : (TOPICS[topic] || {}).format === "cartoon" ? "cartoon" : ["classic", "overlay", "motion", "cartoon"].includes(style) ? style : ["motion", "overlay", "classic"][i % 3]);
   function finishItem(it, pl) {
     it.qa = { ok: true, issues: [], fixed: [], seconds: it.voice ? Math.max(12, Math.round(it.voice.seconds + 2)) : 28 };
     if (pl && driveOn(pl.client) && !it.clip && it.n % 2 === 0) it.sources = ["Offers & prices 2026.gdoc", "My Germany notes.pdf"].slice(0, 1 + (it.n % 4 ? 1 : 0));
@@ -91,25 +90,38 @@
       if (kw && !it.dm) it.dm = { keyword: kw.toUpperCase(), text: "Thanks for your comment! Here is the link: (add it here)" };
       return;
     }
-    const o = OV[it.topic];
-    if (it.style === "overlay" && o) {
-      it.file = `ov_${it.topic}.mp4`;
-      it.video = { title: o.title, has_numbers: o.money, style: "overlay", review_note: o.money || TOPICS[it.topic].review ? "Demo: check every number and rule against the official page before posting." : "",
-        sources: it.topic === "immigration" ? [{ title: "Make it in Germany: working while studying", url: "https://www.make-it-in-germany.com/en/study-vocational-training/studies-in-germany/work" }] : [] };
-      if (o.kw && !it.dm) it.dm = { keyword: o.kw, text: o.dm };
-      it.state = o.money || TOPICS[it.topic].review ? "needs_review" : "ready";
+    const base = OV[it.topic] ? it.topic : ["life_hacks", "germany_life", "tech_hacks", "documentary", "story"][[...String(it.topic)].reduce((a, c) => a + c.charCodeAt(0), 0) % 5];
+    const o = OV[base];
+    if (it.style === "cartoon") {
+      it.file = "toon_story.mp4";
+      it.video = { title: it.title, style: "cartoon", has_numbers: false, review_note: "" };
+      it.state = "ready"; return;
+    }
+    if (it.style === "motion") {
+      it.file = `mo_${["first-week", "monthly-cost", "weekend"][it.n % 3]}.mp4`;
+      it.video = { title: it.title, style: "motion", has_numbers: false, review_note: TOPICS[it.topic]?.review ? "Demo: check the facts before posting." : "" };
+      if (o?.kw && !it.dm) it.dm = { keyword: o.kw, text: o.dm };
+      it.state = TOPICS[it.topic]?.review ? "needs_review" : "ready";
       return;
     }
-    it.file = SAMPLE[it.topic] + ".mp4";
+    if (it.style === "overlay" && o) {
+      it.file = `ov_${base}.mp4`;
+      it.video = { title: o.title, has_numbers: o.money, style: "overlay", review_note: o.money || TOPICS[it.topic]?.review ? "Demo: check every number and rule against the official page before posting." : "",
+        sources: it.topic === "immigration" ? [{ title: "Make it in Germany: working while studying", url: "https://www.make-it-in-germany.com/en/study-vocational-training/studies-in-germany/work" }] : [] };
+      if (o.kw && !it.dm) it.dm = { keyword: o.kw, text: o.dm };
+      it.state = o.money || TOPICS[it.topic]?.review ? "needs_review" : "ready";
+      return;
+    }
+    it.file = (SAMPLE[it.topic] || base) + ".mp4";
     const money = it.topic === "life_hacks";
-    it.video = { title: it.title, has_numbers: money, review_note: TOPICS[it.topic].review || money ? "Demo: check the current rules and numbers on the official page, then approve." : "" };
-    it.state = TOPICS[it.topic].review || money ? "needs_review" : "ready";
+    it.video = { title: it.title, has_numbers: money, review_note: TOPICS[it.topic]?.review || money ? "Demo: check the current rules and numbers on the official page, then approve." : "" };
+    it.state = TOPICS[it.topic]?.review || money ? "needs_review" : "ready";
   }
   function scriptFor(it) {
     const list = (it.style === "overlay" ? SC.overlay[it.topic] : SC.classic[it.topic]) || SC.overlay[it.topic] || [it.title, "Here is what you need to know.", "Save this video and share it with a friend.", "Comment your question below."];
     return list.slice();
   }
-  const keepState = (it) => (it.approvedAt || !(it.video?.has_numbers || TOPICS[it.topic].review) ? "ready" : "needs_review");
+  const keepState = (it) => (it.approvedAt || !(it.video?.has_numbers || TOPICS[it.topic]?.review) ? "ready" : "needs_review");
   // Plans progress with time, like the real server: planning ~2.5 s, then ~1.5 s per video.
   function planView(pl) {
     const v = JSON.parse(JSON.stringify(pl));
@@ -119,7 +131,7 @@
       (v.queue || []).forEach((n, j) => {
         const it = v.items[n];
         if (j < k) { finishItem(it, v); return; }
-        if (false) { it.file = SAMPLE[it.topic] + ".mp4"; it.video = { title: SAMPLE_TITLE[it.topic] ? `${it.title}` : it.title, review_note: TOPICS[it.topic].review ? "Demo: check the current rules and numbers on the official page before posting." : "", sources: TOPICS[it.topic].review ? [{ title: "Make it in Germany", url: "https://www.make-it-in-germany.com" }] : [] }; it.state = TOPICS[it.topic].review ? "needs_review" : "ready"; }
+        if (false) { it.file = SAMPLE[it.topic] + ".mp4"; it.video = { title: SAMPLE_TITLE[it.topic] ? `${it.title}` : it.title, review_note: TOPICS[it.topic]?.review ? "Demo: check the current rules and numbers on the official page before posting." : "", sources: TOPICS[it.topic]?.review ? [{ title: "Make it in Germany", url: "https://www.make-it-in-germany.com" }] : [] }; it.state = TOPICS[it.topic]?.review ? "needs_review" : "ready"; }
         else if (j === k) it.state = "making";
       });
       v.progress = k < v.queue.length ? `Making video ${k + 1} of ${v.queue.length} (demo: shows a sample video for each kind)` : "Ready: turn on automatic posting or download";
@@ -140,6 +152,15 @@
   async function handle(method, url, body) {
     const u = new URL(url, location.href), p = u.pathname;
     const body_ = () => (typeof body === "string" ? JSON.parse(body || "{}") : {});
+    if (p === "/api/topics" && method === "POST") {
+      const b = body_(), label = String(b.label || "").trim().slice(0, 50), brief = String(b.brief || "").trim().slice(0, 800);
+      if (!label || brief.length < 10) return json({ error: "Give the type a name and a sentence about what the videos should be." }, 400);
+      const id = "my_" + Math.random().toString(16).slice(2, 10);
+      (S.custom ||= {})[id] = { label, brief, format: DT.formats[b.format] ? b.format : "tips", review: !!b.review, group: "My own types", e: [...String(b.e || "✍️")].slice(0, 2).join("") || "✍️", short: brief.slice(0, 40), custom: true };
+      save(); return json({ id, ...S.custom[id] });
+    }
+    if ((r = m(/^\/api\/topics\/([^/]+)$/)) && method === "DELETE") { if (S.custom) delete S.custom[r[1]]; save(); return json({ ok: true }); }
+    if ((r = m(/^\/api\/clients\/([^/]+)\/broll\/scan$/))) return method === "POST" ? json({ error: "Demo: on your own server the AI looks at every clip (needs the Anthropic key)" }, 400) : json({ state: "idle" });
     if (p === "/api/login" && method === "POST") {
       const { username, password } = body_();
       const user = S.users.find((x) => x.username === String(username || "").trim().toLowerCase() && x.password === password);
@@ -157,7 +178,7 @@
       if (pw.length < 8) return json({ error: "Password needs at least 8 characters" }, 400);
       user.password = pw; save(); return json({ ok: true });
     }
-    if (p === "/api/status") return json({ styles: { mix: "Mix both styles", overlay: "Headline + list style", classic: "Animated cards style" }, langs: { bn: "বাংলা", en: "English", de: "Deutsch" }, stt: "azure", demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: TOPICS, platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin", enVoices: EN_VOICES, demoSite: true });
+    if (p === "/api/status") return json({ styles: { mix: "Mix all styles", motion: "Motion graphics + my footage", cartoon: "Cartoon story (characters)", overlay: "Headline + list style", classic: "Animated cards style" }, groups: DT.groups, formats: DT.formats, langs: { bn: "বাংলা", en: "English", de: "Deutsch" }, stt: "azure", demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: allTopics(), platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin", enVoices: EN_VOICES, demoSite: true });
     if (p === "/api/users") {
       if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
       if (method === "GET") return json(S.users.map(pub));
@@ -181,14 +202,14 @@
     }
     if ((r = m(/^\/api\/clients\/([^/]+)\/plans$/))) {
       if (method === "GET") return json(S.plans.filter((x) => x.client === r[1]).map(planView).sort((a, b) => b.created.localeCompare(a.created)));
-      const b = body_(), topics = (b.topics || []).filter((t) => TOPICS[t]);
+      const b = body_(), topics = [...new Set((b.topics || []).filter((t) => t in TOPICS))];
       if (!topics.length) return json({ error: "Choose at least one kind of video" }, 400);
       const days = Math.min(31, Math.max(1, Number(b.days) || 30)), start = b.start || new Date().toISOString().slice(0, 10), time = b.time || "19:00";
       const items = Array.from({ length: days }, (_, i) => {
-        const topic = topics[i % topics.length], pool = IDEAS[topic], d = new Date(start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
+        const topic = topics[i % topics.length], pool = ideasFor(topic), d = new Date(start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
         return { n: i, date: d.toISOString().slice(0, 10), time, topic, title: pool[Math.floor(i / topics.length) % pool.length], angle: "", state: "idea", posts: {}, style: styleFor(b.style || "mix", topic, i) };
       });
-      const pl = { id: rid(), client: r[1], created: new Date().toISOString(), plannedAt: now(), status: "planning", topics, days, start, time, style: b.style || "mix", lang: b.lang || "bn", dm: b.dm !== false, platforms: b.platforms || [], series: String(b.series || "").trim(), auto: false, items, aiVoice: EN_VOICES[b.aiVoice] ? b.aiVoice : "uk-f", continuous: !!b.continuous };
+      const pl = { id: rid(), client: r[1], created: new Date().toISOString(), plannedAt: now(), status: "planning", topics, days, start, time, style: b.style || "mix", lang: b.lang || "bn", dm: b.dm !== false, platforms: b.platforms || [], series: String(b.series || "").trim(), notes: String(b.notes || "").slice(0, 800), auto: false, items, aiVoice: EN_VOICES[b.aiVoice] ? b.aiVoice : "uk-f", continuous: !!b.continuous };
       S.plans.push(pl); log(r[1], `Planned ${days} days from ${start}${driveOn(r[1]) ? " (about half the ideas from your Drive files)" : ""}`, "plan"); save(); return json(planView(pl), 202);
     }
     if ((r = m(/^\/api\/plans\/([^/]+)(\/.*)?$/))) {
@@ -232,11 +253,12 @@
           if (Object.values(it.posts).some((x) => x.status === "simulated")) { it.state = "posted"; const v0 = 800 + Math.floor(Math.random() * 9000); it.stats = { views: v0, likes: Math.round(v0 * 0.07), comments: Math.round(v0 * 0.012), at: new Date().toISOString(), instagram: { views: v0, likes: Math.round(v0 * 0.07), comments: Math.round(v0 * 0.012) } }; log(pl.client, `Day ${it.n + 1} posted (demo: simulated)`, "post"); }
           if (it.dm?.keyword && it.posts.instagram?.status === "simulated") { it.dm.log = [{ user: "anna.k", ok: true }, { user: "rafi_de", ok: true }, { user: "nusrat.b", ok: true }]; it.dm.checked = new Date().toISOString(); }
         } else { const b = body_();
-          if (b.style === "overlay" || b.style === "classic") { if (it.style !== b.style && !it.clip) { it.style = b.style; if (it.file) { it.state = "idea"; delete it.file; delete it.video; } } }
+          if (b.myText !== undefined) { it.myText = String(b.myText).slice(0, 4000); if (it.myText) it.script = it.myText.split(/(?<=[.!?।])\s+/).filter(Boolean).slice(0, 8); }
+          if (["overlay", "classic", "motion", "cartoon"].includes(b.style)) { if (it.style !== b.style && !it.clip) { it.style = b.style; if (it.file) { it.state = "idea"; delete it.file; delete it.video; } } }
           if (b.clipText !== undefined) it.clipText = String(b.clipText).slice(0, 5000);
           if (b.dm) { it.dm ||= {}; if (b.dm.text !== undefined) it.dm.text = String(b.dm.text).slice(0, 1000); if (b.dm.off !== undefined) it.dm.off = !!b.dm.off; }
           if (EN_VOICES[b.aiVoice] && b.aiVoice !== it.aiVoice) { it.aiVoice = b.aiVoice; if (it.file && !it.voice) { it.state = "making"; it.remakeAt = now(); } }
-          if (b.title && b.title !== it.title) { it.title = String(b.title).slice(0, 90); it.state = "idea"; delete it.file; delete it.video; delete it.script; delete it.voice; delete it.approvedAt; } if (b.skip !== undefined) it.state = b.skip ? "skipped" : it.file ? (it.video?.has_numbers || TOPICS[it.topic].review ? "needs_review" : "ready") : "idea"; }
+          if (b.title && b.title !== it.title) { it.title = String(b.title).slice(0, 90); it.state = "idea"; delete it.file; delete it.video; delete it.script; delete it.voice; delete it.approvedAt; } if (b.skip !== undefined) it.state = b.skip ? "skipped" : it.file ? (it.video?.has_numbers || TOPICS[it.topic]?.review ? "needs_review" : "ready") : "idea"; }
       }
       save(); return json(planView(pl));
     }

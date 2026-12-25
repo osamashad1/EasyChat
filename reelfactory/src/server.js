@@ -549,7 +549,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     if (isTopic(b.topic) && b.topic !== it.topic) { it.topic = b.topic; drop(); if (it.state !== "idea" && !it.clip) { it.state = "idea"; delete it.video; } }
     if (/^\d{4}-\d{2}-\d{2}$/.test(b.date || "")) it.date = b.date;
     if (/^\d{2}:\d{2}$/.test(b.time || "")) it.time = b.time;
-    if (b.style === "overlay" || b.style === "classic" || b.style === "motion") { if (it.style !== b.style && !it.clip) { drop(); if (it.state !== "idea") { it.state = "idea"; delete it.video; } } it.style = b.style; }
+    if (["overlay", "classic", "motion", "cartoon"].includes(b.style)) { if (it.style !== b.style && !it.clip) { drop(); if (it.state !== "idea") { it.state = "idea"; delete it.video; } } it.style = b.style; }
     // another English AI voice for this day: made again from the same script (no new writing)
     if (b.aiVoice !== undefined && EN_VOICES[b.aiVoice] && b.aiVoice !== it.aiVoice) { it.aiVoice = b.aiVoice; if (it.file && it.draft && !it.voice && !["writing", "making"].includes(it.state)) { it.state = "making"; var remake = true; } }
     if (b.clipText !== undefined) it.clipText = String(b.clipText).slice(0, 5000);
@@ -590,7 +590,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   });
 
   // Which style a day gets: "mix" alternates (info-reel style first), word-of-the-day reels keep their own style.
-  const styleFor = (pl, topic, i) => (topicOf(topic).format === "vocab" ? "classic" : ["classic", "overlay", "motion"].includes(pl.style) ? pl.style : ["motion", "overlay", "classic"][i % 3]);
+  const styleFor = (pl, topic, i) => (topicOf(topic).format === "vocab" ? "classic" : topicOf(topic).format === "cartoon" ? "cartoon" : ["classic", "overlay", "motion", "cartoon"].includes(pl.style) ? pl.style : ["motion", "overlay", "classic"][i % 3]);
   // Rules/laws topics and any video with money, tax, salary, visa or law numbers wait for a person.
   const needsReview = (it) => Boolean(topicOf(it.topic).review || it.video?.has_numbers || (it.qa && !it.qa.ok));
   function setOverlayVideo(it, v) {
@@ -612,7 +612,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const last = pl.items[pl.items.length - 1];
     const d = new Date((last?.date || pl.start) + "T12:00:00Z"); if (last) d.setUTCDate(d.getUTCDate() + 1);
     const it = { n: pl.items.length, date: /^\d{4}-\d{2}-\d{2}$/.test(b.date || "") ? b.date : d.toISOString().slice(0, 10), time: /^\d{2}:\d{2}$/.test(b.time || "") ? b.time : pl.time,
-      topic: isTopic(b.topic) ? b.topic : pl.topics[0], title: String(b.title || "My own video").trim().slice(0, 90), angle: "", state: "idea", posts: {}, style: ["classic", "motion"].includes(b.style) ? b.style : "overlay" };
+      topic: isTopic(b.topic) ? b.topic : pl.topics[0], title: String(b.title || "My own video").trim().slice(0, 90), angle: "", state: "idea", posts: {}, style: ["classic", "motion", "cartoon"].includes(b.style) ? b.style : "overlay" };
     pl.items.push(it);
     await savePlan(pl); res.status(201).json(pl);
   });
@@ -663,9 +663,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       const src = await sourcesFor(c.id, `${it.title} ${it.angle} ${t.label}`); it.sources = src.files;
       const own = it.myText ? `\n\nThe creator wrote the words for this video themselves. Keep their words and order (only fix obvious typos), split them over the scenes as the narration, and build the on-screen text from them:\n<creator_script>\n${it.myText}\n</creator_script>` : "";
       const args = { topic: it.topic, idea: `${it.title}. ${it.angle}${pl.notes ? `\nWhat the creator wants: ${pl.notes}` : ""}${own}`, lang: pl.lang, series: pl.series, sources: src.text };
-      if (it.style === "motion") {
+      if (it.style === "motion" || it.style === "cartoon") {
         const footage = (await listLibrary(dataDir, c.id).catch(() => [])).slice(0, 80).map((x) => ({ name: x.name, text: [x.description, x.tag, x.ai?.good_for?.length ? `good for ${x.ai.good_for.join(", ")}` : "", x.ai?.has_text ? "HAS ON-SCREEN TEXT" : "", x.ai?.watermark ? "HAS WATERMARK" : "", x.ai ? `quality ${x.ai.quality}/5, ${x.ai.mood}` : ""].filter(Boolean).join("; ").slice(0, 300) }));
-        it.draft = { kind: "motion", v: await motions({ ...args, footage }) };
+        it.draft = { kind: "motion", v: await motions({ ...args, footage, cartoon: it.style === "cartoon" }) };
       } else it.draft = it.style === "overlay" ? { kind: "overlay", v: await overlays(args) } : { kind: "classic", v: await videos(args) };
     }
     it.script = scriptLines(pl, it);
@@ -715,6 +715,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
         made = await motionRender({ ...d.v, seed: `${pl.id}|${it.n}|${it.remakes || 0}` }, file, { brand: c.brand, clips, usage: mem.usage || {}, recent: mem.recent || [], voice, audioFiles, aiVoice });
         mem.usage ||= {};
         mem.recent = noteUsage(mem.usage, made.used || [], mem.recent, { theme: made.theme, frames: made.frames });
+        await fs.mkdir(path.dirname(usageFile), { recursive: true });
         await fs.writeFile(usageFile, JSON.stringify(mem));
         setMotionVideo(it, d.v);
       } else if (d.kind === "overlay") {

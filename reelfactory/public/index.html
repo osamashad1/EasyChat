@@ -103,7 +103,7 @@ textarea{min-height:70px}
 .s-idea{background:#7c7894}.s-writing,.s-making{background:var(--blue)}.s-needs_review{background:#d97706}.s-ready{background:var(--green)}.s-posted{background:var(--violet)}.s-failed{background:var(--red)}.s-skipped{background:#9ca3af}
 .kpill{display:inline-flex;gap:4px;align-items:center;font:700 12px system-ui;color:var(--k)}
 .review{background:#fef3c7;color:#78350f;border-radius:10px;padding:8px;font-size:13px}
-.styles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.styles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .stl{border:2px solid var(--line);border-radius:16px;padding:10px;cursor:pointer;background:var(--paper);color:var(--ink);font:700 15px/1.25 system-ui;display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left}
 .stl small{font-weight:500;color:var(--muted)}.stl .e{font-size:22px}
 .stl.on{border-color:#7c3aed;box-shadow:0 0 0 3px #ede9fe;background:#faf5ff}
@@ -111,6 +111,7 @@ textarea{min-height:70px}
 .mock i{display:block;height:12px;background:#000;border:1px solid #fff3;border-radius:3px}.mock b{display:block;height:9px;width:70%;border-radius:3px;background:linear-gradient(90deg,#000 35%,#16a34a 35% 68%,#dc2626 68%)}
 .m-classic{align-items:center;justify-content:center;background:linear-gradient(160deg,#7c3aed,#db2777)}.m-classic i{width:70%;height:16px;background:#facc15;border:0}.m-classic b{width:50%;background:#fff}
 .m-mix{background:linear-gradient(90deg,#0f172a 50%,#7c3aed 50%)}
+.m-cartoon{align-items:center;justify-content:flex-end;background:linear-gradient(#f3dfb8 70%,#c8955a 70%)}.m-cartoon i{width:30px;height:30px;border-radius:50%;background:#d29a6c;border:3px solid #1d1a24}.m-cartoon b{width:40px;height:22px;background:#2f6bff;border-radius:8px 8px 0 0}.m-cartoon b+b,.m-cartoon b+b+b{display:none}
 .m-motion{align-items:center;justify-content:center;background:radial-gradient(circle at 30% 30%,#ff8a3d55,transparent 60%),linear-gradient(160deg,#070b1a,#2a0d55)}.m-motion i{width:56%;height:34px;border-radius:8px;background:linear-gradient(135deg,#7cf3ff,#c6ff3d);border:0}.m-motion b{width:60%;background:#ff8a3d}
 .spill{color:#475569}
 .dm{background:#fdf2f8;border:1px solid #fbcfe8;border-radius:10px;padding:8px;font-size:13px;color:#831843}.dmt{background:#fff;border-radius:8px;padding:6px;margin:4px 0;color:#111;word-break:break-word}.dmt[contenteditable=true]{outline:2px solid #db2777}
@@ -473,7 +474,7 @@ async function panePlan() {
       <label for="p-notes" style="margin-top:12px">✍️ Anything you want the AI to know for this month? (optional)</label><textarea id="p-notes" maxlength="800" placeholder="e.g. Show my life in Duisburg. Talk like a friend. Every Friday a funny one. Mention my free WhatsApp group.">${esc(pick.notes || "")}</textarea>
       ${topics.immigration ? `<p class="note" style="margin-top:8px">⚖️ Rules & law videos are researched on official government sites only, and are <b>never posted until a person approves them</b>.</p>` : ""}</div>
     <div class="box"><h3><span class="n">2</span>Which style?</h3><p class="note">Like the reels you sent: a headline that stays on top, rows and boxes that pop up one by one, words captioned as they're spoken, and "Comment KEYWORD 👇" at the end.</p>
-      <div class="styles">${[["motion", "✨", "Motion graphics", "your footage in frames, counters, glow"], ["overlay", "🧾", "Headline + list", "table, pills, captions"], ["classic", "🎴", "Animated cards", "big text, motion, scenes"], ["mix", "🔀", "Mix all", "changes day by day"]].map(([k, e, l, d]) => `<button class="stl ${pick.style === k ? "on" : ""}" data-style-pick="${k}"><span class="mock m-${k}"><i></i><b></b><b></b><b></b></span><span class="e">${e}</span>${l}<small>${d}</small></button>`).join("")}</div>
+      <div class="styles">${[["motion", "✨", "Motion graphics", "your footage in frames, counters, glow"], ["overlay", "🧾", "Headline + list", "table, pills, captions"], ["classic", "🎴", "Animated cards", "big text, motion, scenes"], ["cartoon", "🧕", "Cartoon story", "drawn characters, dialogue, newsfeed"], ["mix", "🔀", "Mix all", "changes day by day"]].map(([k, e, l, d]) => `<button class="stl ${pick.style === k ? "on" : ""}" data-style-pick="${k}"><span class="mock m-${k}"><i></i><b></b><b></b><b></b></span><span class="e">${e}</span>${l}<small>${d}</small></button>`).join("")}</div>
       <label class="toggle" style="margin-top:10px"><input type="checkbox" id="p-dm" ${pick.dm ? "checked" : ""}><i></i>💬 When someone comments the keyword on Instagram, send them the promised link by private message</label></div>
     <div class="box"><h3><span class="n">3</span>When?</h3>
       <div class="r3"><div><label for="p-start">First day</label><input id="p-start" type="date" value="${new Date(Date.now() + 864e5).toISOString().slice(0, 10)}"></div>
@@ -554,7 +555,7 @@ async function loadPlans(scroll) {
 }
 function dayCard(pl, it) {
   const [e, col] = KIND[it.topic] || ["🎥", "#6d28d9"];
-  const style = it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 List" : it.style === "motion" ? "✨ Motion" : "🎴 Cards";
+  const style = it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 List" : it.style === "motion" ? "✨ Motion" : it.style === "cartoon" ? "🧕 Cartoon" : "🎴 Cards";
   const posted = Object.values(it.posts || {}).filter((r) => r.status === "posted").length;
   return `<div class="day" data-n="${it.n}" data-openday tabindex="0" style="--k:${col}" title="Open day ${it.n + 1}">
     <div class="d"><span>Day ${it.n + 1} · ${esc(it.date.slice(5))} ${esc(it.time)}</span><span class="pill s-${esc(it.state)}">${STATE[it.state] || esc(it.state)}</span></div>
@@ -594,11 +595,11 @@ async function renderDay() {
       </div>
       <div>
         <div class="sec"><h3>${e} <span data-title style="flex:1">${esc(it.video?.title || it.title)}</span></h3>
-          <div class="note">${esc(st.topics?.[it.topic]?.label || it.topic)} · ${it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 Headline + list" : it.style === "motion" ? "✨ Motion graphics" : "🎴 Animated cards"}${it.angle ? " · " + esc(it.angle) : ""}</div>
+          <div class="note">${esc(st.topics?.[it.topic]?.label || it.topic)} · ${it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 Headline + list" : it.style === "motion" ? "✨ Motion graphics" : it.style === "cartoon" ? "🧕 Cartoon story" : "🎴 Animated cards"}${it.angle ? " · " + esc(it.angle) : ""}</div>
           ${it.sources?.length ? `<div class="note" style="margin-top:4px">📁 Uses your files: ${it.sources.map(esc).join(", ")}</div>` : ""}
           ${it.error ? `<div class="err">${esc(it.error)}</div>` : ""}
           <div class="bar">${canEdit ? `<button class="btn ghost small" data-edit>✏️ Change idea</button>` : ""}
-            ${canEdit && !it.clip && !vocab ? [["motion", "✨ Motion graphics"], ["overlay", "🧾 Headline + list"], ["classic", "🎴 Animated cards"]].filter(([k]) => k !== it.style).map(([k, l]) => `<button class="btn ghost small" data-restyle="${k}">🔁 ${l}</button>`).join("") : ""}
+            ${canEdit && !it.clip && !vocab ? [["motion", "✨ Motion graphics"], ["cartoon", "🧕 Cartoon story"], ["overlay", "🧾 Headline + list"], ["classic", "🎴 Animated cards"]].filter(([k]) => k !== it.style).map(([k, l]) => `<button class="btn ghost small" data-restyle="${k}">🔁 ${l}</button>`).join("") : ""}
             ${canEdit ? `<button class="btn ghost small" data-clip>🎥 Use my own clip instead</button>` : ""}</div></div>
         ${it.state === "needs_review" ? `<div class="sec review"><b>${it.video?.has_numbers ? "🔢" : "⚖️"} Check before posting${it.video?.has_numbers ? " (money/tax/law numbers)" : ""}:</b> ${esc(it.video?.review_note || "Check every rule and number.")}${(it.video?.sources || []).map((x) => `<br>🔗 <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || x.url)}</a>`).join("")}</div>` : ""}
         ${it.qa ? `<div class="sec qa ${it.qa.ok ? "good" : ""}">${it.qa.ok ? `✅ Quality check passed (${esc(it.qa.seconds)} s, vertical, sound)` : `⚠️ <b>Quality check:</b> ${it.qa.issues.map(esc).join("; ")}`}${it.qa.fixed?.length ? ` · <span>🛠 ${it.qa.fixed.map(esc).join("; ")}</span>` : ""}</div>` : ""}

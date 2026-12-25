@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { sceneAudio, voiceProvider, duration } from "./voice.js";
 import { cleanBrand } from "./render.js";
+import { storySceneHtml, castOf, CARTOON_CSS } from "./cartoon.js";
 
 const run = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -48,12 +49,15 @@ export const FRAMES = {
   duo: () => [{ x: 70, y: 560, w: 460, h: 720, r: 30 }, { x: 550, y: 660, w: 460, h: 720, r: 30 }],
   photo: () => [{ x: 170, y: 580, w: 740, h: 760, r: 6 }],
   app: () => [{ x: 126, y: 650, w: 828, h: 470, r: 18 }],
+  // cartoon story framings: everything is drawn, no footage
+  stage: () => [], feed: () => [], panel: () => [],
 };
 // Which frames suit which scene kind (first = most typical).
 const FITS = {
   hook: ["full", "split", "window", "app"], frame: ["window", "phone", "circle", "photo", "duo", "app"], number: ["full", "split"],
   list: ["full", "split"], compare: ["split", "full"], quote: ["photo", "circle", "duo", "full"], cta: ["full", "circle", "phone"],
   search: ["full", "split"], app: ["app"], windows: ["full", "split"],
+  story: ["stage", "feed", "panel"],
 };
 
 const rnd = (key) => { let h = 2166136261; for (const ch of String(key)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) / 4294967296); };
@@ -69,11 +73,15 @@ export function design(m, { seed = m.title || "", recent = [] } = {}) {
   const theme = THEMES[m.theme] ? m.theme : pool[Math.floor(r() * pool.length)];
   const frames = [];
   for (const s of m.scenes) {
-    const opts = FITS[s.type] || ["full", "window"];
+    const opts = m.cartoon && s.type !== "story" ? ["stage"] : FITS[s.type] || ["full", "window"];
     const fresh = opts.filter((o) => !frames.includes(o));
     const from = fresh.length ? fresh : opts.filter((o) => o !== frames[frames.length - 1]);
     let pick = (from.length ? from : opts)[Math.floor(r() * (from.length ? from : opts).length)];
-    frames.push(s.frame && FRAMES[s.frame] ? s.frame : pick);
+    if (s.type === "story") {
+      const prev = frames[frames.length - 1];
+      pick = ["stage", "feed", "panel"].includes(prev) && r() < 0.65 ? prev : !frames.some((x) => x === "feed") && r() < 0.6 ? "feed" : pick;
+    }
+    frames.push(m.cartoon && s.type !== "story" ? "stage" : s.frame && FRAMES[s.frame] && (s.type === "story") === ["stage", "feed", "panel"].includes(s.frame) ? s.frame : pick);
   }
   const transition = TRANSITION_KINDS.includes(m.transition) ? m.transition : TRANSITION_KINDS[Math.floor(r() * TRANSITION_KINDS.length)];
   return { theme, frames, transition };
@@ -125,6 +133,10 @@ function chunks(words, max = 4) {
 }
 // how long a scene stays when there is no voice: enough to read it
 function readTime(s) {
+  if (s.type === "story") {
+    const line = String(s.line?.text || ""), said = String(s.say || "").split(/\s+/).filter(Boolean).length;
+    return Math.min(9, Math.max(3, line.length / 14 + 1.6, said * 0.34 + 1));
+  }
   const text = [s.say, ...(s.lines || []), s.title, s.chip, ...(s.items || []), s.label, s.sub, s.text].filter(Boolean).join(" ");
   const n = text.split(/\s+/).filter(Boolean).length;
   const base = { hook: 3.2, number: 4.2, list: 3.2 + (s.items?.length || 0) * 1.1, compare: 5.5, cta: 4.2, search: 4.6, app: 4.2, windows: 4.8 }[s.type] || 3.6;
@@ -285,9 +297,23 @@ function sceneHtml(s, frame, holes, th, b, i) {
 }
 
 export function motionPage(m, plan, th, b) {
-  const sc = plan.map((p, i) => `<section class="scene${p.frame === "full" ? " onfoot" : ""}" data-s="${p.s}" data-e="${p.e}">${sceneHtml(p.scene, p.frame, p.holes, th, b, i)}</section>`).join("");
+  const cast = castOf(m);
+  const story = (p, i) => {
+    const bg = p.frame === "panel" ? `<svg class="bgsvg" width="${W}" height="${H}"><defs><linearGradient id="g${i}" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="${th.bg[0]}"/><stop offset="1" stop-color="${th.bg[1]}"/></linearGradient><pattern id="d${i}" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3.2" fill="rgba(255,255,255,.55)"/></pattern><pattern id="e${i}" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="2.2" fill="rgba(30,30,60,.12)"/></pattern><filter id="b${i}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="70"/></filter></defs><rect width="${W}" height="${H}" fill="url(#g${i})"/>${decoSvg(th, i, "panel")}</svg>` : "";
+    return bg + storySceneHtml(p.scene, p.frame, cast, { dur: p.e - p.s, i, title: p.scene.title ? (p.scene.hl2 && p.scene.title.includes(p.scene.hl2) ? hl(p.scene.title, p.scene.hl).replace(esc(p.scene.hl2), `<em>${esc(p.scene.hl2)}</em>`) : hl(p.scene.title, p.scene.hl)) : "" });
+  };
+  // the ending of a cartoon story: the cast waves goodbye on the street, the ask on a card above
+  const ids = Object.keys(cast);
+  const toonEnd = (p, i) => {
+    const s = p.scene, last = [...plan].reverse().find((x) => x.scene.type === "story")?.scene;
+    const stage = { place: last?.place === "street" || !last ? "street" : last.place, chars: ids.slice(0, 2).map((id, k) => ({ id, pose: k ? "wave" : "hips", emotion: "happy" })) };
+    const card = `<div class="a toonend" data-in="0.25" data-fx="pop"><div>${hl(s.text || s.title || "", s.keyword)}</div>${s.keyword ? `<span class="a kw" data-in="0.7" data-fx="pop" data-pulse="1">💬 ${esc(s.keyword)}</span>` : ""}${s.sub ? `<small>${esc(s.sub)}</small>` : ""}<b>${esc(b.name)}</b></div>`;
+    return storySceneHtml(stage, "stage", cast, { dur: p.e - p.s, i }) + card;
+  };
+  const sc = plan.map((p, i) => `<section class="scene${p.frame === "full" ? " onfoot" : ""}${p.scene.type === "story" ? " toonscene" : ""}" data-s="${p.s}" data-e="${p.e}">${p.scene.type === "story" ? story(p, i) : p.frame === "stage" ? toonEnd(p, i) : sceneHtml(p.scene, p.frame, p.holes, th, b, i)}</section>`).join("");
   const capTop = (p) => {
     const h = p.holes[0];
+    if (!h) return 1560;
     if (p.frame === "full") return p.scene.type === "hook" || p.scene.type === "frame" || p.scene.type === "quote" ? 1330 : 1470;
     if (p.frame === "split") return 800;
     return h.y + h.h - 170;
@@ -347,6 +373,11 @@ ${th.brutal ? `.hole{box-shadow:0 0 0 8px #16161d,18px 20px 0 8px #16161d!import
 .cap span.on{color:#111;background:${th.hl2};text-shadow:none}
 #bar{position:absolute;left:0;top:0;height:10px;background:linear-gradient(90deg,${th.hl},${th.hl2});box-shadow:0 0 18px ${th.hl}}
 #flash{position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,${th.hl2}cc 50%,transparent 70%);opacity:0}
+${CARTOON_CSS}
+.toonscene .ftitle i{color:${th.hl}}
+.toonend{position:absolute;left:70px;right:70px;top:200px;background:#fff;border:8px solid #16161d;border-radius:40px;box-shadow:12px 14px 0 #16161d;padding:40px 44px;text-align:center;font:900 70px/1.2 NotoBn,Inter;color:#16161d;display:flex;flex-direction:column;align-items:center;gap:20px}
+.toonend .kw{position:relative;font:900 56px Inter,NotoBn;background:${th.hl};color:#16161d;padding:10px 34px;border-radius:50px;border:5px solid #16161d}
+.toonend small{font:800 40px NotoBn,Inter;color:#444}.toonend b{font:800 30px Inter;color:#777}
 .onfoot .big,.onfoot .title,.onfoot .sub,.onfoot .note{color:#fff;text-shadow:0 0 4px rgba(0,0,0,.6),0 6px 26px rgba(0,0,0,.6)}
 .appwin{position:absolute;border:2px solid ${th.line};border-radius:30px}
 .appbar{height:70px;display:flex;align-items:center;gap:12px;padding:0 26px}.appbar span{width:18px;height:18px;border-radius:50%;background:#ff5f57}.appbar span:nth-child(2){background:#febc2e}.appbar span:nth-child(3){background:#28c840}.appbar b{margin-left:16px;font:800 26px Inter;color:${th.soft}}
@@ -390,6 +421,11 @@ window.seek=(t)=>{
       const sh=el.querySelector('.shutter');if(sh)sh.style.transform='translateY('+(-105*ease((lt-0.1)/0.6))+'%)';
       el.querySelectorAll('.cnt').forEach(c=>{const to=+c.dataset.to,v=to*ease((lt-+el.dataset.in-0.2)/1.4);c.textContent=(+c.dataset.dec?v.toFixed(1):Math.round(v)).toLocaleString('en-US')});
     });
+    sc.querySelectorAll('[data-blink]').forEach(el=>{const ph=(lt+0.7)%3.3;el.style.transform=ph>3.15?'scaleY(0.12)':'none'});
+    sc.querySelectorAll('[data-talk]').forEach(el=>{const q=el.dataset.talk.split(',').map(Number);const on=lt>=q[0]&&lt<q[1]&&Math.floor(lt*9)%2===0;el.querySelectorAll('.mo').forEach(x=>x.style.opacity=on?1:0);el.querySelectorAll('.mc').forEach(x=>x.style.opacity=on?0:1)});
+    sc.querySelectorAll('[data-bob]').forEach((el,k)=>{el.style.transform='translateY('+(Math.round(Math.sin(lt*2.4+k*1.7)*2)*3)+'px)'});
+    sc.querySelectorAll('[data-swing]').forEach(el=>{el.style.transform='rotate('+Math.round(Math.sin(lt*8)*(+el.dataset.swing))+'deg)'});
+    sc.querySelectorAll('[data-zoom]').forEach(el=>{const q=Math.min(1,lt/Math.max(1,(+sc.dataset.e)-(+sc.dataset.s)));el.style.transformOrigin=Math.round(+el.dataset.zoom*100)+'% 75%';el.style.transform='scale('+(1+0.08*ease(q)).toFixed(3)+')'});
     sc.querySelectorAll('.typed').forEach(el=>{const tx=el.dataset.text,n=Math.max(0,Math.min(tx.length,Math.floor((lt-(+el.dataset.in))*(+el.dataset.cps))));el.textContent=tx.slice(0,n)+(n<tx.length&&n>0?'|':'')});
   });
   document.querySelectorAll('.cap').forEach(c=>{const on=t>=+c.dataset.s&&t<+c.dataset.e;c.style.display=on?'block':'none';if(!on)return;
@@ -451,7 +487,7 @@ export async function renderMotion(m, outFile, { brand, clips = [], usage = {}, 
     const p = { scene: s, frame, holes, s: Number(t.toFixed(3)), e: Number((t + d).toFixed(3)) };
     const words = audio[i]?.words?.length ? audio[i].words.map((w) => ({ w: w.w, s: p.s + w.s, e: p.s + w.e }))
       : s.say ? spread(s.say, p.s + 0.25, p.s + (audio[i] ? audio[i].seconds + 0.2 : d - 0.3)) : [];
-    p.caps = s.type === "cta" ? [] : chunks(words);
+    p.caps = s.type === "cta" || (s.type === "story" && s.line?.text) ? [] : chunks(words);
     t += d;
     return p;
   });

@@ -168,3 +168,38 @@ test("AI footage detection: scan the library, the writer's pick wins, text/water
   assert.equal(pickClips(clips, [3], { seed: "s", words: [["river"]] })[0].name, one.name, "clip with on-screen text comes later");
   assert.equal(pickClips(clips, [3], { seed: "s", wanted: [two.name] })[0].name, two.name, "the clip the writer chose wins");
 });
+
+test("cartoon stories: drawn characters, story scenes, the cartoon style reaches the writer", async () => {
+  const { characterSvg, castOf, stageHtml, PRESETS, POSES, EMOTIONS, OUTFITS, HAIRS } = await import("../src/cartoon.js");
+  for (const pose of POSES) for (const emotion of EMOTIONS) assert.match(characterSvg(PRESETS.rafi, { pose, emotion }), /^<svg class="toon"/);
+  for (const outfit of OUTFITS) for (const hair of HAIRS) assert.ok(characterSvg({ outfit, hair }).includes("</svg>"));
+  const talking = characterSvg(PRESETS.ma, { talk: [0.3, 2] });
+  assert.ok(talking.includes('data-talk="0.30,2.00"') && talking.includes('class="mo"'), "mouth moves while talking");
+  const cast = castOf({ cast: [{ id: "ma", preset: "ma" }, { id: "x", preset: "custom", name: "Mina", hair: "long", outfit: "dress" }], scenes: [{ chars: [{ id: "rafi" }] }] });
+  assert.deepEqual(Object.keys(cast), ["ma", "x", "rafi"]);
+  assert.equal(cast.ma.outfit, "sari");
+  const html = stageHtml({ place: "room", chars: [{ id: "ma", pose: "phone", emotion: "worried" }], line: { who: "ma", text: "এত টাকা পাঠাস কেন রে?" } }, cast);
+  assert.ok(html.includes('class="a bubble') && html.includes("data-zoom"), "speech bubble and camera");
+  const v = await writeMotion({ idea: "x", topic: "cartoon_story" });
+  assert.ok(v.cartoon && v.cast.length && v.scenes[0].type === "story" && v.scenes[0].frame === "feed");
+  // server: the cartoon type makes cartoon days, the writer is told so
+  const seen = [];
+  const app = createApp({ dataDir: path.join(dir, "srv3"), token: "owner-pass-123", qa: async () => ({ ok: true, issues: [], fixed: [] }),
+    motions: async (o) => { seen.push(o); return writeMotion(o); },
+    motionRender: async (v2, file) => { await fs.copyFile(await clip("toon.mp4", "testsrc2"), file); return { file, seconds: 10, theme: "pop", frames: ["feed"], used: [] }; } });
+  const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const r = await fetch(`${base}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "owner", password: "owner-pass-123" }) });
+    const ck = r.headers.get("set-cookie").split(";")[0];
+    const api = async (m, u, b) => { const x = await fetch(base + u, { method: m, headers: { cookie: ck, "content-type": "application/json" }, body: b ? JSON.stringify(b) : undefined }); return x.json(); };
+    const c = await api("POST", "/api/clients", { name: "Toon Co" });
+    const p = await api("POST", `/api/clients/${c.id}/plans`, { topics: ["cartoon_story", "life_hacks"], days: 2, start: "2030-01-01", style: "overlay", voice: "none" });
+    await app.whenIdle();
+    const pl = await api("GET", `/api/plans/${p.id}`);
+    assert.deepEqual(pl.items.map((x) => x.style), ["cartoon", "overlay"], "the cartoon type always uses the cartoon style");
+    await api("POST", `/api/plans/${p.id}/make`);
+    await app.whenIdle();
+    assert.ok(seen.some((o) => o.cartoon === true));
+    const done = await api("GET", `/api/plans/${p.id}`); assert.ok(done.items[0].file, JSON.stringify([done.status, done.error, done.items.map((x) => [x.state, x.error])]));
+  } finally { srv.close(); }
+});

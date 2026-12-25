@@ -49,6 +49,13 @@ Themes: midnight, neon, gold, paper, sunset, pop (cartoon stickers, dotted blobs
 Frames: full, split, window, phone, circle, duo, photo, app. Transitions: light streak, pixel blocks, colour wipe.
 Every video picks another theme, other frames, the least-used clips and unused parts of each clip (`motion-usage.json`).
 
+**Cartoon stories** (`src/cartoon.js`, style `cartoon`, type "Cartoon story"): characters drawn in code (8 ready recurring
+characters such as Rafi, Nusrat, Ma, Baba, Frau Müller, Herr Weber, or custom: skin, hair, sari/hijab/kurta/panjabi/suit…,
+glasses, beard), 7 poses, 8 emotions, 10 drawn places. They blink, breathe, wave, and their mouth moves while the line types
+into a speech bubble; emotion pops (❗💢💧😂❤️), narrator boxes, slow camera push to the speaker. Framings: *feed* (inside a
+phone newsfeed post under a big two-colour headline, like viral cartoon reels), *stage* (full screen), *panel* (comic panel).
+The AI writes the cast and the dialogue (`cast`, `story` scenes); the ending shows the cast waving under the comment card.
+
 **AI footage detection** (`describeClip`/`scanLibrary` in `src/broll.js`): 3 frames per clip → description, tags, what it is good
 for, people, on-screen text, watermark, quality, mood. The writer sees that list and names a clip per scene; `pickClips` prefers
 that clip, then matching words, and uses clips with text/watermark/low quality last.

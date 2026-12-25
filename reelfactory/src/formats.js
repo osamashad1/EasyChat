@@ -51,6 +51,7 @@ const MORE = [
   ["comedy", "Comedy skits", "story", "😂", "Stories & entertainment", "Funny relatable moments", "Short funny skits about student and expat life, family calls from home, flatmates, German bureaucracy. Kind humour, no insults."],
   ["pov", "POV videos", "story", "👀", "Stories & entertainment", "'POV: you just arrived…'", "POV-style relatable moments (POV: your first winter in Germany, POV: mom calls during class). Short, emotional or funny."],
   ["day_in_life", "Day in my life", "story", "☀️", "Stories & entertainment", "A day with my own footage", "A day in the life of a student/worker abroad, told in moments from morning to night, made with the creator's own footage."],
+  ["cartoon_story", "Cartoon story", "cartoon", "🧕", "Stories & entertainment", "Characters, dialogue, a twist", "A short cartoon story with drawn characters (family at home, students abroad, office, landlord, friends): a relatable situation, real dialogue, emotions, a twist or a warm ending, and a small lesson. Like viral Bangla cartoon reels. Original stories only."],
   ["myth_fact", "Myth vs fact", "tips", "❌", "Stories & entertainment", "What people get wrong", "Common myths and the true facts (about life abroad, money, health habits, tech). Each beat: the myth, then the fact."],
   ["quiz", "Quiz & challenge", "tips", "❓", "Stories & entertainment", "Guess the answer", "Quiz videos: a question, a short pause, then the answer. Viewers comment their guess. Facts must be true."],
   ["top_list", "Top 5 lists", "tips", "🏆", "Stories & entertainment", "Rankings people argue about", "Top 3/5 lists (cheapest cities, best free apps, places, foods). Clear ranking, one line why for each."],
@@ -69,7 +70,7 @@ const EMOJI = { life_hacks: ["💡", "Save money, time, stress"], germany_life: 
 for (const [k, t] of Object.entries(TOPICS)) Object.assign(t, { group: GROUP[k], e: EMOJI[k][0], short: EMOJI[k][1] });
 for (const [id, label, format, e, group, short, brief, review] of MORE) TOPICS[id] = { label, format, review: Boolean(review), brief, group, e, short };
 export const GROUPS = ["Abroad & Germany", "Money & career", "Tech & AI", "Learning", "Stories & entertainment", "Life", "For a business", "My own types"];
-export const FORMAT_NAMES = { tips: "Tips / list", steps: "Step by step", explainer: "Explainer (facts & rules)", story: "Story with characters", documentary: "Narrated documentary" };
+export const FORMAT_NAMES = { tips: "Tips / list", steps: "Step by step", explainer: "Explainer (facts & rules)", story: "Story with characters", documentary: "Narrated documentary", cartoon: "Cartoon story (drawn characters)" };
 
 // Types the owner writes themselves (kept in data/custom-topics.json, loaded by the server).
 export const CUSTOM = {};
@@ -147,7 +148,7 @@ export const DEMO_IDEAS = {
 // ---------------------------------------------------------------------------------------------
 // Info-reel style ("overlay"): headline that stays, rows that build up, captions word by word, "Comment X" ending.
 // Which layout suits which topic when the AI is free to choose.
-export const STYLES = { mix: "Mix all styles", motion: "Motion graphics + my footage", overlay: "Headline + list/table style", classic: "Animated cards style" };
+export const STYLES = { mix: "Mix all styles", motion: "Motion graphics + my footage", cartoon: "Cartoon story (characters)", overlay: "Headline + list/table style", classic: "Animated cards style" };
 export const LANGS = { bn: "বাংলা", en: "English", de: "Deutsch" };
 export const LAYOUT_HINT = {
   tips: "stack (label = 'Hack 1', one cell with the short result) or card",
@@ -254,4 +255,15 @@ export const MOTION_DEMOS = [
   { type: "windows", title: "3 free things on Sunday", hl: "free", items: ["Lake", "City events", "Cook-up"], say: "Sunday: the lake with friends, free city events, then cook together at home." },
   { type: "frame", tag: "Tip", sticker: "Saves €15", title: "Bring your own snacks", hl: "own snacks", say: "Bring your own snacks and drinks. It saves around fifteen euros a day." },
   { type: "cta", text: "Want my list of free spots? Comment", keyword: "FREE", sub: "I'll send it to you 📍" } ] },
+];
+
+// Demo cartoon stories (shown without an API key).
+export const CARTOON_DEMOS = [
+ { title: "মায়ের জমানো টাকা", lang: "bn", cast: [{ id: "ma", preset: "ma" }, { id: "rafi", preset: "rafi" }], scenes: [
+  { type: "story", frame: "feed", title: "আপনার নিউজফিডে নিশ্চয়ই চোখে পড়েছে", hl: "নিউজফিডে", hl2: "চোখে পড়েছে", place: "room", chars: [{ id: "ma", pose: "phone", emotion: "worried" }], line: { who: "ma", text: "এত টাকা পাঠাস কেন রে? আমার তো কিছু লাগে না!" }, say: "এত টাকা পাঠাস কেন রে? আমার তো কিছু লাগে না!" },
+  { type: "story", place: "flat", caption: "জার্মানি, রাত ১১টা", chars: [{ id: "rafi", pose: "phone", emotion: "happy" }], line: { who: "rafi", text: "মা, তুমি ভালো থাকলেই আমি ভালো থাকি।" }, say: "মা, তুমি ভালো থাকলেই আমি ভালো থাকি।" },
+  { type: "story", place: "station", caption: "এক বছর পর", chars: [{ id: "rafi", pose: "think", emotion: "sad" }], line: { who: "rafi", text: "টিকিটের টাকা নেই... এবার ঈদে বাড়ি যাওয়া হবে না।", kind: "think" }, say: "টিকিটের টাকা নেই। এবার ঈদে বাড়ি যাওয়া হবে না।" },
+  { type: "story", place: "room", chars: [{ id: "ma", pose: "wave", emotion: "happy" }], line: { who: "ma", text: "তোর পাঠানো সব টাকা জমিয়ে রেখেছি। টিকিট কেটে চলে আয়!", kind: "shout" }, say: "তোর পাঠানো সব টাকা জমিয়ে রেখেছি। টিকিট কেটে চলে আয়!" },
+  { type: "story", place: "street", chars: [{ id: "rafi", pose: "wave", emotion: "laugh" }, { id: "ma", pose: "hips", emotion: "love" }], line: { who: "ma", text: "দেখলি? মা সব জানে।" }, say: "দেখলি? মা সব জানে।" },
+  { type: "cta", text: "আপনার মা-ও কি এমন? কমেন্টে লিখুন", keyword: "", sub: "শেয়ার করুন মায়ের সাথে ❤️" } ] },
 ];

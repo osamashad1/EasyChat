@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="ReelDesk">
 <title>ReelDesk demo</title>
 <script src="/demo-data.js"></script>
+<script src="/demo-topics.js"></script>
 <script src="/demo-scripts.js"></script>
 <script src="/mock.js"></script>
 <style>
@@ -80,6 +81,11 @@ textarea{min-height:70px}
 .kind.on{border-color:var(--k);background:color-mix(in srgb,var(--k) 14%,var(--paper))}
 .kind.on::after{content:"✓";position:absolute;top:8px;right:10px;background:var(--k);color:#fff;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px}
 .kind small{font-weight:500;color:var(--mute);font-size:12px}
+.kgroup{margin:14px 0 6px;font:800 13px system-ui;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.ktools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.ktools input{flex:1;min-width:180px;margin:0}
+.kind.own{border-style:dashed;justify-content:center;align-items:center;text-align:center;color:#6d28d9}
+.kind .del{position:absolute;bottom:6px;right:8px;color:var(--mute);font-size:14px;cursor:pointer}
+.ownform{border:2px dashed var(--line);border-radius:16px;padding:14px;margin-top:10px;background:var(--paper)}
 .plats{display:flex;gap:8px;flex-wrap:wrap}
 .plat{border:2px solid var(--line);border-radius:30px;padding:8px 14px;cursor:pointer;background:var(--paper);color:var(--ink);font:600 14px system-ui;min-height:44px}
 .plat.on{border-color:var(--violet);background:var(--soft)}
@@ -101,7 +107,7 @@ textarea{min-height:70px}
 .s-idea{background:#7c7894}.s-writing,.s-making{background:var(--blue)}.s-needs_review{background:#d97706}.s-ready{background:var(--green)}.s-posted{background:var(--violet)}.s-failed{background:var(--red)}.s-skipped{background:#9ca3af}
 .kpill{display:inline-flex;gap:4px;align-items:center;font:700 12px system-ui;color:var(--k)}
 .review{background:#fef3c7;color:#78350f;border-radius:10px;padding:8px;font-size:13px}
-.styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.styles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .stl{border:2px solid var(--line);border-radius:16px;padding:10px;cursor:pointer;background:var(--paper);color:var(--ink);font:700 15px/1.25 system-ui;display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left}
 .stl small{font-weight:500;color:var(--muted)}.stl .e{font-size:22px}
 .stl.on{border-color:#7c3aed;box-shadow:0 0 0 3px #ede9fe;background:#faf5ff}
@@ -109,6 +115,8 @@ textarea{min-height:70px}
 .mock i{display:block;height:12px;background:#000;border:1px solid #fff3;border-radius:3px}.mock b{display:block;height:9px;width:70%;border-radius:3px;background:linear-gradient(90deg,#000 35%,#16a34a 35% 68%,#dc2626 68%)}
 .m-classic{align-items:center;justify-content:center;background:linear-gradient(160deg,#7c3aed,#db2777)}.m-classic i{width:70%;height:16px;background:#facc15;border:0}.m-classic b{width:50%;background:#fff}
 .m-mix{background:linear-gradient(90deg,#0f172a 50%,#7c3aed 50%)}
+.m-cartoon{align-items:center;justify-content:flex-end;background:linear-gradient(#f3dfb8 70%,#c8955a 70%)}.m-cartoon i{width:30px;height:30px;border-radius:50%;background:#d29a6c;border:3px solid #1d1a24}.m-cartoon b{width:40px;height:22px;background:#2f6bff;border-radius:8px 8px 0 0}.m-cartoon b+b,.m-cartoon b+b+b{display:none}
+.m-motion{align-items:center;justify-content:center;background:radial-gradient(circle at 30% 30%,#ff8a3d55,transparent 60%),linear-gradient(160deg,#070b1a,#2a0d55)}.m-motion i{width:56%;height:34px;border-radius:8px;background:linear-gradient(135deg,#7cf3ff,#c6ff3d);border:0}.m-motion b{width:60%;background:#ff8a3d}
 .spill{color:#475569}
 .dm{background:#fdf2f8;border:1px solid #fbcfe8;border-radius:10px;padding:8px;font-size:13px;color:#831843}.dmt{background:#fff;border-radius:8px;padding:6px;margin:4px 0;color:#111;word-break:break-word}.dmt[contenteditable=true]{outline:2px solid #db2777}
 .clipbox{background:#eff6ff;border:1px dashed #60a5fa;border-radius:10px;padding:10px;font-size:13px;display:flex;flex-direction:column;gap:6px}.clipbox textarea{min-height:70px}
@@ -420,7 +428,7 @@ function preview() {
 }
 
 // ---------- 2 autopilot ----------
-let pick = { kinds: new Set(["life_hacks", "germany_life", "tech_hacks", "story"]), plats: new Set(), style: "mix", lang: "bn", dm: true, aiVoice: "uk-f", keep: true };
+let pick = { kinds: new Set(["life_hacks", "germany_life", "tech_hacks", "story"]), plats: new Set(), style: "motion", lang: "bn", dm: true, aiVoice: "uk-f", keep: true };
 const voiceOpts = (sel) => Object.entries(st.enVoices || {}).map(([k, l]) => `<option value="${k}" ${sel === k ? "selected" : ""}>${esc(l)}</option>`).join("");
 let sampleAudio = null;
 function playSample(id, btn) {
@@ -430,15 +438,47 @@ function playSample(id, btn) {
   sampleAudio.onerror = () => { btn.textContent = old; alertIn(btn, st.demoSite ? "Voice samples play on your own server (with the Azure key)" : provider === "azure" || provider === "google" ? "Couldn't play the sample" : "Natural voices need AZURE_SPEECH_KEY on the server (see System check)"); };
   sampleAudio.play().catch(() => {});
 }
+// All kinds of video, in groups; the owner's own types last, then the "write your own" card.
+function kindsHtml(topics) {
+  const groups = st.groups || ["Other"];
+  const by = {};
+  for (const [k, t] of Object.entries(topics || {})) (by[t.group || "Other"] ||= []).push([k, t]);
+  const card = ([k, t]) => { const [e, col, sub] = KIND[k] || [t.e || "🎥", t.custom ? "#0d9488" : "#6d28d9", t.short || ""]; return `<button class="kind ${pick.kinds.has(k) ? "on" : ""}" data-kind="${k}" style="--k:${col}" title="${esc(t.brief || t.short || "")}"><span class="e">${esc(e)}</span>${esc(t.label.replace(/ \(.*\)/, ""))}<small>${esc(sub || t.short || "")}${t.review && !/checked/.test(sub || "") ? " · checked by you" : ""}</small>${t.custom ? `<span class="del" data-deltopic="${k}" title="Remove this type">🗑</span>` : ""}</button>`; };
+  return [...groups, ...Object.keys(by).filter((g) => !groups.includes(g))].map((g) => {
+    const list = by[g] || [];
+    if (g === "My own types") return `<div class="kgroup">✍️ My own types</div><div class="kinds">${list.map(card).join("")}<button class="kind own" type="button" data-ownnew><span class="e">✍️</span>Write your own type<small>describe any kind of video</small></button></div>`;
+    return list.length ? `<div class="kgroup">${esc(g)}</div><div class="kinds">${list.map(card).join("")}</div>` : "";
+  }).join("");
+}
+function wireKinds() {
+  $$("#kindlist [data-kind]").forEach((b) => (b.onclick = async (e) => {
+    const k = b.dataset.kind;
+    if (e.target.closest("[data-deltopic]")) {
+      if (!confirm("Remove this type? Days already planned keep their idea.")) return;
+      try { await api("DELETE", `/api/topics/${encodeURIComponent(k)}`); pick.kinds.delete(k); st = await api("GET", "/api/status"); $("#kindlist").innerHTML = kindsHtml(st.topics); wireKinds(); } catch (err) { alertIn(b, err.message); }
+      return;
+    }
+    pick.kinds.has(k) ? pick.kinds.delete(k) : pick.kinds.add(k); b.classList.toggle("on"); $("#k-count").textContent = `${pick.kinds.size} chosen`;
+  }));
+  const own = $("#kindlist [data-ownnew]"); if (own) own.onclick = () => { $("#ownform").hidden = false; $("#o-label").focus(); $("#ownform").scrollIntoView({ behavior: "smooth", block: "center" }); };
+}
 async function panePlan() {
   const conn = cur.connected || {};
   const topics = st.topics || {};
   $("#pane").innerHTML = `<div class="ph"><div><h2>📅 30-day autopilot</h2><div class="note">Plan → make → check → posts by itself. Click any day to open it.</div></div>${cur._hasPlan ? `<button class="btn ghost" id="toPlans">↓ My plans</button>` : ""}</div><details class="box" id="newplan" ${cur._hasPlan ? "" : "open"}><summary style="cursor:pointer;font-weight:800;font-size:17px">✨ New plan</summary>${howto("Pick the kinds of videos, choose when to post, then press <b>Plan my month</b>. The AI suggests one idea per day; you can change any idea. Then press <b>Make all videos</b>, check them, and switch on <b>Post automatically</b>. Want your own face in a video? Press <b>🎥 Use my clip</b> on any day (or <b>➕ Add my own video</b>).")}
-    <div class="box"><h3><span class="n">1</span>What kinds of videos?</h3><p class="note">Pick as many as you like: the month mixes them.</p>
-      <div class="kinds">${Object.entries(topics).map(([k, t]) => { const [e, col, s] = KIND[k] || ["🎥", "#6d28d9", ""]; return `<button class="kind ${pick.kinds.has(k) ? "on" : ""}" data-kind="${k}" style="--k:${col}"><span class="e">${e}</span>${esc(t.label.replace(/ \(.*\)/, ""))}<small>${esc(s)}</small></button>`; }).join("")}</div>
+    <div class="box"><h3><span class="n">1</span>What kinds of videos?</h3><p class="note">Pick as many as you like: the month mixes them. Missing something? Press <b>✍️ Write your own type</b> at the end.</p>
+      <div class="ktools"><input id="k-find" placeholder="🔎 Search: travel, AI, money, story, recipe…"><span class="note" id="k-count">${pick.kinds.size} chosen</span><button class="btn ghost small" type="button" id="k-clear">Clear</button></div>
+      <div id="kindlist">${kindsHtml(topics)}</div>
+      <div class="ownform" id="ownform" hidden><h3 style="margin-top:0">✍️ Write your own type of video</h3>
+        <div class="r2"><div><label for="o-label">Name</label><input id="o-label" maxlength="50" placeholder="Halal food in Germany"></div><div><label for="o-e">Emoji</label><input id="o-e" maxlength="4" placeholder="🍗"></div></div>
+        <label for="o-brief">What should these videos be about? (the AI follows this)</label><textarea id="o-brief" maxlength="800" placeholder="Where to buy halal meat and Bangladeshi spices in German cities, prices, how to check halal labels, easy dishes. Friendly, practical."></textarea>
+        <div class="r2"><div><label for="o-format">How the video is built</label><select id="o-format">${Object.entries(st.formats || {}).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select></div>
+        <div><label>&nbsp;</label><label class="toggle"><input type="checkbox" id="o-review"><i></i>Always let me check before posting</label></div></div>
+        <div class="bar"><button class="btn" type="button" id="o-save">💾 Save my type</button><button class="btn ghost" type="button" id="o-cancel">Cancel</button><span class="err" id="o-err"></span></div></div>
+      <label for="p-notes" style="margin-top:12px">✍️ Anything you want the AI to know for this month? (optional)</label><textarea id="p-notes" maxlength="800" placeholder="e.g. Show my life in Duisburg. Talk like a friend. Every Friday a funny one. Mention my free WhatsApp group.">${esc(pick.notes || "")}</textarea>
       ${topics.immigration ? `<p class="note" style="margin-top:8px">⚖️ Rules & law videos are researched on official government sites only, and are <b>never posted until a person approves them</b>.</p>` : ""}</div>
     <div class="box"><h3><span class="n">2</span>Which style?</h3><p class="note">Like the reels you sent: a headline that stays on top, rows and boxes that pop up one by one, words captioned as they're spoken, and "Comment KEYWORD 👇" at the end.</p>
-      <div class="styles">${[["overlay", "🧾", "Headline + list", "table, pills, captions"], ["classic", "🎴", "Animated cards", "big text, motion, scenes"], ["mix", "🔀", "Mix both", "alternates day by day"]].map(([k, e, l, d]) => `<button class="stl ${pick.style === k ? "on" : ""}" data-style-pick="${k}"><span class="mock m-${k}"><i></i><b></b><b></b><b></b></span><span class="e">${e}</span>${l}<small>${d}</small></button>`).join("")}</div>
+      <div class="styles">${[["motion", "✨", "Motion graphics", "your footage in frames, counters, glow"], ["overlay", "🧾", "Headline + list", "table, pills, captions"], ["classic", "🎴", "Animated cards", "big text, motion, scenes"], ["cartoon", "🧕", "Cartoon story", "drawn characters, dialogue, newsfeed"], ["mix", "🔀", "Mix all", "changes day by day"]].map(([k, e, l, d]) => `<button class="stl ${pick.style === k ? "on" : ""}" data-style-pick="${k}"><span class="mock m-${k}"><i></i><b></b><b></b><b></b></span><span class="e">${e}</span>${l}<small>${d}</small></button>`).join("")}</div>
       <label class="toggle" style="margin-top:10px"><input type="checkbox" id="p-dm" ${pick.dm ? "checked" : ""}><i></i>💬 When someone comments the keyword on Instagram, send them the promised link by private message</label></div>
     <div class="box"><h3><span class="n">3</span>When?</h3>
       <div class="r3"><div><label for="p-start">First day</label><input id="p-start" type="date" value="${new Date(Date.now() + 864e5).toISOString().slice(0, 10)}"></div>
@@ -458,7 +498,20 @@ async function panePlan() {
     <div class="bar"><button class="btn" id="planGo">✨ Plan my month</button><span class="err" id="pErr"></span></div></details>
     <div id="plans"></div>`;
   if ($("#toPlans")) $("#toPlans").onclick = () => $("#plans").scrollIntoView({ behavior: "smooth" });
-  $$("[data-kind]").forEach((b) => (b.onclick = () => { const k = b.dataset.kind; pick.kinds.has(k) ? pick.kinds.delete(k) : pick.kinds.add(k); b.classList.toggle("on"); }));
+  wireKinds();
+  $("#p-notes").oninput = () => (pick.notes = $("#p-notes").value);
+  $("#k-find").oninput = () => { const q = $("#k-find").value.trim().toLowerCase(); $$("#kindlist .kind[data-kind]").forEach((b) => (b.hidden = Boolean(q) && !b.textContent.toLowerCase().includes(q))); $$("#kindlist .kgroup").forEach((g) => { const list = g.nextElementSibling; g.hidden = Boolean(list) && ![...list.children].some((x) => !x.hidden); }); };
+  $("#k-clear").onclick = () => { pick.kinds.clear(); $$("#kindlist .kind.on").forEach((x) => x.classList.remove("on")); $("#k-count").textContent = "0 chosen"; };
+  $("#o-cancel").onclick = () => ($("#ownform").hidden = true);
+  $("#o-save").onclick = async () => {
+    $("#o-err").textContent = "";
+    try {
+      const t = await api("POST", "/api/topics", { label: $("#o-label").value, e: $("#o-e").value, brief: $("#o-brief").value, format: $("#o-format").value, review: $("#o-review").checked });
+      st = await api("GET", "/api/status"); pick.kinds.add(t.id);
+      $("#kindlist").innerHTML = kindsHtml(st.topics); wireKinds(); $("#ownform").hidden = true; $("#k-count").textContent = `${pick.kinds.size} chosen`;
+      ["#o-label", "#o-e", "#o-brief"].forEach((x) => ($(x).value = ""));
+    } catch (err) { $("#o-err").textContent = err.message; }
+  };
   $$("[data-style-pick]").forEach((b) => (b.onclick = () => { pick.style = b.dataset.stylePick; $$("[data-style-pick]").forEach((x) => x.classList.toggle("on", x === b)); }));
   $("#p-lang").onchange = () => (pick.lang = $("#p-lang").value);
   $("#p-dm").onchange = () => (pick.dm = $("#p-dm").checked);
@@ -469,7 +522,7 @@ async function panePlan() {
   $("#planGo").onclick = async () => {
     $("#pErr").textContent = "";
     if (!pick.kinds.size) { $("#pErr").textContent = "Pick at least one kind of video."; return; }
-    try { await api("POST", `/api/clients/${cur.id}/plans`, { topics: [...pick.kinds], days: Number($("#p-days").value), start: $("#p-start").value, time: $("#p-time").value, lang: $("#p-lang").value, voice: $("#p-voice").value, series: $("#p-series").value.trim(), background: $("#p-bg").value, platforms: [...pick.plats], auto: false, style: pick.style, dm: pick.dm, aiVoice: $("#p-aiv").value, continuous: pick.keep }); loadPlans(true); }
+    try { await api("POST", `/api/clients/${cur.id}/plans`, { topics: [...pick.kinds], days: Number($("#p-days").value), start: $("#p-start").value, time: $("#p-time").value, lang: $("#p-lang").value, voice: $("#p-voice").value, series: $("#p-series").value.trim(), background: $("#p-bg").value, platforms: [...pick.plats], auto: false, style: pick.style, dm: pick.dm, aiVoice: $("#p-aiv").value, continuous: pick.keep, notes: $("#p-notes").value.trim() }); loadPlans(true); }
     catch (e) { $("#pErr").textContent = e.message; }
   };
   loadPlans();
@@ -506,7 +559,7 @@ async function loadPlans(scroll) {
 }
 function dayCard(pl, it) {
   const [e, col] = KIND[it.topic] || ["🎥", "#6d28d9"];
-  const style = it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 List" : "🎴 Cards";
+  const style = it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 List" : it.style === "motion" ? "✨ Motion" : it.style === "cartoon" ? "🧕 Cartoon" : "🎴 Cards";
   const posted = Object.values(it.posts || {}).filter((r) => r.status === "posted").length;
   return `<div class="day" data-n="${it.n}" data-openday tabindex="0" style="--k:${col}" title="Open day ${it.n + 1}">
     <div class="d"><span>Day ${it.n + 1} · ${esc(it.date.slice(5))} ${esc(it.time)}</span><span class="pill s-${esc(it.state)}">${STATE[it.state] || esc(it.state)}</span></div>
@@ -546,14 +599,17 @@ async function renderDay() {
       </div>
       <div>
         <div class="sec"><h3>${e} <span data-title style="flex:1">${esc(it.video?.title || it.title)}</span></h3>
-          <div class="note">${esc(st.topics?.[it.topic]?.label || it.topic)} · ${it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 Headline + list" : "🎴 Animated cards"}${it.angle ? " · " + esc(it.angle) : ""}</div>
+          <div class="note">${esc(st.topics?.[it.topic]?.label || it.topic)} · ${it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 Headline + list" : it.style === "motion" ? "✨ Motion graphics" : it.style === "cartoon" ? "🧕 Cartoon story" : "🎴 Animated cards"}${it.angle ? " · " + esc(it.angle) : ""}</div>
           ${it.sources?.length ? `<div class="note" style="margin-top:4px">📁 Uses your files: ${it.sources.map(esc).join(", ")}</div>` : ""}
           ${it.error ? `<div class="err">${esc(it.error)}</div>` : ""}
           <div class="bar">${canEdit ? `<button class="btn ghost small" data-edit>✏️ Change idea</button>` : ""}
-            ${canEdit && !it.clip && !vocab ? `<button class="btn ghost small" data-restyle="${it.style === "overlay" ? "classic" : "overlay"}">🔁 ${it.style === "overlay" ? "Use animated cards" : "Use headline + list"}</button>` : ""}
+            ${canEdit && !it.clip && !vocab ? [["motion", "✨ Motion graphics"], ["cartoon", "🧕 Cartoon story"], ["overlay", "🧾 Headline + list"], ["classic", "🎴 Animated cards"]].filter(([k]) => k !== it.style).map(([k, l]) => `<button class="btn ghost small" data-restyle="${k}">🔁 ${l}</button>`).join("") : ""}
             ${canEdit ? `<button class="btn ghost small" data-clip>🎥 Use my own clip instead</button>` : ""}</div></div>
         ${it.state === "needs_review" ? `<div class="sec review"><b>${it.video?.has_numbers ? "🔢" : "⚖️"} Check before posting${it.video?.has_numbers ? " (money/tax/law numbers)" : ""}:</b> ${esc(it.video?.review_note || "Check every rule and number.")}${(it.video?.sources || []).map((x) => `<br>🔗 <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || x.url)}</a>`).join("")}</div>` : ""}
         ${it.qa ? `<div class="sec qa ${it.qa.ok ? "good" : ""}">${it.qa.ok ? `✅ Quality check passed (${esc(it.qa.seconds)} s, vertical, sound)` : `⚠️ <b>Quality check:</b> ${it.qa.issues.map(esc).join("; ")}`}${it.qa.fixed?.length ? ` · <span>🛠 ${it.qa.fixed.map(esc).join("; ")}</span>` : ""}</div>` : ""}
+        ${it.clip || vocab || !canEdit ? "" : `<div class="sec"><h3>✍️ Write the words myself</h3><p class="note">Type or paste what the video should say. The AI keeps your words, splits them into scenes and builds the graphics around them.</p>
+          <textarea data-mytext maxlength="4000" placeholder="জার্মানিতে প্রথম মাসে আমি তিনটা ভুল করেছিলাম…">${esc(it.myText || "")}</textarea>
+          <div class="bar"><button class="btn ghost small" data-mytextgo>💾 Use my words</button>${it.myText ? `<span class="ok">✓ Uses your words</span>` : ""}</div></div>`}
         ${it.clip ? "" : `<div class="sec" id="vosec"><h3>🎙 My voiceover</h3>
           ${!script.length ? `<p class="note">Read the script out yourself instead of the AI voice. First let the AI write it:</p><div class="bar"><button class="btn" data-script ${busy ? "disabled" : ""}>📝 Show the script</button></div>`
           : `<p class="note">Read it in one go, calmly, phone close to your mouth. Small pauses between parts are fine. ReelDesk cuts your recording into the scenes, times the text and captions to your voice and makes the video again.${it.voice ? "" : " Keys: <span class='kbd'>R</span> start/stop."}</p>
@@ -650,7 +706,12 @@ function paneWords() {
 function paneFootage() {
   $("#pane").innerHTML = `<div class="ph"><h2>🎞️ Footage library</h2></div>${howto("<b>Footage.</b> Upload your own videos and photos (your city, classroom, characters). AI tags each one and uses the best match in every scene. Without footage, ReelDesk uses free stock footage or animated colours.")}
     <div class="box"><div class="r2"><div><label for="l-file">Videos or pictures (several at once)</label><input id="l-file" type="file" multiple accept="video/*,image/png,image/jpeg,image/webp"></div><div><label for="l-tag">Extra tag words (optional)</label><input id="l-tag" placeholder="berlin street"></div></div>
-    <div class="bar"><button class="btn" id="l-up">⬆ Upload</button><span class="note" id="l-st"></span></div></div><div id="lib" style="margin-top:12px"></div>`;
+    <div class="bar"><button class="btn" id="l-up">⬆ Upload</button><span class="note" id="l-st"></span></div></div>
+    <div class="box"><h3>🔍 AI footage detection</h3><p class="note">The AI looks at 3 moments of every clip and photo: place, objects, people, mood, quality, and whether it has burned-in text or a watermark. The script writer then picks the clip that fits each scene's topic. New uploads and Drive files are scanned by themselves.</p>
+      <div class="bar"><button class="btn" id="l-scan">🔍 Scan clips not checked yet</button><button class="btn ghost" id="l-scanall">Scan all again</button><span class="note" id="l-scanst"></span></div></div>
+    <div id="lib" style="margin-top:12px"></div>`;
+  const scan = async (all) => { try { await api("POST", `/api/clients/${cur.id}/broll/scan${all ? "?all=1" : ""}`); scanWatch(); } catch (e) { $("#l-scanst").textContent = e.message; } };
+  $("#l-scan").onclick = () => scan(false); $("#l-scanall").onclick = () => scan(true);
   $("#l-up").onclick = async () => {
     const files = [...($("#l-file").files || [])]; if (!files.length) return;
     $("#l-up").disabled = true; let ok = 0;
@@ -668,10 +729,17 @@ function paneFootage() {
   };
   loadLib();
 }
+async function scanWatch() {
+  const s = await api("GET", `/api/clients/${cur.id}/broll/scan`).catch(() => null);
+  if (!s || !$("#l-scanst")) return;
+  $("#l-scanst").textContent = s.state === "running" ? `Looking at clip ${Math.min(s.done + 1, s.total)} of ${s.total}…` : s.state === "done" ? `✓ Checked ${s.scanned} clips${s.failed ? `, ${s.failed} failed` : ""}` : s.state === "failed" ? s.error : "";
+  if (s.state === "running") setTimeout(scanWatch, 2500); else if (s.state === "done") loadLib();
+}
 async function loadLib() {
   const lib = await api("GET", `/api/clients/${cur.id}/broll`);
-  $("#lib").innerHTML = lib.length ? `<b>${lib.length} clips</b>` + lib.map((x) => `<div class="row"><span class="pill" style="background:${x.source === "upload" ? "#ea580c" : "#2563eb"}">${esc(x.source.toUpperCase())}</span><span style="flex:1">${esc(x.description || x.tag)}<br><span class="note">${esc(x.tag)}${x.credit ? ` · by ${esc(x.credit)}` : ""}</span></span><button class="btn ghost small" data-dl="${esc(x.name)}">Remove</button></div>`).join("") : `<p class="note">No footage yet.</p>`;
+  $("#lib").innerHTML = lib.length ? `<b>${lib.length} clips</b>` + lib.map((x) => `<div class="row"><span class="pill" style="background:${x.source === "upload" ? "#ea580c" : "#2563eb"}">${esc(x.source.toUpperCase())}</span><span style="flex:1">${esc(x.description || x.tag)}<br><span class="note">${esc(x.tag)}${x.credit ? ` · by ${esc(x.credit)}` : ""}</span>${x.ai ? `<br><span class="note">🔍 ${x.ai.good_for?.length ? "good for " + esc(x.ai.good_for.join(", ")) + " · " : ""}${"★".repeat(x.ai.quality)}${x.ai.people ? " · 👥 people" : ""}${x.ai.has_text ? " · ⚠️ text on screen" : ""}${x.ai.watermark ? " · ⚠️ watermark" : ""}</span>` : `<br><span class="note">🔍 not checked by AI yet</span>`}</span><button class="btn ghost small" data-dl="${esc(x.name)}">Remove</button></div>`).join("") : `<p class="note">No footage yet.</p>`;
   $$("#lib [data-dl]").forEach((b) => (b.onclick = async () => { await api("DELETE", `/api/clients/${cur.id}/broll/${encodeURIComponent(b.dataset.dl)}`); loadLib(); }));
+  if ($("#l-scanst") && !$("#l-scanst").textContent) scanWatch();
 }
 
 // ---------- 5 connect ----------
@@ -813,6 +881,7 @@ document.addEventListener("click", async (e) => {
       if (b.dataset.on) { editing = false; await api("PUT", `/api/plans/${pid}/items/${n}`, { dm: { text: tx.textContent.trim() } }); return loadPlans(); }
       editing = true; b.dataset.on = "1"; b.textContent = "💾 Save message"; tx.contentEditable = "true"; tx.focus(); return;
     }
+    if (t.closest("[data-mytextgo]")) { editing = false; await api("PUT", `/api/plans/${pid}/items/${n}`, { myText: $("#dbody [data-mytext]").value }); return loadPlans(); }
     if (t.closest("[data-skip]")) { await api("PUT", `/api/plans/${pid}/items/${n}`, { skip: t.closest("[data-skip]").dataset.skip === "1" }); return loadPlans(); }
     if (t.closest("[data-edit]")) {
       const b = t.closest("[data-edit]"), ti = $("#dbody [data-title]");

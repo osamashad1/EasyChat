@@ -265,5 +265,5 @@ export const CARTOON_DEMOS = [
   { type: "story", place: "station", caption: "এক বছর পর", chars: [{ id: "rafi", pose: "think", emotion: "sad" }], line: { who: "rafi", text: "টিকিটের টাকা নেই... এবার ঈদে বাড়ি যাওয়া হবে না।", kind: "think" }, say: "টিকিটের টাকা নেই। এবার ঈদে বাড়ি যাওয়া হবে না।" },
   { type: "story", place: "room", chars: [{ id: "ma", pose: "wave", emotion: "happy" }], line: { who: "ma", text: "তোর পাঠানো সব টাকা জমিয়ে রেখেছি। টিকিট কেটে চলে আয়!", kind: "shout" }, say: "তোর পাঠানো সব টাকা জমিয়ে রেখেছি। টিকিট কেটে চলে আয়!" },
   { type: "story", place: "street", chars: [{ id: "rafi", pose: "wave", emotion: "laugh" }, { id: "ma", pose: "hips", emotion: "love" }], line: { who: "ma", text: "দেখলি? মা সব জানে।" }, say: "দেখলি? মা সব জানে।" },
-  { type: "cta", text: "আপনার মা-ও কি এমন? কমেন্টে লিখুন", keyword: "", sub: "শেয়ার করুন মায়ের সাথে ❤️" } ] },
+  { type: "cta", text: "আপনার মা-ও কি এমন? কমেন্টে লিখুন", keyword: "", sub: "শেয়ার করুন মায়ের সাথে ❤️", say: "আপনার মা-ও কি এমন? কমেন্টে লিখুন, আর ভিডিওটা মাকে পাঠিয়ে দিন।" } ] },
 ];

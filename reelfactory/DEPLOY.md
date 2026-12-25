@@ -45,7 +45,8 @@ bash deploy/setup.sh
 It installs Docker, adds extra memory, asks you for:
 - the web address (press Enter to use the free `203-0-113-5.sslip.io` address, or type your own domain);
 - the **owner password** (10+ characters);
-- your API keys (Anthropic; optional Pexels, Pixabay, Azure). You can skip keys now; the app then runs in demo mode.
+- your API keys (Anthropic, ElevenLabs, Pexels). You can skip them all: after the first login, paste them in the app under
+  **Settings → 🔑 Keys & voices** (from a phone too). They are saved on the server only and never shown again.
 
 …then builds and starts everything. At the end it prints the address.
 
@@ -117,7 +118,9 @@ without it only the top folder's public page is read. Scanned PDFs (pictures of 
 Open a day → **🎙 My voiceover** → **📝 Show the script** → **● Record** (read it in one go) or **⬆ Upload a sound file**.
 ReelDesk cleans the sound, finds where each scene starts, times the text boxes and captions to your voice and makes the video again.
 **🤖 Use the AI voice again** undoes it. English AI voice: choose per plan, or per day (the day is made again, no new AI writing).
-Natural voices need `AZURE_SPEECH_KEY` (or `GOOGLE_TTS_KEY`); without them a robotic test voice is used.
+Natural voices need an **ElevenLabs** key (best: Bangla, German, English, your own cloned voice, a voice per cartoon
+character; the Starter plan, about $5 a month, covers roughly 50 reels) or `AZURE_SPEECH_KEY` / `GOOGLE_TTS_KEY`.
+Without any of them a robotic test voice is used. The System check shows how many ElevenLabs characters are left.
 
 ### Quality check, Telegram, results, system check
 

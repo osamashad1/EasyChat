@@ -4,7 +4,13 @@ import Anthropic from "@anthropic-ai/sdk";
 import { packOf } from "./packs.js";
 
 const MODEL = () => process.env.REEL_MODEL || "claude-opus-5-5";
-let client = null;
+let client = null, clientKey = null;
+// One client per key: a key changed on the Keys page is used from the next video on, no restart.
+function aiClient() {
+  const k = process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE || "";
+  if (!client || k !== clientKey) { client = new Anthropic(); clientKey = k; }
+  return client;
+}
 
 export function demoMode() {
   if (process.env.REEL_DEMO === "1") return true;
@@ -57,7 +63,7 @@ export async function writeCards({ pack = "de", words = [], topic = "", count = 
     const n = Math.max(1, words.length || count);
     return Array.from({ length: n }, (_, i) => ({ ...p.demo[i % p.demo.length] }));
   }
-  client ??= new Anthropic();
+  client = aiClient();
   const ask = words.length
     ? `Make one card for each of these, in this order: ${words.map((w) => JSON.stringify(w)).join(", ")}.`
     : `Choose ${count} different useful words or phrases about this topic and make one card each: ${JSON.stringify(topic || "everyday life")}.${avoid.length ? ` Do not repeat any of these: ${avoid.slice(-200).join(", ")}.` : ""}`;
@@ -134,7 +140,7 @@ async function researchOfficial(idea, fetchClient) {
 export async function writeVideo({ topic = "life_hacks", idea = "", lang = "bn", series = "", sources = "" } = {}) {
   const t = topicOf(topic);
   if (demoMode()) return { ...JSON.parse(JSON.stringify(DEMO_VIDEOS[topic] || DEMO_VIDEOS.life_hacks)), topic, lang };
-  client ??= new Anthropic();
+  client = aiClient();
   const notes = t.review ? await researchOfficial(idea, client) : "";
   const today = new Date().toISOString().slice(0, 10);
   const msg = await client.beta.messages.create({
@@ -174,7 +180,7 @@ export async function planMonth({ topics = ["life_hacks"], count = 30, avoid = [
       return { topic, title: pool[Math.floor(i / list.length) % pool.length], angle: "Demo idea" };
     });
   }
-  client ??= new Anthropic();
+  client = aiClient();
   const msg = await client.beta.messages.create({
     model: MODEL(), max_tokens: 32000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
     output_config: { effort: "medium", format: { type: "json_schema", schema: PLAN } },
@@ -241,7 +247,7 @@ function finishOverlay(v, { topic, lang, t }) {
 export async function writeOverlay({ topic = "life_hacks", idea = "", lang = "bn", series = "", sources = "" } = {}) {
   const t = topicOf(topic);
   if (demoMode()) return finishOverlay(JSON.parse(JSON.stringify(OVERLAY_DEMOS[topic] || OVERLAY_DEMOS.life_hacks)), { topic, lang: "en", t });
-  client ??= new Anthropic();
+  client = aiClient();
   const notes = t.review ? await researchOfficial(idea, client) : "";
   const today = new Date().toISOString().slice(0, 10);
   const msg = await client.beta.messages.create({
@@ -290,7 +296,7 @@ export async function editTalk({ words = [], seconds = 30, lang = "bn", topic = 
       columns: [], rows, hook_say: "", cta_keyword: kw, cta_say: "", dm_text: kw ? "Thanks for your comment! Here is the link: (add it in ReelDesk)" : "", question: "", disclaimer: "", has_numbers: false, broll: "", caption: text.slice(0, 300), hashtags: [], sources: [], review_note: "" };
     return { ...finishOverlay(v, { topic, lang, t }), talk: true };
   }
-  client ??= new Anthropic();
+  client = aiClient();
   const timed = words.map((w) => `${w.s.toFixed(1)} ${w.w}`).join("\n").slice(0, 30000);
   const msg = await client.beta.messages.create({
     model: MODEL(), max_tokens: 16000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
@@ -387,7 +393,7 @@ export async function writeMotion({ topic = "life_hacks", idea = "", lang = "bn"
     const d = JSON.parse(JSON.stringify(MOTION_DEMOS[k])); delete d.theme;
     return finishMotion({ ...d, title: idea ? String(idea).split(".")[0] : d.title, caption: d.title, hashtags: ["germany", "students"], has_numbers: false, review_note: "", dm_text: "", sources: [] }, { topic, lang: d.lang });
   }
-  client ??= new Anthropic();
+  client = aiClient();
   const notes = t.review ? await researchOfficial(idea, client) : "";
   const today = new Date().toISOString().slice(0, 10);
   const msg = await client.beta.messages.create({

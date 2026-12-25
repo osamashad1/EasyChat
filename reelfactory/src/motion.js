@@ -11,7 +11,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { sceneAudio, voiceProvider, duration } from "./voice.js";
+import { sceneAudio, voiceProvider, duration, characterVoice } from "./voice.js";
 import { cleanBrand } from "./render.js";
 import { storySceneHtml, castOf, CARTOON_CSS } from "./cartoon.js";
 
@@ -458,7 +458,18 @@ async function whoosh(dir) {
 }
 
 // The words spoken in each scene: [[lang, text]]
-export function motionNarration(m) { return m.scenes.map((s) => (s.say ? [[m.lang || "bn", s.say]] : [])); }
+// Spoken lines per scene: [lang, text, voice?]. In cartoon stories each character speaks in their own voice
+// (ElevenLabs / Azure): the narrator voice the user chose speaks everything else.
+export function motionNarration(m, provider = voiceProvider()) {
+  const lang = m.lang || "bn", cast = m.scenes.some((s) => s.type === "story") ? castOf(m) : {};
+  return m.scenes.map((s) => {
+    if (!s.say) return [];
+    const who = s.type === "story" && s.line?.who ? String(s.line.who).toLowerCase() : "";
+    const ch = who && cast[who] ? { id: who, ...cast[who] } : null;
+    const v = ch ? characterVoice(provider, ch, lang) : "";
+    return [v ? [lang, s.say, v] : [lang, s.say]];
+  });
+}
 
 /**
  * Render a motion-graphics reel.

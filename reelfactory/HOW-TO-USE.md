@@ -22,7 +22,8 @@ Log in → pick your brand on the left → the menu shows every part.
      every video), 🧕 *Cartoon story* (drawn characters talking in speech bubbles, inside a newsfeed phone or comic
      panels: the AI writes the characters and the dialogue), 🧾 *Headline + list*, 🎴 *Animated cards*, or 🔀 *Mix all*.
      Tip: tick the type **🧕 Cartoon story** to get cartoon days whatever style you choose.
-   - language, English AI voice, time, platforms, *Keep going* → **Plan my month**.
+   - language, AI voice (with ElevenLabs: any voice in any language, including **your own cloned voice**; cartoon
+     characters get their own voices automatically), time, platforms, *Keep going* → **Plan my month**.
 2. Click any day to open it. Change the idea if you like, or **✍️ Write the words myself**: type what the video should say,
    the AI keeps your words and builds the scenes and graphics around them.
 3. Want your own voice on a day? In the day: **📝 Show the script → ● Record** (or upload a sound file). Done: the video is made with your voice.
@@ -36,3 +37,13 @@ Log in → pick your brand on the left → the menu shows every part.
 
 ## Keyboard (laptop)
 In an open day: **← →** previous/next day · **A** approve · **R** start/stop recording · **Esc** close.
+
+## Keys & voices (owner)
+
+**Settings → 🔑 Keys & voices**: paste your service keys there, from a laptop or phone. Only Anthropic is required.
+- **ElevenLabs** (elevenlabs.io → Settings → API keys) gives the most natural voices. To use **your own voice**: on
+  elevenlabs.io open Voices → Add a new voice → Instant voice clone, upload 1–2 minutes of you talking clearly. It then
+  appears first in every voice picker in ReelDesk, and can speak Bangla, German and English.
+- Keys are stored on your server only; the page shows just the last 4 characters. *Remove* goes back to the server's `.env` value.
+- The **System check** shows whether each key works and how many ElevenLabs characters are left this month
+  (one reel uses about 400–700).

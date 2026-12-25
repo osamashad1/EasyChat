@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import Anthropic from "@anthropic-ai/sdk";
 import { demoMode } from "./content.js";
-import { voiceProvider } from "./voice.js";
+import { voiceProvider, elevenQuota } from "./voice.js";
 import { transcribeProvider } from "./transcribe.js";
 import { GRAPH, ok } from "./publish.js";
 import { telegramReady, checkBot } from "./notify.js";
@@ -42,8 +42,17 @@ export async function systemCheck({ dataDir, client = null, publicUrl = "", fetc
   });
   await add(async () => {
     const v = voiceProvider();
-    if (v === "none") return row("voice", "AI voice", "off", "No voice", "Add AZURE_SPEECH_KEY + AZURE_SPEECH_REGION for natural Bangla/German/English voices");
-    if (v === "espeak") return row("voice", "AI voice", "warn", "Robotic test voice (espeak)", "Add AZURE_SPEECH_KEY + AZURE_SPEECH_REGION for natural voices");
+    if (v === "none") return row("voice", "AI voice", "off", "No voice", "Add an ElevenLabs key on Settings → Keys for natural Bangla/German/English voices");
+    if (v === "espeak") return row("voice", "AI voice", "warn", "Robotic test voice (espeak)", "Add an ElevenLabs key on Settings → Keys for natural voices");
+    if (v === "elevenlabs") {
+      if (!live) return row("voice", "AI voice", "ok", "ElevenLabs");
+      try {
+        const q = await elevenQuota({ fetchImpl });
+        const left = q.limit ? q.limit - q.used : 0;
+        return left < 2000 ? row("voice", "AI voice", "warn", `ElevenLabs ${q.tier}: only ${left} characters left this month`, "One reel needs about 400–700 characters. Top up or upgrade at elevenlabs.io")
+          : row("voice", "AI voice", "ok", `ElevenLabs ${q.tier}: ${left.toLocaleString("en")} characters left (≈ ${Math.floor(left / 600)} reels)`);
+      } catch (e) { return row("voice", "AI voice", "fail", `ElevenLabs: ${short(e)}`, "Check the ElevenLabs key on Settings → Keys"); }
+    }
     if (v === "azure" && live) {
       const r = await fetchImpl(`https://${process.env.AZURE_SPEECH_REGION}.api.cognitive.microsoft.com/sts/v1.0/issueToken`, { method: "POST", headers: { "Ocp-Apim-Subscription-Key": process.env.AZURE_SPEECH_KEY, "content-length": "0" } });
       return r.ok ? row("voice", "AI voice", "ok", "Azure key works") : row("voice", "AI voice", "fail", `Azure answered ${r.status}`, "Check AZURE_SPEECH_KEY and AZURE_SPEECH_REGION (e.g. westeurope)");

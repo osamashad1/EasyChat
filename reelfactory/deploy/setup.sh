@@ -19,16 +19,17 @@ if [ ! -f .env ]; then
   DEF="${IP//./-}.sslip.io"
   read -rp "Web address (your domain, or press Enter for $DEF): " DOMAIN; DOMAIN=${DOMAIN:-$DEF}
   while true; do read -rsp "Owner password (10+ characters): " PASS; echo; [ ${#PASS} -ge 10 ] && break; echo "Too short."; done
-  read -rp "Anthropic API key (Enter = demo mode with sample words): " AKEY
-  read -rp "Pexels API key (optional, Enter to skip): " PKEY
-  read -rp "Pixabay API key (optional, Enter to skip): " XKEY
-  read -rp "Azure Speech key (optional, Enter to skip): " ZKEY
-  ZREG=""; [ -n "$ZKEY" ] && read -rp "Azure Speech region (e.g. westeurope): " ZREG
+  echo "API keys: press Enter to skip any of them. You can paste them later in the app: Settings -> Keys & voices."
+  read -rp "Anthropic API key (the AI writer): " AKEY
+  read -rp "ElevenLabs API key (natural voices, your own voice): " EKEY
+  read -rp "Pexels API key (free stock footage): " PKEY
+  PKEY=${PKEY:-}; XKEY=""; ZKEY=""; ZREG=""
   umask 077
   cat > .env <<ENV
 DOMAIN=$DOMAIN
 ADMIN_TOKEN=$PASS
 ANTHROPIC_API_KEY=$AKEY
+ELEVENLABS_API_KEY=$EKEY
 PEXELS_API_KEY=$PKEY
 PIXABAY_API_KEY=$XKEY
 AZURE_SPEECH_KEY=$ZKEY
@@ -43,4 +44,4 @@ echo "== 4/4 Build and start (first time takes 5-10 minutes)"
 docker compose up -d --build
 echo
 echo "Done. Open https://$DOMAIN on any phone or computer and log in as: owner"
-echo "Then add family members under Account."
+echo "Then: Settings -> Keys & voices (paste any keys you skipped), and add family members under Account."

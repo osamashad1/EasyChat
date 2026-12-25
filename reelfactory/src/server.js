@@ -19,7 +19,8 @@ import { syncDrive, loadKnowledge, saveKnowledge, relevant as driveRelevant, ove
 import { TOPICS, topicOf, isTopic, allTopics, CUSTOM, makeCustom, GROUPS, FORMAT_NAMES, STYLES, LANGS, hasNumbers } from "./formats.js";
 import { PLATFORMS, connected, mergeSocial, publishTo } from "./publish.js";
 import { renderReel, renderOverlay, cleanBrand, overlayNarration, videoNarration } from "./render.js";
-import { narration, voiceProvider, duration, EN_VOICES, enVoice, speak } from "./voice.js";
+import { narration, voiceProvider, duration, EN_VOICES, enVoice, speak, isElVoice, elevenVoices, elevenQuota } from "./voice.js";
+import { createKeys } from "./keys.js";
 import { sceneTexts, splitVoice, cleanVoice, removeFiles } from "./voiceover.js";
 import { pickSceneFootage, listLibrary, addToLibrary, scanLibrary, removeFromLibrary, creditsFor, onlineSources, libraryDir } from "./broll.js";
 import os from "node:os";
@@ -41,6 +42,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   app.use(express.json({ limit: "3mb" }));
   app.use(express.static(path.join(here, "../public")));
   const auth = createAuth(dataDir, { ownerPassword: token });
+  const keys = createKeys(dataDir);
+  app.ready = keys.load().catch((e) => console.error("keys:", e.message));
   const COOKIE = "rd_session";
   const clientsFile = path.join(dataDir, "clients.json");
   const batchDir = (b) => path.join(dataDir, "batches", b);
@@ -551,7 +554,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     if (/^\d{2}:\d{2}$/.test(b.time || "")) it.time = b.time;
     if (["overlay", "classic", "motion", "cartoon"].includes(b.style)) { if (it.style !== b.style && !it.clip) { drop(); if (it.state !== "idea") { it.state = "idea"; delete it.video; } } it.style = b.style; }
     // another English AI voice for this day: made again from the same script (no new writing)
-    if (b.aiVoice !== undefined && EN_VOICES[b.aiVoice] && b.aiVoice !== it.aiVoice) { it.aiVoice = b.aiVoice; if (it.file && it.draft && !it.voice && !["writing", "making"].includes(it.state)) { it.state = "making"; var remake = true; } }
+    if (b.aiVoice !== undefined && (EN_VOICES[b.aiVoice] || isElVoice(b.aiVoice)) && b.aiVoice !== it.aiVoice) { it.aiVoice = b.aiVoice; if (it.file && it.draft && !it.voice && !["writing", "making"].includes(it.state)) { it.state = "making"; var remake = true; } }
     if (b.clipText !== undefined) it.clipText = String(b.clipText).slice(0, 5000);
     // the owner writes the words themselves: the AI keeps them and builds the scenes around them
     if (b.myText !== undefined && String(b.myText).trim() !== (it.myText || "")) { it.myText = String(b.myText).trim().slice(0, 4000); drop(); if (it.state !== "idea" && !it.clip) { it.state = "idea"; delete it.video; } }
@@ -793,11 +796,26 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const f = path.join(planDir(req.params.id), req.params.name);
     return existsSync(f) ? res.sendFile(f) : res.status(404).end();
   });
-  // Hear an English AI voice before choosing it.
+  // Hear an AI voice before choosing it (English presets, or any ElevenLabs voice in the plan's language).
+  const SAMPLE = { en: "Hi! This is how your videos will sound. Comment GERMANY and I'll send you the full guide.", bn: "হ্যালো! আপনার ভিডিওগুলো এমন শোনাবে। কমেন্টে GERMANY লিখুন, পুরো গাইড পাঠিয়ে দেবো।", de: "Hallo! So klingen deine Videos. Schreib GERMANY in die Kommentare und ich schicke dir den Guide." };
   app.get("/api/voices/:id/sample", async (req, res) => {
-    if (!EN_VOICES[req.params.id]) return res.status(404).end();
-    try { const s = await speak("Hi! This is how your videos will sound. Comment GERMANY and I'll send you the full guide.", "en", { voiceId: req.params.id }); if (!s) return res.status(400).json({ error: "No AI voice: add AZURE_SPEECH_KEY" }); res.type("audio/wav").sendFile(s.file); }
+    const vid = req.params.id;
+    if (!EN_VOICES[vid] && !isElVoice(vid)) return res.status(404).end();
+    const lang = (isElVoice(vid) || voiceProvider() === "elevenlabs") && SAMPLE[req.query.lang] ? req.query.lang : "en";
+    try { const s = await speak(SAMPLE[lang], lang, { voiceId: vid }); if (!s) return res.status(400).json({ error: "No AI voice yet: add an ElevenLabs or Azure key on Settings → Keys" }); res.type("audio/wav").sendFile(s.file); }
     catch (e) { res.status(400).json({ error: e.message }); }
+  });
+  // The voices in the owner's ElevenLabs account (their own clones first)
+  app.get("/api/voices/eleven", async (req, res) => {
+    if (!process.env.ELEVENLABS_API_KEY) return res.json({ voices: [], ready: false });
+    try { res.json({ voices: await elevenVoices(), ready: true }); } catch (e) { res.status(400).json({ error: e.message }); }
+  });
+
+  // Service keys pasted in the app (owner only). Values never come back, only whether set and the last 4 characters.
+  app.get("/api/keys", ownerOnly, async (req, res) => res.json({ keys: await keys.list() }));
+  app.put("/api/keys", ownerOnly, async (req, res) => {
+    try { await keys.save(req.body?.values || {}); res.json({ keys: await keys.list(), voiceProvider: voiceProvider(), demo: demoMode() }); }
+    catch (e) { res.status(e.status || 500).json({ error: e.message }); }
   });
 
   // Make one day again from its saved script (new voiceover or other AI voice). No new writing, no AI cost.
@@ -1087,6 +1105,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     try { const m = JSON.parse(await fs.readFile(f, "utf8")); if (m.status === "running" || m.status === "queued") { m.status = m.voice === "own" && m.items?.length ? "script" : "failed"; m.error = m.status === "failed" ? "Server restarted: make the batch again" : null; m.progress = "Stopped by restart"; await fs.writeFile(f, JSON.stringify(m, null, 1)); } } catch {}
   }
   const app = createApp({ dataDir });
+  await app.ready;
   await app.resume();
   setInterval(() => app.tick().catch((e) => console.error("posting:", e.message)), 60_000);
   app.listen(port, "0.0.0.0", () => console.log(`ReelDesk on port ${port}${demoMode() ? " (DEMO: sample words, no AI)" : ""}`));

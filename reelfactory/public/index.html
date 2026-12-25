@@ -222,7 +222,7 @@ textarea{min-height:70px}
 <header class="top"><div class="in"><div class="logo"><span>▶</span>ReelDesk</div><div id="who" class="who" hidden></div></div>
   <div class="tag">Make a month of videos in one go: life hacks, Germany tips, rules explained, tech hacks, mini documentaries, stories, word reels. AI writes, ReelDesk edits, and it posts every day for you.</div></header>
 <main>
-  <div id="demo" class="banner" hidden>DEMO mode: no AI key yet, so sample content is used. Set ANTHROPIC_API_KEY on the server for real AI.</div>
+  <div id="demo" class="banner" hidden>No AI key yet, so sample content is used. The owner pastes the Anthropic key in Settings → 🔑 Keys & voices.</div>
   <div id="login" class="card" hidden style="max-width:460px;margin:0 auto">
     <h2>👋 Welcome back</h2><p class="sub">Log in to make and schedule your videos.</p>
     <form id="loginForm"><label for="lu">Username</label><input id="lu" autocomplete="username" autocapitalize="none" required>
@@ -273,6 +273,7 @@ async function boot() {
   $("#accBtn").onclick = (e) => { e.preventDefault(); showAccount(); };
   try {
     st = await api("GET", "/api/status"); packs = st.packs; provider = st.voiceProvider; online = st.online || {};
+    loadElVoices();
     $("#demo").hidden = !st.demo; $("#login").hidden = true; $("#app").hidden = false;
     await loadClients();
     if (!cur && clients.length) { cur = clients[0]; loadClients(); showClient(); } else if (!clients.length) newClient();
@@ -298,16 +299,17 @@ const NAV = [
   ["brand", "🎨", "Brand look", "#7c3aed"],
   ["connect", "🔌", "Accounts & alerts", "#2563eb"],
   ["health", "🩺", "System check", "#0891b2"],
+  ["keys", "🔑", "Keys & voices", "#b45309"],
 ];
 let badges = {};
 function showClient() {
   clearTimeout(timer); closeDay(true);
-  if (!cur.id) tab = "brand";
-  $("#nav").innerHTML = NAV.map(([k, e, l, c]) => k === "--" ? `<div class="navh">${e}</div>` : `<button class="nav ${tab === k ? "on" : ""}" data-tab="${k}" style="--c:${c}" ${!cur.id && k !== "brand" ? "disabled" : ""}><span class="i">${e}</span><span class="lb">${l}</span>${badges[k] ? `<span class="badge ${badges[k][1] || ""}">${esc(badges[k][0])}</span>` : ""}</button>`).join("");
+  if (!cur.id && tab !== "keys") tab = "brand";
+  $("#nav").innerHTML = NAV.map(([k, e, l, c]) => k === "--" ? `<div class="navh">${e}</div>` : `<button class="nav ${tab === k ? "on" : ""}" data-tab="${k}" style="--c:${c}" ${!cur.id && k !== "brand" && k !== "keys" ? "disabled" : ""} ${k === "keys" && me?.role !== "owner" ? "hidden" : ""}><span class="i">${e}</span><span class="lb">${l}</span>${badges[k] ? `<span class="badge ${badges[k][1] || ""}">${esc(badges[k][0])}</span>` : ""}</button>`).join("");
   $$("#nav [data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; showClient(); window.scrollTo(0, 0); }));
   const on = $("#nav .nav.on"), nv = $("#nav"); if (on && nv.scrollWidth > nv.clientWidth) nv.scrollLeft = on.offsetLeft - nv.clientWidth / 2 + on.offsetWidth / 2;
   $("#main").innerHTML = `<div id="pane"></div>`;
-  ({ home: paneHome, brand: paneBrand, plan: panePlan, drive: paneDrive, words: paneWords, footage: paneFootage, connect: paneConnect, health: paneHealth })[tab]();
+  ({ home: paneHome, brand: paneBrand, plan: panePlan, drive: paneDrive, words: paneWords, footage: paneFootage, connect: paneConnect, health: paneHealth, keys: paneKeys })[tab]();
   if (cur.id) refreshBadges();
 }
 async function refreshBadges() {
@@ -363,6 +365,38 @@ async function paneHealth(fresh) {
   const icon = { ok: "✓", warn: "!", off: "–", fail: "✕" };
   $("#hl").innerHTML = `<p style="margin:0 0 6px"><b>${h.state === "ok" ? "✅ Everything works." : h.state === "warn" ? "🟡 Works, with some parts still off." : "🔴 Something needs fixing."}</b> <span class="note">checked ${esc(ago(h.at))}</span></p>`
     + h.checks.map((c) => `<div class="chk"><span class="ic ${esc(c.state)}">${icon[c.state] || "?"}</span><div><b>${esc(c.label)}</b> <span class="note">· ${esc(c.detail)}</span>${c.fix ? `<div class="fix">→ ${esc(c.fix)}</div>` : ""}</div></div>`).join("");
+}
+
+// ---------- keys & voices (owner) ----------
+async function paneKeys() {
+  const r = await api("GET", "/api/keys").catch((e) => ({ error: e.message }));
+  if (tab !== "keys") return;
+  if (r.error) { $("#pane").innerHTML = `<div class="err">${esc(r.error)}</div>`; return; }
+  const G = { ai: "🤖 AI writer", voice: "🗣 Voices", footage: "🎞️ Footage & Drive", alerts: "🔔 Alerts" };
+  const row = (k) => `<div class="chk"><span class="ic ${k.set ? "ok" : k.need ? "fail" : "off"}">${k.set ? "✓" : k.need ? "!" : "–"}</span><div>
+      <b>${esc(k.label)}</b> ${k.set ? `<span class="note">· set ${k.from === "app" ? "here" : "on the server"} (${esc(k.tail)})</span>` : `<span class="note">· not set</span>`}
+      <div class="recbar" style="margin-top:6px"><input type="password" autocomplete="off" data-key="${esc(k.key)}" placeholder="${k.set ? "Paste a new value to replace it" : "Paste it here"}" style="flex:1">
+      ${k.from === "app" ? `<button class="btn ghost small" data-keydel="${esc(k.key)}">Remove</button>` : ""}${k.url ? `<a class="btn ghost small" href="${esc(k.url)}" target="_blank" rel="noopener">Get one ↗</a>` : ""}</div></div></div>`;
+  $("#pane").innerHTML = `<div class="ph"><div><h2>🔑 Keys & voices</h2><div class="note">Paste your service keys here. They are saved on your server only, used at once, and never shown again.</div></div></div>
+    ${howto(`<b>What you need.</b> Only the <b>Anthropic</b> key is required (the AI writer). For the most natural voices add <b>ElevenLabs</b>: Bangla, German and English, a different voice for every cartoon character, and <b>your own voice</b>: clone it once at elevenlabs.io (Voices → Add voice → Instant clone, 1–2 minutes of you talking), and it appears in the voice picker of every plan.`)}
+    ${Object.entries(G).map(([g, h]) => `<div class="sec"><h3>${h}</h3>${r.keys.filter((k) => k.group === g).map(row).join("")}</div>`).join("")}
+    <div class="bar"><button class="btn" id="kSave">💾 Save keys</button><span id="kMsg" class="note"></span></div>
+    <div class="sec" id="elv" hidden></div>`;
+  const save = async (values, btn) => {
+    try { const x = await api("PUT", "/api/keys", { values }); provider = x.voiceProvider; st.voiceProvider = x.voiceProvider; st.demo = x.demo; if ($("#demo")) $("#demo").hidden = !x.demo; await loadElVoices(); paneKeys(); }
+    catch (e) { alertIn(btn, e.message); }
+  };
+  $("#kSave").onclick = (e) => { const v = {}; $$("[data-key]").forEach((i) => { if (i.value.trim()) v[i.dataset.key] = i.value.trim(); }); if (!Object.keys(v).length) return alertIn(e.currentTarget, "Paste a key first"); save(v, e.currentTarget); };
+  $$("[data-keydel]").forEach((b) => (b.onclick = () => save({ [b.dataset.keydel]: "" }, b)));
+  if (provider === "elevenlabs") {
+    const v = await api("GET", "/api/voices/eleven").catch((e) => ({ error: e.message }));
+    if (tab !== "keys") return;
+    $("#elv").hidden = false;
+    $("#elv").innerHTML = v.error ? `<h3>🎙 ElevenLabs voices</h3><div class="err">${esc(v.error)}</div>`
+      : `<h3>🎙 Your ElevenLabs voices (${v.voices.length})</h3><p class="note">Pick one as the narrator in the 30-day autopilot (step 3) or per day. Your cloned voices are first. Cartoon characters get matching voices automatically (Ma an older woman, Rafi a young man…).</p>
+        ${v.voices.slice(0, 40).map((x) => `<div class="recbar" style="margin:6px 0"><b style="min-width:150px">${x.own ? "🎙 " : ""}${esc(x.name)}</b><span class="note" style="flex:1">${esc(x.about)}</span><button class="btn ghost small" data-elhear="${esc(x.id)}">▶ Bangla</button><button class="btn ghost small" data-elhear="${esc(x.id)}" data-lang="en">▶ English</button></div>`).join("")}`;
+    $$("[data-elhear]").forEach((b) => (b.onclick = () => playSample(b.dataset.elhear, b, b.dataset.lang || "bn")));
+  }
 }
 
 // ---------- Google Drive ----------
@@ -425,13 +459,22 @@ function preview() {
 
 // ---------- 2 autopilot ----------
 let pick = { kinds: new Set(["life_hacks", "germany_life", "tech_hacks", "story"]), plats: new Set(), style: "motion", lang: "bn", dm: true, aiVoice: "uk-f", keep: true };
-const voiceOpts = (sel) => Object.entries(st.enVoices || {}).map(([k, l]) => `<option value="${k}" ${sel === k ? "selected" : ""}>${esc(l)}</option>`).join("");
+let elVoices = [];
+async function loadElVoices() { elVoices = []; if (provider !== "elevenlabs") return; try { elVoices = (await api("GET", "/api/voices/eleven")).voices || []; } catch { /* shown on the Keys page */ } }
+const voiceOpts = (sel, lang = "en") => {
+  const opt = (k, l) => `<option value="${esc(k)}" ${sel === k ? "selected" : ""}>${esc(l)}</option>`;
+  const en = lang === "en" ? `<optgroup label="${provider === "elevenlabs" ? "Ready voices (English)" : "English AI voices"}">${Object.entries(st.enVoices || {}).map(([k, l]) => opt(k, l)).join("")}</optgroup>` : `<option value="uk-f" ${!sel || !sel.startsWith("el:") ? "selected" : ""}>Default ${esc((st.langs || {})[lang] || lang)} voice</option>`;
+  const own = elVoices.filter((v) => v.own), lib = elVoices.filter((v) => !v.own);
+  return en + (own.length ? `<optgroup label="🎙 My voices (ElevenLabs)">${own.map((v) => opt(v.id, `${v.name}${v.about ? " · " + v.about : ""}`)).join("")}</optgroup>` : "")
+    + (lib.length ? `<optgroup label="ElevenLabs voices">${lib.map((v) => opt(v.id, `${v.name}${v.about ? " · " + v.about : ""}`)).join("")}</optgroup>` : "");
+};
 let sampleAudio = null;
-function playSample(id, btn) {
+function playSample(id, btn, lang = "en") {
   sampleAudio?.pause();
-  sampleAudio = new Audio(`/api/voices/${encodeURIComponent(id)}/sample`);
+  if (!id) return alertIn(btn, "Pick a voice first");
+  sampleAudio = new Audio(`/api/voices/${encodeURIComponent(id)}/sample?lang=${encodeURIComponent(lang)}`);
   const old = btn.textContent; btn.textContent = "⏳"; sampleAudio.oncanplay = () => (btn.textContent = "🔊"); sampleAudio.onended = () => (btn.textContent = old);
-  sampleAudio.onerror = () => { btn.textContent = old; alertIn(btn, st.demoSite ? "Voice samples play on your own server (with the Azure key)" : provider === "azure" || provider === "google" ? "Couldn't play the sample" : "Natural voices need AZURE_SPEECH_KEY on the server (see System check)"); };
+  sampleAudio.onerror = () => { btn.textContent = old; alertIn(btn, st.demoSite ? "Voice samples play on your own server" : ["azure", "google", "elevenlabs"].includes(provider) ? "Couldn't play the sample (see System check)" : "Natural voices need a voice key: Settings → 🔑 Keys & voices"); };
   sampleAudio.play().catch(() => {});
 }
 // All kinds of video, in groups; the owner's own types last, then the "write your own" card.
@@ -483,7 +526,7 @@ async function panePlan() {
       <div class="r3"><div><label for="p-lang">Language</label><select id="p-lang">${Object.entries(st.langs || { bn: "বাংলা", en: "English", de: "Deutsch" }).map(([k, l]) => `<option value="${k}" ${pick.lang === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
       <div><label for="p-voice">Voice</label><select id="p-voice"><option value="ai" ${provider === "none" ? "disabled" : ""}>AI voice${provider === "espeak" ? " (test voice)" : ""}</option><option value="none" ${provider === "none" ? "selected" : ""}>No voice (music & text)</option></select></div>
       <div><label for="p-series">Series name (optional)</label><input id="p-series" placeholder="30 দিনে জার্মানি"></div></div>
-      <div class="r3"><div><label for="p-aiv">English AI voice</label><div class="recbar"><select id="p-aiv" style="flex:1">${voiceOpts(pick.aiVoice)}</select><button class="btn ghost small" type="button" id="p-hear" title="Hear this voice">▶</button></div></div>
+      <div class="r3"><div><label for="p-aiv" id="p-aivl">${provider === "elevenlabs" ? "AI voice (narrator)" : "English AI voice"}</label><div class="recbar"><select id="p-aiv" style="flex:1">${voiceOpts(pick.aiVoice, provider === "elevenlabs" ? pick.lang : "en")}</select><button class="btn ghost small" type="button" id="p-hear" title="Hear this voice">▶</button></div></div>
       <div style="grid-column:span 2"><label>&nbsp;</label><p class="note" style="margin:0">Used for English lines (other languages keep their own natural voice). Want your <b>own voice</b>? After planning, open any day → <b>🎙 My voiceover</b>: read the script, ReelDesk times everything to it.</p></div></div>
       <label for="p-bg">Background footage</label><select id="p-bg"><option value="auto">Auto: my footage → matching free stock footage → animated</option><option value="library">Only my footage</option><option value="stock">Only free stock footage</option><option value="animated">Animated brand colours</option></select></div>
     <div class="box"><h3><span class="n">4</span>Where to post?</h3>
@@ -513,7 +556,8 @@ async function panePlan() {
   $("#p-dm").onchange = () => (pick.dm = $("#p-dm").checked);
   $("#p-keep").onchange = () => (pick.keep = $("#p-keep").checked);
   $("#p-aiv").onchange = () => (pick.aiVoice = $("#p-aiv").value);
-  $("#p-hear").onclick = (e) => playSample($("#p-aiv").value, e.currentTarget);
+  $("#p-hear").onclick = (e) => playSample($("#p-aiv").value, e.currentTarget, provider === "elevenlabs" ? $("#p-lang").value : "en");
+  $("#p-lang").addEventListener("change", () => { pick.lang = $("#p-lang").value; if (provider === "elevenlabs") $("#p-aiv").innerHTML = voiceOpts(pick.aiVoice, pick.lang); });
   $$("[data-plat]").forEach((b) => (b.onclick = () => { const k = b.dataset.plat; pick.plats.has(k) ? pick.plats.delete(k) : pick.plats.add(k); b.classList.toggle("on"); }));
   $("#planGo").onclick = async () => {
     $("#pErr").textContent = "";
@@ -615,7 +659,7 @@ async function renderDay() {
             <div class="recbar" style="margin-top:8px"><label class="btn ghost small" style="cursor:pointer">⬆ Upload a sound file<input type="file" accept="audio/*,video/*" data-vfile hidden></label>${it.voice ? `<button class="btn ghost small" data-vdel>🤖 Use the AI voice again</button>` : ""}${it.draft !== undefined || script.length ? `<button class="btn ghost small" data-script-again title="New wording from the AI">↻ New script</button>` : ""}</div>
             ${st.stt === "typed" ? `<p class="note">Captions use the script text. For captions that follow exactly what you say, turn on speech-to-text (System check).</p>` : ""}`}
         </div>`}
-        ${en && !it.clip && !it.voice ? `<div class="sec"><h3>🤖 AI voice for this day</h3><div class="recbar"><select data-aiv style="flex:1">${voiceOpts(it.aiVoice || pl.aiVoice)}</select><button class="btn ghost small" data-hear>▶ Hear</button></div><p class="note">Changing it makes this video again with the new voice (same script, no AI cost).</p></div>` : ""}
+        ${(en || provider === "elevenlabs") && !it.clip && !it.voice ? `<div class="sec"><h3>🤖 AI voice for this day</h3><div class="recbar"><select data-aiv data-lang="${en ? "en" : esc(pl.lang)}" style="flex:1">${voiceOpts(it.aiVoice || pl.aiVoice, en ? "en" : pl.lang)}</select><button class="btn ghost small" data-hear>▶ Hear</button></div><p class="note">Changing it makes this video again with the new voice (same script, no AI cost).</p></div>` : ""}
         ${it.dm?.keyword ? `<div class="sec dm"><b>💬 Comment “${esc(it.dm.keyword)}”</b> → private message${it.dm.off ? " <i>(off)</i>" : ""}:<div class="dmt" data-dmtext>${esc(it.dm.text || "(write the message, e.g. your link)")}</div>
           <div class="note">${(it.dm.log || []).filter((x) => x.ok).length} sent${it.dm.checked ? ` · checked ${esc(ago(it.dm.checked))}` : ""}${it.dm.error ? ` · <span class="err">${esc(it.dm.error)}</span>` : ""}</div>
           <div class="bar"><button class="btn ghost small" data-dm>✏️ Edit message</button><button class="btn ghost small" data-dmoff="${it.dm.off ? 0 : 1}">${it.dm.off ? "Turn on" : "Turn off"}</button></div></div>` : ""}
@@ -849,7 +893,7 @@ document.addEventListener("click", async (e) => {
     if (t.closest("[data-vdel]")) { await api("DELETE", `/api/plans/${pid}/items/${n}/voice`); return loadPlans(); }
     if (t.closest("[data-script]")) { t.closest("[data-script]").disabled = true; await api("POST", `/api/plans/${pid}/items/${n}/script`, {}); return loadPlans(); }
     if (t.closest("[data-script-again]")) { const b = t.closest("[data-script-again]"); if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Click again: new wording" + (day.querySelector("audio") ? " (your recording no longer fits)" : ""); return; } await api("POST", `/api/plans/${pid}/items/${n}/script`, { again: true }); return loadPlans(); }
-    if (t.closest("[data-hear]")) return playSample(day.querySelector("[data-aiv]").value, t.closest("[data-hear]"));
+    if (t.closest("[data-hear]")) return playSample(day.querySelector("[data-aiv]").value, t.closest("[data-hear]"), day.querySelector("[data-aiv]").dataset.lang || "en");
     if (t.closest("[data-approve]")) { await api("POST", `/api/plans/${pid}/items/${n}/approve`); if (dayOpen && pl_next(pid, Number(n))) return; return loadPlans(); }
     if (t.closest("[data-openday]") && !t.closest("button,a,input,video,textarea,label")) return openDay(pid, Number(n));
     if (t.closest("[data-make]")) { t.closest("[data-make]").disabled = true; await api("POST", `/api/plans/${pid}/make`); return loadPlans(); }

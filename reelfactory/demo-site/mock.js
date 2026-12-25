@@ -172,6 +172,12 @@
     }
     if ((r = m(/^\/api\/topics\/([^/]+)$/)) && method === "DELETE") { if (S.custom) delete S.custom[r[1]]; save(); return json({ ok: true }); }
     if ((r = m(/^\/api\/clients\/([^/]+)\/broll\/scan$/))) return method === "POST" ? json({ error: "Demo: on your own server the AI looks at every clip (needs the Anthropic key)" }, 400) : json({ state: "idle" });
+    if (p === "/api/keys") {
+      if (method !== "GET") return json({ error: "Demo: keys are pasted on your own ReelDesk server (Settings → Keys & voices there)" }, 400);
+      const K = [["ANTHROPIC_API_KEY", "Anthropic (Claude) – AI writer, footage detection", "ai", 1], ["ELEVENLABS_API_KEY", "ElevenLabs – most natural voices, your own cloned voice", "voice"], ["ELEVENLABS_VOICE", "ElevenLabs default voice ID (optional, e.g. your clone)", "voice"], ["AZURE_SPEECH_KEY", "Azure Speech key – Bangla neural voices, speech-to-text", "voice"], ["PEXELS_API_KEY", "Pexels – free stock footage", "footage"], ["GOOGLE_API_KEY", "Google API key – read big Google Drive folders", "footage"], ["TELEGRAM_BOT_TOKEN", "Telegram bot token – alerts for all brands", "alerts"]];
+      return json({ keys: K.map(([key, label, group, need]) => ({ key, label, group, need: !!need, set: false, from: "", tail: "", url: "" })) });
+    }
+    if (p === "/api/voices/eleven") return json({ voices: [], ready: false });
     if (p === "/api/me") return json(pub(user));
     if (p === "/api/me/password") {
       const pw = body_().password || "";

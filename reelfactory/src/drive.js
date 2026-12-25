@@ -86,15 +86,31 @@ export async function listPublicPage(folderId, { fetchImpl = fetch } = {}) {
   return out;
 }
 
+export function confirmUrl(html) {
+  const form = String(html).match(/<form[^>]*id="download-form"[^>]*action="([^"]+)"[^>]*>([\s\S]*?)<\/form>/);
+  if (!form) return "";
+  const q = new URLSearchParams();
+  for (const m of form[2].matchAll(/<input[^>]*type="hidden"[^>]*name="([^"]+)"[^>]*value="([^"]*)"/g)) q.set(m[1], m[2].replace(/&amp;/g, "&"));
+  return q.get("id") ? `${form[1].replace(/&amp;/g, "&")}?${q}` : "";
+}
+
 async function download(f, dest, { apiKey = process.env.GOOGLE_API_KEY, fetchImpl = fetch, maxMb } = {}) {
   const url = GDOC[f.mimeType]
     ? `${API}/files/${f.id}/export?${new URLSearchParams({ mimeType: GDOC[f.mimeType][0], key: apiKey || "" })}`
     : apiKey ? `${API}/files/${f.id}?${new URLSearchParams({ alt: "media", key: apiKey, supportsAllDrives: "true" })}`
       : `https://drive.google.com/uc?export=download&confirm=t&id=${encodeURIComponent(f.id)}`;
-  const r = await fetchImpl(url);
+  let r = await fetchImpl(url);
   if (!r.ok) throw new Error(`download failed (${r.status})`);
-  const type = r.headers?.get?.("content-type") || "";
-  if (!apiKey && type.startsWith("text/html") && !TEXTISH.test(f.name)) throw new Error("Google asked for a confirmation: add GOOGLE_API_KEY to read big files");
+  let type = r.headers?.get?.("content-type") || "";
+  if (!apiKey && type.startsWith("text/html") && !TEXTISH.test(f.name)) {
+    // Big files: Google shows a "can't scan this file for viruses" page with a "Download anyway" form. Follow it.
+    const next = confirmUrl(await r.text());
+    if (!next) throw new Error("Google didn't give the file: is the folder shared as 'Anyone with the link'?");
+    r = await fetchImpl(next);
+    if (!r.ok) throw new Error(`download failed (${r.status})`);
+    type = r.headers?.get?.("content-type") || "";
+    if (type.startsWith("text/html")) throw new Error("Google limited downloads of this file for today (too many downloads): it is tried again later");
+  }
   const buf = Buffer.from(await r.arrayBuffer());
   if (buf.length > maxMb * 1e6) throw new Error(`too big (${Math.round(buf.length / 1e6)} MB, limit ${maxMb} MB)`);
   await fs.writeFile(dest, buf);

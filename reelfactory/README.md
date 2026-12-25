@@ -42,6 +42,20 @@ Code: `src/formats.js` (types), `writeVideo`/`planMonth` in `src/content.js`, `v
 → `editTalk` (AI places headline and callouts at the moments they're said) → rendered over the clip with its own sound.
 **Comment → DM**: `src/dm.js` sends one Instagram private reply per keyword comment. **Numbers check**: `hasNumbers` in `src/formats.js`.
 
+**Motion-graphics style** (default, `src/motion.js` + `writeMotion` in `src/content.js`): one HTML timeline per video rendered
+frame by frame (Playwright) over the brand's own footage (ffmpeg). Scene kinds: hook, frame, number (counter), list, compare,
+quote, search (glass search bar, typing, cursor click), app (editor window with timeline bars), windows (3 glass browser windows), cta.
+Themes: midnight, neon, gold, paper, sunset, pop (cartoon stickers, dotted blobs), aurora, diagonal (purple + lime labels).
+Frames: full, split, window, phone, circle, duo, photo, app. Transitions: light streak, pixel blocks, colour wipe.
+Every video picks another theme, other frames, the least-used clips and unused parts of each clip (`motion-usage.json`).
+
+**AI footage detection** (`describeClip`/`scanLibrary` in `src/broll.js`): 3 frames per clip → description, tags, what it is good
+for, people, on-screen text, watermark, quality, mood. The writer sees that list and names a clip per scene; `pickClips` prefers
+that clip, then matching words, and uses clips with text/watermark/low quality last.
+
+**40+ video types** in groups (`TOPICS`/`GROUPS` in `src/formats.js`) plus the owner's own types (`/api/topics`, saved in
+`data/custom-topics.json`), plan notes, and per-day own words (`myText`).
+
 ## The full harness
 
 - **Laptop and phone dashboard**: side menu (Overview, Autopilot, Google Drive sources, Word reels, Footage, Brand, Accounts & alerts, System check); each day opens in a panel with the video, the script and a recorder.

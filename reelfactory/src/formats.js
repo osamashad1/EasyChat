@@ -27,7 +27,61 @@ export const FORMAT_RULES = {
   documentary: "5 beats: label = year or place, text = one fact (max 16 words), sub = context (max 10 words). Narration (say) a bit longer and dramatic.",
 };
 
-export const topicOf = (id) => TOPICS[id] || TOPICS.life_hacks;
+// More kinds of videos. [id, label, format, emoji, group, short line, brief, review?]
+const MORE = [
+  ["study_abroad", "Study abroad & scholarships", "explainer", "🎓", "Abroad & Germany", "Admission, scholarships, blocked account", "How to study abroad (especially Germany/EU): admission, uni-assist, blocked account, scholarships like DAAD, language requirements. Only official facts; tell viewers to check the university/official page.", true],
+  ["jobs_abroad", "Jobs & student jobs abroad", "tips", "💼", "Abroad & Germany", "Minijob, Werkstudent, CV", "Finding student jobs and full-time jobs abroad: Minijob, Werkstudent, German CV, cover letters, job portals, interviews. Practical and true."],
+  ["culture_shock", "Culture shock & daily life", "tips", "🤯", "Abroad & Germany", "Things that surprise newcomers", "Funny and useful differences between Bangladesh and Germany/Europe: Sunday closing, Pfand, punctuality, recycling, greetings. Respectful, never mocking a culture."],
+  ["europe_travel", "Travel Europe on a budget", "tips", "✈️", "Abroad & Germany", "Cheap trips, tickets, hidden places", "Budget travel in Germany and Europe: cheap tickets, Deutschlandticket trips, hidden places, Schengen travel basics for residents. Prices only as examples."],
+  ["places", "Places to visit", "documentary", "🏰", "Abroad & Germany", "Cities, nature, history spots", "Short tours of beautiful or interesting places in Germany, Europe or Bangladesh: what it is, why it is special, best time, how to get there."],
+  ["money_tips", "Money & budgeting", "tips", "💶", "Money & career", "Save, budget, bank, avoid fees", "Personal money tips for students and young workers: budgeting, saving, bank accounts, sending money home cheaply, avoiding fees and scams. Not investment advice."],
+  ["side_income", "Side income ideas (legal)", "tips", "💸", "Money & career", "Freelance, skills, online work", "Realistic, legal ways to earn extra money with skills (freelancing, tutoring, design, content). No get-rich-quick, no guaranteed income, remind visa holders to check their work rules."],
+  ["career", "Career & CV tips", "tips", "📈", "Money & career", "CV, LinkedIn, interviews", "Career advice: CV and LinkedIn tips, interview answers, skills that get jobs, first-job mistakes."],
+  ["business_ideas", "Small business ideas", "tips", "🏪", "Money & career", "Start small, low budget", "Low-budget small business ideas and how to start them step by step, for Bangladesh and abroad. Honest about effort and risk."],
+  ["ai_tools", "AI tools & prompts", "steps", "🤖", "Tech & AI", "ChatGPT, Claude, free AI tools", "Useful AI tools and prompts for study, work and content, with clear steps. Only real tools and features; no claims you are not sure of."],
+  ["apps_gadgets", "Apps & gadgets", "tips", "🔌", "Tech & AI", "Best apps, phone features", "Useful apps, phone settings and gadgets: what it does, who it is for, free or paid. Honest, no fake reviews."],
+  ["websites", "Useful websites", "tips", "🌐", "Tech & AI", "Free sites to learn & earn", "Free and useful websites (learning, tools, jobs, study). Only real, well-known sites."],
+  ["tech_news", "Tech news explained", "explainer", "📰", "Tech & AI", "New tech in simple words", "Explain a recent tech or AI development in simple words: what happened, why it matters, what it means for normal people. Only well-known facts.", true],
+  ["study_tips", "Study tips", "tips", "📚", "Learning", "Exams, focus, memory", "Study and exam tips that work: focus, memory techniques, time planning, exam preparation."],
+  ["language_tips", "Learn German / English", "tips", "🗣️", "Learning", "Phrases, grammar, mistakes", "Learning German or English: useful phrases, common mistakes, pronunciation, everyday conversations. Show the phrase and its meaning."],
+  ["book_summary", "Book summaries", "documentary", "📖", "Learning", "Big ideas in 60 seconds", "Summaries of famous non-fiction books: the 3-5 big ideas and one action to take. No long quotes."],
+  ["science_facts", "Science & amazing facts", "documentary", "🔬", "Learning", "Space, body, nature", "Amazing true science facts: space, the human body, nature, inventions. Only well-established facts."],
+  ["history", "History stories", "documentary", "🏛️", "Learning", "Events, people, empires", "Short history stories: famous events, people, inventions, Bangladesh and European history. Only true facts, no invented quotes."],
+  ["motivation", "Motivation & personal growth", "documentary", "🔥", "Stories & entertainment", "Mindset, habits, life lessons", "Personal growth and motivation: mindset, habits, discipline, life lessons, short real-life examples. Warm, honest, no fake quotes or fake stories presented as true."],
+  ["comedy", "Comedy skits", "story", "😂", "Stories & entertainment", "Funny relatable moments", "Short funny skits about student and expat life, family calls from home, flatmates, German bureaucracy. Kind humour, no insults."],
+  ["pov", "POV videos", "story", "👀", "Stories & entertainment", "'POV: you just arrived…'", "POV-style relatable moments (POV: your first winter in Germany, POV: mom calls during class). Short, emotional or funny."],
+  ["day_in_life", "Day in my life", "story", "☀️", "Stories & entertainment", "A day with my own footage", "A day in the life of a student/worker abroad, told in moments from morning to night, made with the creator's own footage."],
+  ["myth_fact", "Myth vs fact", "tips", "❌", "Stories & entertainment", "What people get wrong", "Common myths and the true facts (about life abroad, money, health habits, tech). Each beat: the myth, then the fact."],
+  ["quiz", "Quiz & challenge", "tips", "❓", "Stories & entertainment", "Guess the answer", "Quiz videos: a question, a short pause, then the answer. Viewers comment their guess. Facts must be true."],
+  ["top_list", "Top 5 lists", "tips", "🏆", "Stories & entertainment", "Rankings people argue about", "Top 3/5 lists (cheapest cities, best free apps, places, foods). Clear ranking, one line why for each."],
+  ["cooking", "Easy cooking & recipes", "steps", "🍳", "Life", "Cheap student meals", "Quick, cheap recipes for students abroad, Bangladeshi dishes with ingredients from German supermarkets. Clear steps."],
+  ["productivity", "Productivity & habits", "tips", "⏰", "Life", "Routines, focus, planning", "Productivity: routines, planning, focus, apps, beating procrastination."],
+  ["health_habits", "Healthy habits", "tips", "🥗", "Life", "Sleep, food, fitness basics", "General healthy habits: sleep, walking, simple food, mental health basics. No medical advice or cures; tell people to see a doctor for health problems."],
+  ["family", "Family & relationships", "tips", "❤️", "Life", "Living far from family", "Staying close to family while abroad, friendships, respect, communication. Warm and respectful."],
+  ["bangladesh", "Bangladesh culture & food", "documentary", "🇧🇩", "Life", "Festivals, food, places", "Bangladeshi culture, food, festivals, places and history, also shown to foreigners. Proud and true."],
+  ["news", "News explained (checked)", "explainer", "🗞️", "Life", "Important news, simple words", "Explain one important recent news topic in simple, neutral words: what happened, who is affected, what to do. Neutral, only well-known facts.", true],
+  ["product_promo", "My product / service", "tips", "🛍️", "For a business", "Show what you sell", "Promote the creator's own product or service: the problem, how it helps, proof, a clear offer. Use only facts from the creator's files; no fake reviews or prices."],
+  ["customer_story", "Customer story", "story", "⭐", "For a business", "Before → after", "A customer success story told as before → problem → solution → result. Only real details the creator gives; otherwise keep it clearly as an example."],
+  ["behind_scenes", "Behind the scenes", "story", "🎥", "For a business", "How it's made, the team", "Behind the scenes of the creator's work or business: how things are made, the team, a normal day."],
+];
+const GROUP = { life_hacks: "Life", germany_life: "Abroad & Germany", immigration: "Abroad & Germany", tech_hacks: "Tech & AI", documentary: "Learning", story: "Stories & entertainment", vocab_de: "Learning", vocab_en: "Learning" };
+const EMOJI = { life_hacks: ["💡", "Save money, time, stress"], germany_life: ["🇩🇪", "Living & studying abroad"], immigration: ["⚖️", "Visa & permit rules, checked by you"], tech_hacks: ["📱", "Phone, PC & AI tricks"], documentary: ["🎞️", "True stories"], story: ["🎬", "Rafi & Nusrat series"], vocab_de: ["🔤", "One German word a day"], vocab_en: ["📝", "One English/IELTS word a day"] };
+for (const [k, t] of Object.entries(TOPICS)) Object.assign(t, { group: GROUP[k], e: EMOJI[k][0], short: EMOJI[k][1] });
+for (const [id, label, format, e, group, short, brief, review] of MORE) TOPICS[id] = { label, format, review: Boolean(review), brief, group, e, short };
+export const GROUPS = ["Abroad & Germany", "Money & career", "Tech & AI", "Learning", "Stories & entertainment", "Life", "For a business", "My own types"];
+export const FORMAT_NAMES = { tips: "Tips / list", steps: "Step by step", explainer: "Explainer (facts & rules)", story: "Story with characters", documentary: "Narrated documentary" };
+
+// Types the owner writes themselves (kept in data/custom-topics.json, loaded by the server).
+export const CUSTOM = {};
+export const isTopic = (id) => Object.hasOwn(TOPICS, id) || Object.hasOwn(CUSTOM, id);
+export const allTopics = () => ({ ...TOPICS, ...CUSTOM });
+export const topicOf = (id) => (Object.hasOwn(TOPICS, id) && TOPICS[id]) || (Object.hasOwn(CUSTOM, id) && CUSTOM[id]) || TOPICS.life_hacks;
+export function makeCustom(b = {}) {
+  const label = String(b.label || "").trim().slice(0, 50);
+  const brief = String(b.brief || "").trim().slice(0, 800);
+  if (!label || brief.length < 10) throw new Error("Give the type a name and a sentence about what the videos should be.");
+  return { label, brief, format: FORMAT_NAMES[b.format] ? b.format : "tips", review: Boolean(b.review), group: "My own types", e: [...String(b.e || "✍️")].slice(0, 2).join("") || "✍️", short: brief.slice(0, 40), custom: true };
+}
 
 // Official sources the AI may use for immigration videos (searched live before writing).
 export const OFFICIAL_DOMAINS = ["make-it-in-germany.com", "bamf.de", "auswaertiges-amt.de", "bundesregierung.de", "germany.info", "daad.de", "arbeitsagentur.de", "gesetze-im-internet.de", "dhaka.diplo.de"];
@@ -93,7 +147,7 @@ export const DEMO_IDEAS = {
 // ---------------------------------------------------------------------------------------------
 // Info-reel style ("overlay"): headline that stays, rows that build up, captions word by word, "Comment X" ending.
 // Which layout suits which topic when the AI is free to choose.
-export const STYLES = { mix: "Mix both styles", overlay: "Headline + list/table style", classic: "Animated cards style" };
+export const STYLES = { mix: "Mix all styles", motion: "Motion graphics + my footage", overlay: "Headline + list/table style", classic: "Animated cards style" };
 export const LANGS = { bn: "বাংলা", en: "English", de: "Deutsch" };
 export const LAYOUT_HINT = {
   tips: "stack (label = 'Hack 1', one cell with the short result) or card",
@@ -179,3 +233,25 @@ export const OVERLAY_DEMOS = {
     question: "", disclaimer: "Story · characters are fictional", has_numbers: false, broll: "city hall office waiting",
     caption: "Part 1. Has this happened to you?", hashtags: ["germany", "studentlife", "story", "buergeramt"], sources: [], review_note: "" },
 };
+
+// Sample motion-graphics scripts (used without an AI key, and in tests).
+export const MOTION_DEMOS = [
+ { title: "first-week", lang: "bn", theme: "diagonal", scenes: [
+  { type: "hook", tag: "Germany · Student life", lines: ["জার্মানিতে প্রথম সপ্তাহে", "এই ৫টা কাজ করুন"], hl: "৫টা কাজ", say: "জার্মানিতে আসার প্রথম সপ্তাহে এই পাঁচটা কাজ না করলে পরে অনেক ঝামেলা হবে।", footage: "city street people" },
+  { type: "app", tag: "Step 1", title: "Anmeldung: ঠিকানা নিবন্ধন", hl: "Anmeldung", chip: "১৪ দিনের মধ্যে Bürgeramt-এ যান", say: "প্রথম কাজ, চৌদ্দ দিনের মধ্যে Bürgeramt এ গিয়ে ঠিকানা নিবন্ধন করুন।", footage: "city building" },
+  { type: "list", title: "এরপর বাকি ৪টা কাজ", hl: "৪টা", items: ["ব্যাংক অ্যাকাউন্ট খুলুন", "হেলথ ইন্স্যুরেন্স ঠিক করুন", "SIM কার্ড নিন", "Deutschlandticket কিনুন"], say: "তারপর ব্যাংক অ্যাকাউন্ট, হেলথ ইন্স্যুরেন্স, সিম কার্ড আর ডয়েচল্যান্ড টিকিট।" },
+  { type: "frame", tag: "Tip", badge: "!", title: "সব কাগজের কপি রাখুন", hl: "কপি", chip: "পাসপোর্ট · ভিসা · ভর্তির চিঠি", say: "আর সব কাগজের একটা করে কপি সবসময় সাথে রাখুন।" },
+  { type: "cta", text: "পুরো চেকলিস্ট চাইলে কমেন্ট করুন", keyword: "WEEK1", sub: "ইনবক্সে পাঠিয়ে দেব ✅" } ] },
+ { title: "monthly-cost", lang: "bn", theme: "pop", scenes: [
+  { type: "hook", tag: "Duisburg · 2026", lines: ["জার্মানিতে স্টুডেন্টের", "মাসে আসলে কত খরচ?"], hl: "কত খরচ?", say: "জার্মানিতে একজন স্টুডেন্টের মাসে আসলে কত খরচ হয়? আমার হিসাবটা দেখুন।" },
+  { type: "frame", badge: "1", sticker: "WG রুম", title: "সবচেয়ে বড় খরচ: ভাড়া", hl: "ভাড়া", chip: "শেয়ার করা রুম · প্রায় €420", say: "সবচেয়ে বড় খরচ রুম ভাড়া, শেয়ার করা রুমে প্রায় চারশো বিশ ইউরো।", footage: "house street" },
+  { type: "compare", title: "টাকা বাঁচানোর উপায়", hl: "বাঁচানোর", left: { title: "বেশি খরচ", items: ["রোজ বাইরে খাওয়া", "সিঙ্গেল টিকিট"] }, right: { title: "কম খরচ", items: ["বাসায় রান্না", "Deutschlandticket"] }, say: "বাইরে না খেয়ে বাসায় রান্না করুন, আর সিঙ্গেল টিকিটের বদলে মাসিক টিকিট নিন।" },
+  { type: "number", label: "মোট মাসিক খরচ · উদাহরণ", value: 950, prefix: "€", sub: "ভাড়া, খাবার, ইন্স্যুরেন্স, টিকিট", note: "উদাহরণ মাত্র · আপনার খরচ আলাদা হতে পারে", say: "সব মিলিয়ে মাসে প্রায় সাড়ে নয়শো ইউরো লাগে।" },
+  { type: "cta", text: "আমার বাজেট শিট পেতে কমেন্ট করুন", keyword: "BUDGET", sub: "ফ্রি Google Sheet 📊" } ] },
+ { title: "weekend", lang: "en", theme: "aurora", scenes: [
+  { type: "hook", tag: "Weekend in Germany", lines: ["A perfect weekend", "for almost €0"], hl: "€0", say: "Here is how I spend a perfect weekend in Germany for almost nothing.", footage: "river sunset" },
+  { type: "search", text: "Find free spots near", hl: "YOU", title: "Rhine promenade", items: ["Free · open all day", "Best light: 1 hour before sunset"], chip: "€0", say: "First, find the free spots near you. My favourite is the river promenade.", footage: "river walk" },
+  { type: "windows", title: "3 free things on Sunday", hl: "free", items: ["Lake", "City events", "Cook-up"], say: "Sunday: the lake with friends, free city events, then cook together at home." },
+  { type: "frame", tag: "Tip", sticker: "Saves €15", title: "Bring your own snacks", hl: "own snacks", say: "Bring your own snacks and drinks. It saves around fifteen euros a day." },
+  { type: "cta", text: "Want my list of free spots? Comment", keyword: "FREE", sub: "I'll send it to you 📍" } ] },
+];

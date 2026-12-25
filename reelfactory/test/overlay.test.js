@@ -113,8 +113,10 @@ test("plans: mixed styles, languages, review gate, own clip, comment → DM", as
   await app.whenIdle();
   let pl = (await api("GET", `/api/plans/${p.json.id}`)).json;
   assert.equal(pl.lang, "de");
-  assert.deepEqual(pl.items.map((x) => x.style), ["overlay", "classic", "overlay", "classic"]);
-  await api("PUT", `/api/plans/${pl.id}/items/1`, { style: "overlay" });
+  assert.deepEqual(pl.items.map((x) => x.style), ["motion", "overlay", "classic", "motion"]);
+  await api("PUT", `/api/plans/${pl.id}/items/0`, { style: "overlay" });
+  await api("PUT", `/api/plans/${pl.id}/items/2`, { style: "overlay" });
+  await api("PUT", `/api/plans/${pl.id}/items/3`, { style: "classic" });
   await api("POST", `/api/plans/${pl.id}/make`);
   await app.whenIdle();
   pl = (await api("GET", `/api/plans/${pl.id}`)).json;

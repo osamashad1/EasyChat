@@ -352,10 +352,17 @@ const ago = (iso) => { if (!iso) return ""; const s = (Date.now() - Date.parse(i
 const num = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n || 0));
 
 // ---------- overview ----------
+function learnedHtml(L) {
+  const lines = [...(L?.ai || []).map((t) => ["🤖", t]), ...(L?.lessons || []).map((x) => [x.kind === "more" ? "📈" : x.kind === "less" ? "📉" : "✍️", x.text])];
+  const f = L?.feedback || {};
+  return `${lines.length ? `<div class="list">${lines.map(([i, t]) => `<div class="li"><span>${i}</span><span class="grow">${esc(t)}</span></div>`).join("")}</div>`
+    : `<p class="note">ReelDesk learns from every posted video (views, likes, comments) and from what you do (approve, skip, change ideas, rewrite scripts). After ${L?.videos ? `${6 - L.videos > 0 ? 6 - L.videos + " more videos" : "the next update"}` : "about 6 videos with results"} it writes its lessons here and uses them by itself: more of what works in the plan, the lessons in every script, and (if you switch on ⏰ Best time) your best posting hour.</p>`}
+    <div class="bar"><span class="note">${L?.updated ? `From ${L.videos} videos · ✓ ${f.approved || 0} approved · ⏭ ${(f.skipped || 0) + (f.changed || 0)} ideas rejected · updated ${ago(L.updated)}` : "Not learned yet"}${L?.apply?.hour ? ` · best time ${String(L.apply.hour).padStart(2, "0")}:00` : ""}</span><button class="btn ghost small" data-learn>🧠 Learn now</button></div>`;
+}
 async function paneHome() {
   $("#pane").innerHTML = `<div class="ph"><div><h2>🏠 ${esc(cur.name)}</h2><div class="note">Everything ReelDesk is doing for this page.</div></div><div class="bar" style="margin:0"><button class="btn" data-go="plan">📅 Open the autopilot</button></div></div><div id="home"><p class="note">Loading…</p></div>`;
   $$("[data-go]").forEach((b) => (b.onclick = () => { tab = b.dataset.go; showClient(); }));
-  const [r, h, act] = await Promise.all([api("GET", `/api/clients/${cur.id}/results`), api("GET", `/api/clients/${cur.id}/health`).catch(() => null), api("GET", `/api/clients/${cur.id}/activity`).catch(() => [])]);
+  const [r, h, act, L] = await Promise.all([api("GET", `/api/clients/${cur.id}/results`), api("GET", `/api/clients/${cur.id}/health`).catch(() => null), api("GET", `/api/clients/${cur.id}/activity`).catch(() => []), api("GET", `/api/clients/${cur.id}/learned`).catch(() => null)]);
   if (tab !== "home" || !$("#home")) return;
   const T = r.totals;
   const bad = h ? h.checks.filter((c) => c.state === "fail") : [], todo = h ? h.checks.filter((c) => c.state === "warn" || c.state === "off") : [];
@@ -371,6 +378,7 @@ async function paneHome() {
       <div>
         <div class="sec"><h3>📅 Next videos</h3><div class="list">${r.next.map((x) => `<div class="li"><span class="pill s-${esc(x.state)}">${STATE[x.state] || esc(x.state)}</span><span class="grow"><b>${esc(x.title)}</b><span class="note">${esc(x.date)} ${esc(x.time)}</span></span><button class="btn ghost small" data-open="${esc(x.plan)}:${x.n}">${x.state === "needs_review" ? "Check" : "Open"}</button></div>`).join("") || `<p class="note">Nothing scheduled yet. Open the autopilot and plan a month.</p>`}</div></div>
         <div class="sec"><h3>🏆 Best videos</h3><div class="list">${r.best.map((x) => `<div class="li"><span class="grow"><b>${esc(x.title)}</b><span class="note">${KIND[x.topic]?.[0] || ""} ${esc(x.style || "")}</span></span><span class="note">👀 ${num(x.views)} · ❤️ ${num(x.likes)} · 💬 ${num(x.comments)}</span></div>`).join("") || `<p class="note">Numbers appear a few hours after the first videos are posted (read every 6 hours from YouTube, Instagram and Facebook). The planner then makes more of what works.</p>`}</div></div>
+        <div class="sec" id="learned"><h3>🧠 What the AI learned</h3>${learnedHtml(L)}</div>
         <div class="sec"><h3>📊 By platform</h3><div class="list">${Object.entries(r.platforms).map(([p, v]) => `<div class="li"><span class="grow"><b>${PLAT[p]?.[0] || ""} ${esc(st.platforms?.[p] || p)}</b></span><span class="note">👀 ${num(v.views)} · ❤️ ${num(v.likes)} · 💬 ${num(v.comments)}</span></div>`).join("")}</div></div>
       </div>
       <div>
@@ -614,7 +622,7 @@ async function loadPlans(scroll) {
     const pct = pl.status === "planning" ? 10 : pl.items.length ? (made / pl.items.length) * 100 : 0;
     return `<div class="plan" data-plan="${esc(pl.id)}"><div class="plan-h"><div><h2 style="margin:0">📅 ${esc(pl.series || "Plan")} · ${pl.days} days from ${esc(pl.start)}</h2>
         <div class="note">${pl.topics.map((t) => `${KIND[t]?.[0] || ""} ${esc(st.topics?.[t]?.label.replace(/ \(.*\)/, "") || t)}`).join(" · ")} · ${esc(st.langs?.[pl.lang] || pl.lang || "")} · ${esc(st.styles?.[pl.style] || "")} · posts at ${esc(pl.time)} · ${pl.platforms.map((p) => PLAT[p]?.[0] || p).join(" ") || "no platforms chosen"}</div></div>
-        <div style="display:flex;flex-direction:column;gap:6px"><label class="toggle"><input type="checkbox" data-auto ${pl.auto ? "checked" : ""}><i></i>Post automatically</label><label class="toggle" title="Plan and make the next 2 weeks when the plan runs out"><input type="checkbox" data-keep ${pl.continuous ? "checked" : ""}><i></i>Keep going</label></div></div>
+        <div style="display:flex;flex-direction:column;gap:6px"><label class="toggle"><input type="checkbox" data-auto ${pl.auto ? "checked" : ""}><i></i>Post automatically</label><label class="toggle" title="Plan and make the next 2 weeks when the plan runs out"><input type="checkbox" data-keep ${pl.continuous ? "checked" : ""}><i></i>Keep going</label><label class="toggle" title="Post at the hour your videos do best (learned from your results)"><input type="checkbox" data-autotime ${pl.autoTime ? "checked" : ""}><i></i>⏰ Best time</label></div></div>
       <div class="prog"><div style="width:${pct}%"></div></div>
       <div class="note"><b>${esc(pl.progress || "")}</b> · ${made}/${pl.items.length} made · ${posted} posted${review ? ` · <b style="color:#d97706">${review} waiting for your check</b>` : ""}</div>
       ${pl.error ? `<div class="err">${esc(pl.error)}</div>` : ""}
@@ -936,6 +944,8 @@ function alertIn(el, msg) { const n = document.createElement("span"); n.classNam
 
 document.addEventListener("click", async (e) => {
   const t = e.target;
+  const lb = t.closest("[data-learn]");
+  if (lb && cur?.id) { lb.disabled = true; lb.textContent = "🧠 Learning…"; try { const L = await api("POST", `/api/clients/${cur.id}/learn`); $("#learned").innerHTML = `<h3>🧠 What the AI learned</h3>${learnedHtml(L)}`; } catch (err) { lb.disabled = false; lb.textContent = "🧠 Learn now"; alertIn(lb, err.message); } return; }
   // word batches
   const r = t.closest("[data-rec]"), d = t.closest("[data-del]"), m = t.closest("[data-render]");
   if (r) return toggleRec(r.closest(".scene"));
@@ -994,6 +1004,8 @@ document.addEventListener("click", async (e) => {
   } catch (err) { alertIn(t, err.message); }
 });
 document.addEventListener("change", async (e) => {
+  const at = e.target.closest("[data-autotime]");
+  if (at) { try { await api("PUT", `/api/plans/${at.closest("[data-plan]").dataset.plan}`, { autoTime: at.checked }); loadPlans(); } catch (err) { at.checked = !at.checked; alertIn(at.parentElement, err.message); } return; }
   const k = e.target.closest("[data-keep]");
   if (k) { try { await api("PUT", `/api/plans/${k.closest("[data-plan]").dataset.plan}`, { continuous: k.checked }); } catch (err) { k.checked = !k.checked; alertIn(k.parentElement, err.message); } return; }
   const v = e.target.closest("[data-aiv]");

@@ -222,7 +222,7 @@
       const pl = S.plans.find((x) => x.id === r[1]); if (!pl) return json({ error: "not found" }, 404);
       const rest = r[2] || "", v = planView(pl); Object.assign(pl, { status: v.status, items: v.items });
       let q;
-      if (!rest && method === "PUT") { const b = body_(); if (b.auto !== undefined) pl.auto = !!b.auto; if (b.continuous !== undefined) pl.continuous = !!b.continuous; if (EN_VOICES[b.aiVoice]) pl.aiVoice = b.aiVoice; }
+      if (!rest && method === "PUT") { const b = body_(); if (b.auto !== undefined) pl.auto = !!b.auto; if (b.continuous !== undefined) pl.continuous = !!b.continuous; if (b.autoTime !== undefined) { pl.autoTime = !!b.autoTime; if (pl.autoTime) pl.items.forEach((x) => { if (x.state !== "posted") x.time = "18:00"; }); } if (EN_VOICES[b.aiVoice]) pl.aiVoice = b.aiVoice; }
       else if (rest === "/items" && method === "POST") {
         const b = body_(), last = pl.items[pl.items.length - 1], d = new Date((last?.date || pl.start) + "T12:00:00Z"); if (last) d.setUTCDate(d.getUTCDate() + 1);
         pl.items.push({ n: pl.items.length, date: d.toISOString().slice(0, 10), time: pl.time, topic: pl.topics[0], title: String(b.title || "My own video").slice(0, 90), angle: "", state: "idea", posts: {}, style: "overlay" });
@@ -322,6 +322,13 @@
       const b = S.batches.find((x) => x.id === r[1]);
       if (!b) return json({ error: "not found" }, 404);
       b.renderRequested = true; b.renderAt = now(); b.status = "running"; save(); return json({ ok: true }, 202);
+    }
+    if ((r = m(/^\/api\/clients\/([^/]+)\/learn(ed)?$/))) {
+      // demo: what the learning panel looks like after a month of posting (on your server it comes from your own results)
+      return json({ updated: new Date().toISOString(), videos: 24, ready: true, feedback: { approved: 19, skipped: 2, changed: 3, rewritten: 1 }, apply: { hour: "18", style: "motion", hook: "question" },
+        ai: ["Videos that name a real cost in euros in the first line got the most saves: keep money numbers in the hook.", "Cartoon stories about family abroad get 3× more comments than tips: one per week works well."],
+        lessons: [{ kind: "more", text: "Motion graphics videos get 1.8× your usual results (9 videos): make more of them." }, { kind: "more", text: "Question hooks get 1.6× your usual results (11 videos): make more of them." },
+          { kind: "more", text: "Posting at 18:00 gets 1.4× your usual results (7 videos): make more of them." }, { kind: "less", text: "Videos of over 50 s get only 0.6× your usual results (4 videos): fewer of them, or a stronger hook." }] });
     }
     if ((r = m(/^\/api\/clients\/([^/]+)\/activity$/))) return json(S.activity[r[1]] || []);
     if ((r = m(/^\/api\/clients\/([^/]+)\/results$/))) {

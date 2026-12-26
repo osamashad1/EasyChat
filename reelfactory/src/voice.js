@@ -136,7 +136,29 @@ export async function duration(file) {
 }
 
 // Speak one line. Cached by provider + language + text, so repeats cost nothing.
-export async function speak(text, lang, { provider = voiceProvider(), fetchImpl = fetch, voiceId = "" } = {}) {
+// Self-repair: when a cloud voice fails (no credit left, network, outage), the next voice that is set up says the line,
+// so a video is never lost because of one service. Each switch is counted for the system check.
+export const voiceFallbacks = { count: 0, last: "" };
+export function backupProviders(provider) {
+  const all = [process.env.ELEVENLABS_API_KEY && "elevenlabs", process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION && "azure", process.env.GOOGLE_TTS_KEY && "google", hasEspeak() && "espeak"].filter(Boolean);
+  return all.filter((p) => p !== provider);
+}
+export async function speak(text, lang, opts = {}) {
+  const provider = opts.provider || voiceProvider();
+  try { return await speakWith(text, lang, { ...opts, provider }); }
+  catch (err) {
+    if (opts.fallback === false || provider === "espeak" || provider === "none") throw err;
+    for (const p of backupProviders(provider)) {
+      try {
+        const r = await speakWith(text, lang, { ...opts, provider: p, voiceId: p === provider ? opts.voiceId : "" });
+        voiceFallbacks.count++; voiceFallbacks.last = `${provider} failed (${String(err.message).slice(0, 80)}), used ${p}`;
+        return r;
+      } catch { /* try the next one */ }
+    }
+    throw err;
+  }
+}
+async function speakWith(text, lang, { provider = voiceProvider(), fetchImpl = fetch, voiceId = "" } = {}) {
   text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 600);
   if (!text || provider === "none") return null;
   await fs.mkdir(CACHE, { recursive: true });

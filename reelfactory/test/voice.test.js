@@ -50,8 +50,12 @@ test("ElevenLabs: chosen first, right request, MP3 turned into WAV, clear errors
   // cached: the same line costs nothing the second time
   await V.speak("আমি জার্মানিতে থাকি", "bn", { fetchImpl: async () => { throw new Error("should be cached"); } });
 
-  await assert.rejects(V.speak("new line", "en", { fetchImpl: async () => new Response('{"detail":{"message":"quota exceeded"}}', { status: 401 }) }), /key not accepted/);
-  await assert.rejects(V.speak("other line", "en", { fetchImpl: async () => new Response('{"detail":{"message":"This request exceeds your quota"}}', { status: 402 }) }), /no characters left/);
+  await assert.rejects(V.speak("new line", "en", { fallback: false, fetchImpl: async () => new Response('{"detail":{"message":"quota exceeded"}}', { status: 401 }) }), /key not accepted/);
+  await assert.rejects(V.speak("other line", "en", { fallback: false, fetchImpl: async () => new Response('{"detail":{"message":"This request exceeds your quota"}}', { status: 402 }) }), /no characters left/);
+  // self-repair: no credit left → the next voice that is set up (here the offline voice) says the line
+  const n0 = V.voiceFallbacks.count;
+  const fb = await V.speak("a line when the credit is gone", "en", { fetchImpl: async () => new Response('{"detail":{"message":"This request exceeds your quota"}}', { status: 402 }) });
+  assert.ok(fb.seconds > 0.3 && V.voiceFallbacks.count === n0 + 1 && /used espeak/.test(V.voiceFallbacks.last));
 
   // the voice list: own clones first, key never in the result
   const list = await V.elevenVoices({ fetchImpl: async (u, i) => { assert.equal(i.headers["xi-api-key"], process.env.ELEVENLABS_API_KEY); return Response.json({ voices: [

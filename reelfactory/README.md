@@ -62,6 +62,14 @@ The AI writes the cast and the dialogue (`cast`, `story` scenes); the ending sho
 depth-of-field blur on the place, warm key light and vignette. *Story memory*: every cartoon story (title, logline, twist,
 cast, places) is saved in `data/clients/<id>/stories.json`; the writer and the month planner get the list and must not repeat it.
 
+**Learning** (`src/learn.js`): no model is retrained. Every 6 h after the platform numbers are read, each brand's posted
+videos are scored (log of views + 8×likes + 20×comments) and compared per topic, style, hook type, hour, weekday, length
+and voice (lift vs. the page average, at least 3 videos per value, 6 in all). Owner signals: approvals, skipped days,
+changed ideas (`it.rejected`), new-script requests (`it.rewrites`), easier-to-say use. With an Anthropic key the AI adds
+its own reading of the table once a day (`teachLessons`). Saved in `data/clients/<id>/learned.json`; used by the planner
+(notes + avoid list), every writer (lessons in the idea), the mixed style (`learnedStyle`) and *Best time* (`plan.autoTime`).
+**Self-repair**: retries; `it.fails >= 2` → headline + list style; voice fallback chain (`speak` → `backupProviders`).
+
 **Voiceover AI edit** (`src/voiceedit.js`): record or upload → (ElevenLabs audio isolation) → speech-to-text with word times
 (ElevenLabs Scribe, Azure or Whisper) → the last take of each sentence is kept (restarts found by matching the script),
 fillers and long pauses cut → ffmpeg joins the parts with short fades. The original stays (`voice.raw`, *Use my original*).

@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import Anthropic from "@anthropic-ai/sdk";
 import { demoMode } from "./content.js";
-import { voiceProvider, elevenQuota } from "./voice.js";
+import { voiceProvider, elevenQuota, voiceFallbacks, backupProviders } from "./voice.js";
 import { transcribeProvider } from "./transcribe.js";
 import { GRAPH, ok } from "./publish.js";
 import { telegramReady, checkBot } from "./notify.js";
@@ -58,6 +58,15 @@ export async function systemCheck({ dataDir, client = null, publicUrl = "", fetc
       return r.ok ? row("voice", "AI voice", "ok", "Azure key works") : row("voice", "AI voice", "fail", `Azure answered ${r.status}`, "Check AZURE_SPEECH_KEY and AZURE_SPEECH_REGION (e.g. westeurope)");
     }
     return row("voice", "AI voice", "ok", v);
+  });
+  // self-repair: is there a backup voice, and did it have to step in?
+  await add(async () => {
+    const v = voiceProvider();
+    if (v === "none" || v === "espeak") return row("repair", "Self-repair", "ok", "Failed videos are tried again 3 times; after 2 failures a heavy style switches to the simplest one");
+    const backup = backupProviders(v);
+    if (voiceFallbacks.count) return row("repair", "Self-repair", "warn", `The backup voice stepped in ${voiceFallbacks.count}× since the last restart: ${voiceFallbacks.last}`, "Check the main voice (credit, key)");
+    return backup.length ? row("repair", "Self-repair", "ok", `Backup voice ready (${backup.join(", ")}); failed videos are tried again and simplified when needed`)
+      : row("repair", "Self-repair", "warn", "No backup voice: if the main voice fails, that video waits", "Install espeak-ng on the server (deploy/setup.sh does it) or add an Azure key");
   });
   await add(async () => {
     const p = await transcribeProvider();

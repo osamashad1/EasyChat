@@ -7,7 +7,8 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import { writeCards, demoMode, writeVideo, planMonth, writeOverlay, editTalk, writeMotion, speakable } from "./content.js";
+import { writeCards, demoMode, writeVideo, planMonth, writeOverlay, editTalk, writeMotion, speakable, teachLessons } from "./content.js";
+import { learnFrom, lessonsText, learnedStyle, rows as learnRows } from "./learn.js";
 import { renderMotion, noteUsage, motionNarration, THEME_INFO } from "./motion.js";
 
 // The fixed look of each kind of video: by group, cartoon stories their own; the brand can change any of them.
@@ -43,7 +44,7 @@ const id = () => crypto.randomBytes(8).toString("hex");
 // Cover picture for a video (phones show it before playing). Never fails the job.
 const thumb = (mp4, at = 2.5) => run("ffmpeg", ["-loglevel", "error", "-y", "-ss", String(at), "-i", mp4, "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", mp4.replace(/\.mp4$/, ".jpg")]).catch(() => {});
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, motions = writeMotion, motionRender = renderMotion, footageAI = undefined, talk = editTalk, stt = speechToText, hear = listen, polish = speakable, dmReply = replyToComments, qa = checkVideo, health = systemCheck, statsFn = updatePlanStats, notifier = telegram, driveFetch = fetch, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, motions = writeMotion, motionRender = renderMotion, footageAI = undefined, talk = editTalk, stt = speechToText, hear = listen, polish = speakable, teach = teachLessons, dmReply = replyToComments, qa = checkVideo, health = systemCheck, statsFn = updatePlanStats, notifier = telegram, driveFetch = fetch, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
   const app = express();
   app.set("trust proxy", "loopback, uniquelocal"); // behind Caddy/HTTPS proxy: real client IP and https flag
   app.disable("x-powered-by");
@@ -517,11 +518,13 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   async function planIdeas(pl, c, count, start) {
     const plans = await clientPlans(c.id);
     const sources = await driveOverview(dataDir, c.id).catch(() => "");
-    const ideas = await planner({ topics: pl.topics, count, sources, notes: pl.notes || "", avoid: [...(c.usedIdeas || []), ...plans.flatMap((p) => p.items.map((x) => x.title)), ...(pl.topics.some((k) => topicOf(k).format === "cartoon") ? (await readJson(storiesFile(c.id), [])).map((x) => `${x.title}: ${x.logline}`) : [])].slice(-260), winners: topVideos(plans, 5) });
+    const learned = await readJson(learnedFile(c.id), null);
+    const taught = lessonsText(learned);
+    const ideas = await planner({ topics: pl.topics, count, sources, notes: [pl.notes || "", taught].filter(Boolean).join("\n\n"), avoid: [...(c.usedIdeas || []), ...(learned?.avoid || []), ...plans.flatMap((p) => p.items.map((x) => x.title)), ...(pl.topics.some((k) => topicOf(k).format === "cartoon") ? (await readJson(storiesFile(c.id), [])).map((x) => `${x.title}: ${x.logline}`) : [])].slice(-260), winners: topVideos(plans, 5) });
     const first = pl.items.length;
     ideas.slice(0, count).forEach((x, i) => {
       const d = new Date(start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
-      pl.items.push({ n: first + i, date: d.toISOString().slice(0, 10), time: pl.time, topic: x.topic, title: String(x.title).slice(0, 90), angle: String(x.angle || "").slice(0, 200), state: "idea", posts: {}, style: styleFor(pl, x.topic, first + i) });
+      pl.items.push({ n: first + i, date: d.toISOString().slice(0, 10), time: pl.time, topic: x.topic, title: String(x.title).slice(0, 90), angle: String(x.angle || "").slice(0, 200), state: "idea", posts: {}, style: pl.style === "mix" && !["vocab", "cartoon"].includes(topicOf(x.topic).format) ? learnedStyle(learned, first + i, styleFor(pl, x.topic, first + i)) : styleFor(pl, x.topic, first + i), ...(pl.autoTime && learned?.apply?.hour ? { time: `${learned.apply.hour.padStart(2, "0")}:00` } : {}) });
     });
     return ideas.length;
   }
@@ -557,7 +560,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     if (!it) return res.status(404).json({ error: "not found" });
     const b = req.body || {};
     const drop = () => { delete it.draft; delete it.approvedAt; it.script = []; if (it.voice) { for (const f of new Set([it.voice.file, it.voice.raw].filter(Boolean))) fs.rm(path.join(planDir(pl.id), f), { force: true }).catch(() => {}); delete it.voice; } };
-    if (b.title !== undefined && String(b.title).trim() && String(b.title).trim().slice(0, 90) !== it.title) { it.title = String(b.title).trim().slice(0, 90); drop(); if (it.state !== "idea") { it.state = "idea"; delete it.video; } }
+    if (b.title !== undefined && String(b.title).trim() && String(b.title).trim().slice(0, 90) !== it.title) { it.rejected = [...(it.rejected || []), it.title].slice(-5); it.title = String(b.title).trim().slice(0, 90); drop(); if (it.state !== "idea") { it.state = "idea"; delete it.video; } }
     if (isTopic(b.topic) && b.topic !== it.topic) { it.topic = b.topic; drop(); if (it.state !== "idea" && !it.clip) { it.state = "idea"; delete it.video; } }
     if (/^\d{4}-\d{2}-\d{2}$/.test(b.date || "")) it.date = b.date;
     if (/^\d{2}:\d{2}$/.test(b.time || "")) it.time = b.time;
@@ -585,6 +588,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     if (req.body?.auto !== undefined) pl.auto = Boolean(req.body.auto);
     if (req.body?.dm !== undefined) pl.dm = Boolean(req.body.dm);
     if (req.body?.continuous !== undefined) pl.continuous = Boolean(req.body.continuous);
+    if (req.body?.autoTime !== undefined) { pl.autoTime = Boolean(req.body.autoTime); if (pl.autoTime) await applyLearned(pl, await readJson(learnedFile(pl.client), null)); }
     if (req.body?.aiVoice !== undefined) pl.aiVoice = enVoice(req.body.aiVoice);
     if (Array.isArray(req.body?.platforms)) pl.platforms = req.body.platforms.filter((x) => PLATFORMS[x]);
     await savePlan(pl); res.json(pl);
@@ -675,7 +679,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     else {
       const src = await sourcesFor(c.id, `${it.title} ${it.angle} ${t.label}`); it.sources = src.files;
       const own = it.myText ? `\n\nThe creator wrote the words for this video themselves. Keep their words and order (only fix obvious typos), split them over the scenes as the narration, and build the on-screen text from them:\n<creator_script>\n${it.myText}\n</creator_script>` : "";
-      const args = { topic: it.topic, idea: `${it.title}. ${it.angle}${pl.notes ? `\nWhat the creator wants: ${pl.notes}` : ""}${own}`, lang: pl.lang, series: pl.series, sources: src.text };
+      const taught = lessonsText(await readJson(learnedFile(c.id), null));
+      const args = { topic: it.topic, idea: `${it.title}. ${it.angle}${pl.notes ? `\nWhat the creator wants: ${pl.notes}` : ""}${taught ? `\n${taught}` : ""}${own}`, lang: pl.lang, series: pl.series, sources: src.text };
       if (it.style === "motion" || it.style === "cartoon") {
         const footage = (await listLibrary(dataDir, c.id).catch(() => [])).slice(0, 80).map((x) => ({ name: x.name, text: [x.description, x.tag, x.ai?.good_for?.length ? `good for ${x.ai.good_for.join(", ")}` : "", x.ai?.has_text ? "HAS ON-SCREEN TEXT" : "", x.ai?.watermark ? "HAS WATERMARK" : "", x.ai ? `quality ${x.ai.quality}/5, ${x.ai.mood}` : ""].filter(Boolean).join("; ").slice(0, 300) }));
         const cartoon = it.style === "cartoon" || t.format === "cartoon";
@@ -687,6 +692,44 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     it.script = scriptLines(pl, it);
     return it.draft;
   }
+  // ---------- learning: from results and from what the owner does ----------
+  const learnedFile = (cid) => path.join(dataDir, "clients", cid, "learned.json");
+  const learnNext = new Set();
+  async function applyLearned(pl, learned) {
+    // the best posting hour for days that are not posted yet (only when the owner switched it on)
+    if (!pl.autoTime || !learned?.apply?.hour) return 0;
+    const time = `${learned.apply.hour.padStart(2, "0")}:00`;
+    let k = 0;
+    for (const it of pl.items) if (!["posted", "skipped"].includes(it.state) && !Object.values(it.posts || {}).some((x) => x.status === "posted") && it.time !== time) { it.time = time; k++; }
+    return k;
+  }
+  async function relearn(cid) {
+    const plans = await clientPlans(cid);
+    const old = await readJson(learnedFile(cid), null);
+    const L = learnFrom(plans, { tz: postTz });
+    // the AI's own reading of the numbers, at most once a day
+    const fresh = old?.aiAt && Date.now() - Date.parse(old.aiAt) < 20 * 3600e3 && old.videos === L.videos;
+    if (fresh) Object.assign(L, { ai: old.ai, aiAt: old.aiAt });
+    else if (L.ready) {
+      try { L.ai = await teach({ rows: learnRows(plans, postTz), lessons: L.lessons, skipped: L.avoid }); L.aiAt = new Date().toISOString(); }
+      catch (e) { L.ai = old?.ai || []; await log(cid, `AI lessons skipped: ${e.message}`, "warn"); }
+    }
+    await writeJson(learnedFile(cid), L);
+    let moved = 0;
+    for (const pl of plans) { const k = await applyLearned(pl, L); if (k) { moved += k; await savePlan(pl); } }
+    const newOnes = L.lessons.filter((x) => !(old?.lessons || []).some((o) => o.text === x.text));
+    if (newOnes.length || moved) await log(cid, `🧠 Learned from ${L.videos} videos${newOnes.length ? `: ${newOnes[0].text}` : ""}${moved ? ` · ${moved} days moved to the best time ${L.apply.hour}:00` : ""}`, "learn");
+    return L;
+  }
+  app.get("/api/clients/:id/learned", async (req, res) => {
+    const L = await readJson(learnedFile(req.params.id), null);
+    res.json(L || { videos: 0, lessons: [], ai: [], ready: false });
+  });
+  app.post("/api/clients/:id/learn", async (req, res) => {
+    if (!(await clients()).some((x) => x.id === req.params.id)) return res.status(404).json({ error: "not found" });
+    try { res.json(await relearn(req.params.id)); } catch (err) { res.status(500).json({ error: String(err.message || err).slice(0, 200) }); }
+  });
+
   // Every cartoon story a brand has had (title, logline, twist, cast, places), so new ones never repeat them.
   const storiesFile = (cid) => path.join(dataDir, "clients", cid, "stories.json");
   async function rememberStory(cid, v, it) {
@@ -777,7 +820,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     it.state = "writing"; await savePlan(pl);
     planQueue = planQueue.then(async () => {
       const fresh = await loadPlan(pl.id), x = fresh.items[it.n];
-      try { if (req.body?.again) { x.draft = null; } await writeDraft(fresh, c, x); x.state = x.file ? (needsReview(x) ? "needs_review" : "ready") : "script"; x.error = null; }
+      try { if (req.body?.again) { x.draft = null; x.rewrites = (x.rewrites || 0) + 1; } await writeDraft(fresh, c, x); x.state = x.file ? (needsReview(x) ? "needs_review" : "ready") : "script"; x.error = null; }
       catch (err) { x.state = x.file ? "ready" : "idea"; x.error = String(err.message || err).slice(0, 300); }
       await savePlan(fresh);
     }).catch(() => {});
@@ -923,7 +966,14 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
         pl.progress = `Making video ${k + 1} of ${todo.length}${it.voice ? " with your voice" : ""}`; it.state = "making"; await savePlan(pl);
         const made = await renderDraft(pl, c, it, file, badge);
         await finishItem(pl, it, file, name, badge, made?.fit);
-      } catch (err) { it.state = "failed"; it.tries = (it.tries || 0) + 1; it.error = String(err.message || err).slice(0, 300); await log(c.id, `Day ${it.n + 1} failed: ${it.error}`, "error"); }
+      } catch (err) {
+        it.state = "failed"; it.tries = (it.tries || 0) + 1; it.fails = (it.fails || 0) + 1; it.error = String(err.message || err).slice(0, 300); await log(c.id, `Day ${it.n + 1} failed: ${it.error}`, "error");
+        // self-repair: after two failures (button presses and automatic retries) a heavy style switches to the simplest one
+        if (it.fails >= 2 && ["motion", "classic"].includes(it.style) && !["vocab", "cartoon"].includes(topicOf(it.topic).format) && !it.voice) {
+          it.style = "overlay"; delete it.draft; it.script = [];
+          await log(c.id, `Day ${it.n + 1}: switched to the headline + list style so the video still gets made`, "warn");
+        }
+      }
       await savePlan(pl);
     }
     await packPlan(pl);
@@ -943,6 +993,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     await thumb(file, it.video.style === "overlay" || it.video.style === "motion" ? Math.max(1, ((await duration(file).catch(() => 4)) * 0.8)).toFixed(2) : 2.5);
     it.caption = `${badge ? badge + "\n" : ""}${it.video.caption}${kw}${src}\n\n${tags}`;
     it.file = `${name}.mp4`;
+    it.seconds = Math.round(await duration(file).catch(() => 0));
     await fs.writeFile(path.join(planDir(pl.id), `${name}.txt`), `${it.video.title}\n\n${it.caption}\n`);
     // automatic quality check: anything wrong → a person looks first
     try { it.qa = await qa(file, { fit }); } catch (e) { it.qa = { ok: false, issues: [`Quality check could not run: ${e.message}`], fixed: [] }; }
@@ -1132,8 +1183,11 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
           const pl = await loadPlan(p);
           if (!pl?.items.some((it) => it.state === "posted" || Object.values(it.posts || {}).some((x) => x.status === "posted"))) continue;
           const c = (await clients()).find((x) => x.id === pl.client);
-          try { if (await statsFn(c?.social || {}, pl.items)) await savePlan(pl); } catch (e) { await log(c?.id, `Reading results failed: ${e.message}`, "warn"); }
+          try { if (await statsFn(c?.social || {}, pl.items)) { await savePlan(pl); learnNext.add(pl.client); } } catch (e) { await log(c?.id, `Reading results failed: ${e.message}`, "warn"); }
         }
+        // then learn from the new numbers, once per brand
+        for (const cid of learnNext) await relearn(cid).catch((e) => log(cid, `Learning failed: ${e.message}`, "warn"));
+        learnNext.clear();
       }
     } finally { ticking = false; }
   };

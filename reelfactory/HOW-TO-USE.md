@@ -47,6 +47,21 @@ style, transitions), so followers recognise your series: e.g. money videos black
 cartoon stories cartoon pop. Change any type's design there. **Cartoon characters**: *3D look* (light, shadow, depth,
 blurred background; the default) or *Flat 2D drawing*. Both are drawn by ReelDesk itself, at no extra cost.
 
+## It learns by itself
+ReelDesk gets better every week without you doing anything. Every 6 hours it reads the views, likes and comments of
+your posted videos, and it notices what you do (approve, skip, change an idea, ask for a new script). From that it
+learns which topics, styles, hook types, lengths, days and hours work for *your* audience. **🏠 Overview → 🧠 What the
+AI learned** shows the lessons in plain words. They are used automatically:
+- the month planner makes more of what works and avoids ideas like the ones you rejected;
+- every new script gets the lessons (e.g. "question hooks work here", "write short spoken sentences");
+- with the *Mix* style, more days get the style that works best;
+- switch on **⏰ Best time** on a plan and unposted days move to your best posting hour.
+Lessons need about 6 posted videos with results; **🧠 Learn now** updates them at once.
+
+**Self-repair:** a failed video is tried again (3 times); after 2 failures a heavy style switches to the simplest one so the
+day still gets a video; if the main voice fails (e.g. ElevenLabs credit is used up) a backup voice says the line.
+**🩺 System check** shows when that happened.
+
 ## Every day (1 minute)
 - Telegram: approve or skip the videos it sends you.
 - **🏠 Overview**: views, likes, comments, private replies sent, what's next, what failed.

@@ -138,3 +138,13 @@ Open a day with a finished video → **🎬 Final cut**:
 - **🔍 Check everything again**: picture and sound check, plus spelling, limits and call to action (with the AI key an AI
   editor too). Corrections have an **Apply** button.
 - **🔒 Save as final**: approved and locked. It is posted exactly like this; nothing changes it until you press **Unlock**.
+
+## 💡 Ideas for you (the AI suggests, you approve)
+On **Overview**, press **💡 Suggest 10 ideas**. The AI looks at your kinds of videos, your Google Drive notes, your own footage and what did best on your page, and never suggests something you already made.
+Tick the ideas you like (click a headline to change its words, pick Reel / Footage reel / Carousel… on the right), choose **one per day from tomorrow** or **all today**, and press **✅ Approve & make**. **🔄 Show other ideas** gives new ones.
+
+## 🎯 Every video follows its headline and its niche
+- The kind of video is taken from the idea itself (a travel idea is made as a travel video, a recipe as a cooking video).
+- The writer gets a **pro recipe for that niche**: the hook, structure, pacing, on-screen design, shots and ending that top creators use for it on YouTube Shorts, TikTok and Instagram Reels. The design look (colours, motion) also follows the niche, unless you chose your own look in Brand look.
+- The writer must stay on the exact headline (if it says 3 trips, it shows 3 trips).
+- **Final cut → Check again** warns you if a video still talks about something other than its headline.

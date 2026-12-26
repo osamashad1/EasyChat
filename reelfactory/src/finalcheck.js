@@ -2,6 +2,7 @@
 // (spelling, repeated words, too long, missing call to action, platform limits), and with an AI key an editor's
 // review with exact corrections that can be applied in one click.
 import { aiClient, MODEL, demoMode } from "./content.js";
+import { words } from "./topicguess.js";
 
 const LIMITS = { caption: 2200, hashtags: 30, ytTitle: 100 };
 
@@ -19,7 +20,7 @@ export function replaceAll(value, from, to) {
   return [walk(value), n];
 }
 
-export function ruleCheck({ title = "", script = [], caption = "", hook = "", style = "" } = {}) {
+export function ruleCheck({ title = "", script = [], caption = "", hook = "", style = "", videoTitle = "" } = {}) {
   const items = [];
   const lines = script.filter(Boolean);
   for (const t of [title, hook, ...lines, caption]) {
@@ -27,6 +28,12 @@ export function ruleCheck({ title = "", script = [], caption = "", hook = "", st
     if (m && !/^(very|so|no|bye|ha|la)$/i.test(m[1])) items.push({ level: "fix", text: `Repeated word: “${m[0]}”`, from: m[0], to: m[1] });
   }
   for (const [i, l] of lines.entries()) if (l.split(/\s+/).length > 28) items.push({ level: "tip", text: `Scene ${i + 1} is long (${l.split(/\s+/).length} words): viewers read about 3 words a second.` });
+  // the video must talk about its headline: at least one of the headline's main words in the script or on-screen title
+  // (only for Latin-script headlines and scripts; Bangla scripts of an English headline are checked by the AI review)
+  const head = words(title).filter((w) => /^[a-z0-9€]+$/.test(w) && w.length > 3);
+  const body = new Set(words(`${lines.join(" ")} ${videoTitle}`));
+  if (head.length >= 2 && body.size >= 8 && /[a-z]{4}/i.test(lines.join(" ")) && !head.some((w) => body.has(w)))
+    items.push({ level: "fix", text: `The video doesn't talk about its headline “${title}”. Make it again (Remake), or change the headline to what the video says.` });
   if (caption.length > LIMITS.caption) items.push({ level: "fix", text: `Caption is ${caption.length} characters: Instagram allows ${LIMITS.caption}.` });
   const tags = (caption.match(/#[\p{L}\p{N}_]+/gu) || []).length;
   if (tags > LIMITS.hashtags) items.push({ level: "fix", text: `${tags} hashtags: Instagram allows ${LIMITS.hashtags}; 3 to 8 work best.` });

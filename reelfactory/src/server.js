@@ -12,6 +12,8 @@ import { writeCards, demoMode, writeVideo, planMonth, writeOverlay, editTalk, wr
 import { learnFrom, lessonsText, learnedStyle, rows as learnRows } from "./learn.js";
 import { writeHooks, hookLine, HOOKS } from "./hooks.js";
 import { editFootage } from "./editor.js";
+import { guessTopic } from "./topicguess.js";
+import { playbookLook } from "./playbook.js";
 import { finalCheck, replaceAll } from "./finalcheck.js";
 import { aiShotsConfig, aiSpend, VIDEO_MODELS, AI_MODES, videoProvider } from "./genvideo.js";
 import { writeCarousel, renderCarousel } from "./carousel.js";
@@ -22,7 +24,7 @@ import { renderMotion, noteUsage, motionNarration, THEME_INFO } from "./motion.j
 export const GROUP_LOOK = { "Abroad & Germany": "diagonal", "Money & career": "gold", "Tech & AI": "neon", Learning: "paper", "Stories & entertainment": "sunset", Life: "aurora", "For a business": "midnight", "My own types": "midnight" };
 export function lookOf(brand, topic) {
   const t = topicOf(topic), own = brand?.looks?.[topic];
-  const theme = THEME_INFO[own] ? own : t.format === "cartoon" ? "pop" : GROUP_LOOK[t.group] || Object.keys(THEME_INFO)[[...String(topic)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 8];
+  const theme = THEME_INFO[own] ? own : t.format === "cartoon" ? "pop" : playbookLook(topic) || GROUP_LOOK[t.group] || Object.keys(THEME_INFO)[[...String(topic)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 8];
   return { theme, transition: THEME_INFO[theme][3] };
 }
 import { transcribe as speechToText, transcribeProvider, listen, speechParts } from "./transcribe.js";
@@ -585,39 +587,116 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   // ⚡ Quick video: one idea → one finished video now (no month plan needed). It lands in the brand's
   // "Quick videos" plan, so it can be watched, changed, approved and posted like any other day.
   const QUICK_STYLES = ["motion", "overlay", "classic", "cartoon", "carousel", "image", "long"];
-  app.post("/api/clients/:id/quick", async (req, res) => {
-    const c = (await clients()).find((x) => x.id === req.params.id);
-    if (!c) return res.status(404).json({ error: "not found" });
-    const b = req.body || {};
+  // Adds one video to the brand's "Quick videos" plan and starts making it. Returns { pl, it } or { status, error }.
+  async function quickAdd(c, b, by) {
     const idea = String(b.idea || "").trim().slice(0, 300);
-    if (idea.length < 3) return res.status(400).json({ error: "Write what the video is about" });
+    if (idea.length < 3) return { status: 400, error: "Write what the video is about" };
     const plans = await clientPlans(c.id);
     let pl = plans.find((p) => p.quick);
     const lib = await listLibrary(dataDir, c.id).catch(() => []);
     const clipsWanted = (Array.isArray(b.clips) ? b.clips : []).map(String).filter((n) => lib.some((x) => x.name === n)).slice(0, 40);
-    // the kind of video: the one asked for, else the one whose name fits the idea, else the brand's most used
+    // the kind of video: the one asked for, else the one the idea is about (AI, or word matching), else the brand's most used
     const used = plans.flatMap((p) => p.topics || []);
-    const guess = Object.entries(TOPICS).map(([k, t]) => [k, String(idea).toLowerCase().split(/\W+/).filter((w) => w.length > 3 && `${t.label} ${t.brief || ""}`.toLowerCase().includes(w)).length]).sort((a, z) => z[1] - a[1])[0];
-    const topic = isTopic(b.topic) ? b.topic : guess?.[1] ? guess[0] : used.sort((a, z) => used.filter((x) => x === z).length - used.filter((x) => x === a).length)[0] || "life_hacks";
+    const guess = isTopic(b.topic) ? null : await guessTopic(idea, allTopics()).catch(() => null);
+    const topic = isTopic(b.topic) ? b.topic : guess && isTopic(guess) ? guess : used.sort((a, z) => used.filter((x) => x === z).length - used.filter((x) => x === a).length)[0] || "life_hacks";
     const today = nowIn(postTz).slice(0, 10), last = plans.find((p) => !p.quick);
     if (!pl) {
-      pl = { id: id(), client: c.id, created: new Date().toISOString(), by: req.user.username, quick: true, status: "scheduled", progress: "Quick videos: made one by one", error: null,
+      pl = { id: id(), client: c.id, created: new Date().toISOString(), by, quick: true, status: "scheduled", progress: "Quick videos: made one by one", error: null,
         topics: [topic], days: 0, start: today, time: last?.time || "19:00", platforms: last?.platforms || [], lang: last?.lang || "bn", aiVoice: last?.aiVoice || "", style: "motion", dm: true,
         voice: last?.voice || "ai", series: "", notes: "", auto: false, continuous: false, background: "auto", items: [] };
     }
-    if (pl.items.length >= 400) return res.status(400).json({ error: "The quick videos list is full: delete old ones" });
+    if (pl.items.length >= 400) return { status: 400, error: "The quick videos list is full: delete old ones" };
     if (!pl.topics.includes(topic)) pl.topics.push(topic);
     if (LANGS[b.lang]) pl.lang = b.lang;
     const it = { n: pl.items.length, date: /^\d{4}-\d{2}-\d{2}$/.test(b.date || "") ? b.date : today, time: /^\d{2}:\d{2}$/.test(b.time || "") ? b.time : pl.time, topic, title: idea.slice(0, 90),
-      angle: idea.length > 90 ? idea.slice(90) : "", state: "writing", posts: {}, style: QUICK_STYLES.includes(b.style) ? b.style : TOPICS[topic]?.format === "cartoon" ? "cartoon" : "motion", quick: true,
+      angle: String(b.angle || "").slice(0, 200) || (idea.length > 90 ? idea.slice(90) : ""), state: "writing", posts: {}, style: QUICK_STYLES.includes(b.style) ? b.style : TOPICS[topic]?.format === "cartoon" ? "cartoon" : "motion", quick: true,
       ...(clipsWanted.length ? { useClips: clipsWanted } : {}), ...(String(b.words || "").trim() ? { myText: String(b.words).trim().slice(0, 4000) } : {}) };
     if (TOPICS[topic]?.format === "vocab") it.style = "classic";
     pl.items.push(it);
     pl.days = pl.items.length;
     await savePlan(pl);
-    await log(c.id, `⚡ Quick video: "${it.title}"${clipsWanted.length ? ` from ${clipsWanted.length} chosen clips` : ""}`, "make");
-    planQueue = planQueue.then(() => remakeOne(pl.id, it.n)).catch(() => {});
-    res.status(202).json({ plan: pl.id, n: it.n, item: it });
+    await log(c.id, `${b.fromIdeas ? "💡 Approved idea" : "⚡ Quick video"}: "${it.title}"${clipsWanted.length ? ` from ${clipsWanted.length} chosen clips` : ""}`, "make");
+    if (!b.later) planQueue = planQueue.then(() => remakeOne(pl.id, it.n)).catch(() => {});
+    return { pl, it };
+  }
+  app.post("/api/clients/:id/quick", async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    const r = await quickAdd(c, req.body || {}, req.user.username);
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    res.status(202).json({ plan: r.pl.id, n: r.it.n, item: r.it });
+  });
+
+  // ---------- 💡 Ideas for you: the AI suggests, you tick and approve ----------
+  // Ideas come from the brand's kinds of videos, its Google Drive notes, its own footage, what worked before
+  // (learned) and what was already made (never twice). Approved ideas are made at once and put one per day.
+  const suggestFile = (cid) => path.join(dataDir, "clients", cid, "suggestions.json");
+  async function suggestIdeas(c, count = 10) {
+    const plans = await clientPlans(c.id);
+    const learned = await readJson(learnedFile(c.id), null);
+    const usedTopics = plans.flatMap((p) => p.topics || []).filter((t) => isTopic(t) && !t.startsWith("vocab"));
+    const best = (learned?.lifts?.topic || []).filter((x) => x.x >= 1.15 && isTopic(x.value)).map((x) => x.value).slice(0, 3); // kinds that did best here
+    const brandTopics = (await Promise.all(String(c.topics || "").split(/[,;\n]/).map((t) => t.trim()).filter(Boolean).slice(0, 6).map((t) => guessTopic(t, allTopics(), { ai: false })))).filter(Boolean);
+    let topics = [...new Set([...best, ...usedTopics, ...brandTopics])].slice(0, 6);
+    if (!topics.length) topics = ["life_hacks", "germany_life", "money_tips", "europe_travel"];
+    const lib = await listLibrary(dataDir, c.id).catch(() => []);
+    const footage = lib.filter((x) => x.source !== "pexels" && x.source !== "pixabay").slice(0, 40).map((x) => x.description || x.tag).filter(Boolean);
+    const sources = await driveOverview(dataDir, c.id).catch(() => "");
+    const old = await readJson(suggestFile(c.id), { ideas: [], rejected: [] });
+    const notes = [c.topics ? `The page is about: ${c.topics}` : "", footage.length ? `The brand has its own footage of: ${[...new Set(footage)].slice(0, 25).join("; ")}. Some ideas should show these places and moments.` : "", lessonsText(learned)].filter(Boolean).join("\n\n");
+    const ideas = await planner({ topics, count, sources, notes, avoid: [...(c.usedIdeas || []), ...(learned?.avoid || []), ...plans.flatMap((p) => p.items.map((x) => x.title)), ...(old.rejected || []), ...old.ideas.map((x) => x.title)].slice(-400) });
+    const styleOf = (t) => (TOPICS[t]?.format === "cartoon" ? "cartoon" : learned?.apply?.style && STYLES[learned.apply.style] && !["mix"].includes(learned.apply.style) ? learned.apply.style : TOPICS[t]?.format === "explainer" ? "overlay" : "motion");
+    const out = ideas.slice(0, count).map((x, i) => ({ id: `${Date.now().toString(36)}${i}`, topic: x.topic, title: String(x.title).slice(0, 90), angle: String(x.angle || "").slice(0, 200), style: styleOf(x.topic),
+      why: best.includes(x.topic) ? "This kind did best on your page" : footage.length && footage.some((f) => String(x.title + " " + x.angle).toLowerCase().split(/\W+/).some((w) => w.length > 3 && f.toLowerCase().includes(w))) ? "Fits your own footage" : sources ? "From your Google Drive notes and your kinds of videos" : "Fits your kinds of videos" }));
+    const saved = { at: new Date().toISOString(), ideas: out, rejected: (old.rejected || []).slice(-200) };
+    await fs.mkdir(path.dirname(suggestFile(c.id)), { recursive: true });
+    await writeJson(suggestFile(c.id), saved);
+    return saved;
+  }
+  const suggesting = {};
+  app.get("/api/clients/:id/suggest", async (req, res) => {
+    if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(404).json({ error: "not found" });
+    res.json({ ...(await readJson(suggestFile(req.params.id), { ideas: [] })), busy: Boolean(suggesting[req.params.id]) });
+  });
+  app.post("/api/clients/:id/suggest", async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    if (suggesting[c.id]) return res.status(409).json({ error: "The AI is already thinking of ideas" });
+    // "show others": the ideas on screen that weren't chosen are not suggested again
+    if (req.body?.fresh) { const old = await readJson(suggestFile(c.id), { ideas: [], rejected: [] }); old.rejected = [...(old.rejected || []), ...old.ideas.map((x) => x.title)].slice(-200); old.ideas = []; await fs.mkdir(path.dirname(suggestFile(c.id)), { recursive: true }); await writeJson(suggestFile(c.id), old); }
+    suggesting[c.id] = true;
+    try { res.json(await suggestIdeas(c, Math.min(20, Math.max(3, Number(req.body?.count) || 10)))); }
+    catch (e) { res.status(500).json({ error: `Could not suggest ideas: ${String(e.message || e).slice(0, 200)}` }); }
+    finally { delete suggesting[c.id]; }
+  });
+  // body: { picks: [{ id, style?, title? }], when: "daily" | "today", auto: bool }
+  app.post("/api/clients/:id/suggest/approve", async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    const saved = await readJson(suggestFile(c.id), { ideas: [] });
+    const picks = (Array.isArray(req.body?.picks) ? req.body.picks : []).map((p) => [p, saved.ideas.find((x) => x.id === p?.id)]).filter(([, x]) => x).slice(0, 31);
+    if (!picks.length) return res.status(400).json({ error: "Tick at least one idea" });
+    // one per day after the last day already planned in Quick videos (from tomorrow), or all today
+    const qp = (await clientPlans(c.id)).find((p) => p.quick);
+    const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    const lastDay = (qp?.items || []).map((x) => x.date).filter((d) => d >= tomorrow).sort().at(-1);
+    const start = new Date((lastDay ? lastDay : tomorrow) + "T12:00:00Z"); if (lastDay) start.setUTCDate(start.getUTCDate() + 1);
+    const made = [];
+    for (const [k, [p, x]] of picks.entries()) {
+      const d = new Date(start); d.setUTCDate(d.getUTCDate() + k);
+      const r = await quickAdd(c, { idea: String(p.title || x.title).trim().slice(0, 90) || x.title, angle: x.angle, topic: x.topic, style: QUICK_STYLES.includes(p.style) ? p.style : x.style,
+        date: req.body?.when === "today" ? nowIn(postTz).slice(0, 10) : d.toISOString().slice(0, 10), fromIdeas: true, later: true }, req.user.username);
+      if (r.error) return res.status(r.status).json({ error: r.error, made });
+      made.push({ plan: r.pl.id, n: r.it.n, title: r.it.title, date: r.it.date });
+    }
+    if (req.body?.auto !== undefined && made.length) { const pl = await loadPlan(made[0].plan); pl.auto = Boolean(req.body.auto); await savePlan(pl); }
+    // all are added first, then made one after the other (so no save of one drops another)
+    for (const x of made) planQueue = planQueue.then(() => remakeOne(x.plan, x.n)).catch(() => {});
+    // approved ideas leave the list; the others stay to choose from later
+    const chosen = new Set(picks.map(([, x]) => x.id));
+    saved.ideas = saved.ideas.filter((x) => !chosen.has(x.id));
+    await writeJson(suggestFile(c.id), saved);
+    res.status(202).json({ made, plan: made[0]?.plan });
   });
 
   // ---------- 🎬 Final cut: change a finished video, check it again, save it as final ----------
@@ -634,7 +713,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     await fs.rename(tmp, file);
     return z - a;
   }
-  const textOf = (it) => ({ title: it.video?.title || it.title, hook: it.hook?.text || "", script: it.script || [], caption: it.caption || "", style: it.style, lang: "" });
+  const textOf = (it) => ({ title: it.title, videoTitle: it.video?.title || "", hook: it.hook?.text || "", script: it.script || [], caption: it.caption || "", style: it.style, lang: "" });
   const cutItem = async (req, res) => {
     const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
     if (!it) { res.status(404).json({ error: "not found" }); return [null, null]; }

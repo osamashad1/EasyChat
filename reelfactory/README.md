@@ -129,6 +129,13 @@ with one-click corrections. "Save as final" approves and locks the video (`it.fi
 **40+ video types** in groups (`TOPICS`/`GROUPS` in `src/formats.js`) plus the owner's own types (`/api/topics`, saved in
 `data/custom-topics.json`), plan notes, and per-day own words (`myText`).
 
+## Ideas for you, and videos that match their headline
+- **💡 Ideas for you** (Overview): the AI suggests ideas from your kinds of videos, Drive notes, own footage and learned results; tick, edit, approve. Approved ideas go one per day into Quick videos (`/api/clients/:id/suggest`, `/suggest/approve`).
+- **Topic from the idea**: Quick videos guess the kind of video from the idea (AI, or word matching without a key) instead of a default (`src/topicguess.js`).
+- **Pro playbooks** (`src/playbook.js`): per niche, the hook, structure, pacing, on-screen design, shots and ending used by top Shorts/TikTok/Reels creators, plus a matching design look. Every writer (reel, footage reel, motion, carousel, long video) gets it, with a rule to stay on the exact headline.
+- **Headline check**: Final cut's check flags a script that doesn't talk about its headline.
+- The online demo shows the sample video that fits the idea best and says when it is only the closest sample.
+
 ## The full harness
 
 - **Laptop and phone dashboard**: side menu (Overview, Autopilot, Google Drive sources, Word reels, Footage, Brand, Accounts & alerts, System check); each day opens in a panel with the video, the script and a recorder.

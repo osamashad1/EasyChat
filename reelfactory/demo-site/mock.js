@@ -56,12 +56,12 @@
   const TOPICS = new Proxy({}, { get: (_, k) => DT.topics[k] || (S.custom || {})[k], has: (_, k) => k in DT.topics || k in (S.custom || {}) });
   const allTopics = () => ({ ...DT.topics, ...(S.custom || {}) });
   const IDEAS = {
-    life_hacks: ["3 hacks to save money every month", "Cook for a whole week in 2 hours", "Never lose your keys again", "Make your phone battery last all day"],
-    germany_life: ["First week in Germany: 3 must-dos", "Find a room in Germany without scams", "Cheapest way to travel across Germany", "Grocery shopping in Germany on a budget"],
-    immigration: ["Student job hours in Germany", "What is the Opportunity Card?", "Blue Card basics", "Extending your residence permit"],
-    tech_hacks: ["Translate any sign with your phone camera", "Free AI tools for students", "Scan documents with your phone", "Stop apps tracking your location"],
-    documentary: ["How the Berlin Wall fell in one night", "The first Bangladeshis in Germany", "The story of the Autobahn", "Why Germans love bread"],
-    story: ["Rafi's first day at the Ausländerbehörde (Part 1)", "Rafi finds a flat (Part 2)", "Rafi's first German exam (Part 3)", "Nusrat's secret job tip (Part 4)"],
+    life_hacks: ["3 ways to save 5000 taka a month", "Where your €100 student budget really goes", "What a student in Germany really spends in a month"],
+    germany_life: ["First week in Germany? Do these 5 things", "POV: your first week in Germany", "A perfect weekend in Germany for almost €0", "What a student in Germany really spends in a month"],
+    immigration: ["Student in Germany? How much can you work?", "Students get this work rule wrong"],
+    tech_hacks: ["Read everything without knowing German", "I stopped editing reels by hand"],
+    documentary: ["A wall fell in one night: the Berlin Wall", "How Bangladeshis came to Germany"],
+    story: ["Rafi's first day, and one big mistake (Part 1)", "My first day at the Bürgeramt (Part 1)"],
     vocab_de: ["der Termin", "die Kündigung", "Danke schön"], vocab_en: ["significant", "nevertheless"] };
   const ideasFor = (topic) => IDEAS[topic] || [1, 2, 3, 4].map((n) => `${(TOPICS[topic] || {}).label || "Video"}: idea ${n}`);
   const SAMPLE = { life_hacks: "life_hacks", germany_life: "germany_life", immigration: "immigration", tech_hacks: "tech_hacks", documentary: "documentary", story: "story", vocab_de: "vocab_de", vocab_en: "vocab_de" };
@@ -74,6 +74,33 @@
     documentary: { kw: "", dm: "", money: false, title: "How Bangladeshis came to Germany" },
     story: { kw: "PART2", dm: "Part 2 is coming tomorrow 🙌", money: false, title: "My first day at the Bürgeramt (Part 1)" },
   };
+  const CATALOG = [
+    { file: "ov_life_hacks.mp4", style: "overlay", topic: "life_hacks", ov: "life_hacks", title: "Where your €100 student budget really goes", kw: "budget money €100 month spend save cost student cooking ticket coffee" },
+    { file: "ov_germany_life.mp4", style: "overlay", topic: "germany_life", ov: "germany_life", title: "First week in Germany? Do these 5 things", kw: "first week germany anmeldung bank insurance sim register arrive" },
+    { file: "ov_immigration.mp4", style: "overlay", topic: "immigration", ov: "immigration", title: "Student in Germany? How much can you work?", kw: "work hours student job visa permit days rule immigration" },
+    { file: "ov_tech_hacks.mp4", style: "overlay", topic: "tech_hacks", ov: "tech_hacks", title: "I stopped editing reels by hand", kw: "reels editing ai tool automation content video time" },
+    { file: "ov_documentary.mp4", style: "overlay", topic: "documentary", ov: "documentary", title: "How Bangladeshis came to Germany", kw: "bangladeshi history migration came germany story community" },
+    { file: "ov_story.mp4", style: "overlay", topic: "story", ov: "story", title: "My first day at the Bürgeramt (Part 1)", kw: "first day bürgeramt queue form story part office" },
+    { file: "mo_first-week.mp4", style: "motion", topic: "germany_life", title: "First week in Germany: 5 things to do", kw: "first week germany arrive things do anmeldung bank" },
+    { file: "mo_monthly-cost.mp4", style: "motion", topic: "life_hacks", title: "What a student in Germany really spends in a month", kw: "month cost spend money budget student rent food price living" },
+    { file: "mo_weekend.mp4", style: "motion", topic: "germany_life", title: "A perfect weekend in Germany for almost €0", kw: "weekend free trip travel cheap park city lake fun €0 visit" },
+    { file: "life_hacks.mp4", style: "classic", topic: "life_hacks", sc: "life_hacks", title: "3 ways to save 5000 taka a month", kw: "save money taka month ways salary saving list" },
+    { file: "germany_life.mp4", style: "classic", topic: "germany_life", sc: "germany_life", title: "POV: your first week in Germany", kw: "pov first week germany anmeldung termin bank" },
+    { file: "immigration.mp4", style: "classic", topic: "immigration", sc: "immigration", title: "Students get this work rule wrong", kw: "rule work student days visa permit wrong" },
+    { file: "tech_hacks.mp4", style: "classic", topic: "tech_hacks", sc: "tech_hacks", title: "Read everything without knowing German", kw: "translate camera phone google sign read german app" },
+    { file: "documentary.mp4", style: "classic", topic: "documentary", sc: "documentary", title: "A wall fell in one night: the Berlin Wall", kw: "berlin wall night 1989 history fell" },
+    { file: "story.mp4", style: "classic", topic: "story", sc: "story", title: "Rafi's first day, and one big mistake (Part 1)", kw: "rafi first day mistake termin story part" },
+    { file: "toon_story.mp4", style: "cartoon", topic: "story", title: "You have surely seen this on your newsfeed", kw: "cartoon story family newsfeed phone character" },
+  ];
+  const cwords = (x) => String(x || "").toLowerCase().split(/[^\p{L}\p{N}€]+/u).filter((w) => w.length > 2 && !["the", "and", "for", "your", "you", "how", "what", "with", "from", "this", "these"].includes(w)).map((w) => w.replace(/(ies|es|s)$/, ""));
+  // the sample whose headline fits the idea best (same style first); `exact` = it is that very video
+  function sampleFor(it) {
+    const want = cwords(it.title), style = it.style === "classic" || it.style === "motion" || it.style === "overlay" || it.style === "cartoon" ? it.style : "motion";
+    const score = (c) => { const have = new Set(cwords(`${c.title} ${c.kw}`)); return want.filter((w) => have.has(w)).length + (c.topic === it.topic ? 0.5 : 0); };
+    const pool = CATALOG.filter((c) => c.style === style);
+    const best = pool.map((c) => [score(c), c]).sort((a, b) => b[0] - a[0])[0][1];
+    return { ...best, exact: best.title.toLowerCase() === String(it.title).toLowerCase() };
+  }
   const MONEY = /[€$£৳%]|\b(euro|tax|salary|gross|net|rent|visa|fee|loan)\b|টাকা|বেতন/i;
   const styleFor = (style, topic, i) => (topic.startsWith("vocab") ? "classic" : (TOPICS[topic] || {}).format === "cartoon" ? "cartoon" : ["classic", "overlay", "motion", "cartoon", "carousel", "image", "long"].includes(style) ? style : ["motion", "overlay", "classic"][i % 3]);
   // ----- viral hooks (the same library as the real server; without AI the title is put into each pattern)
@@ -152,30 +179,74 @@
     }
     const base = OV[it.topic] ? it.topic : ["life_hacks", "germany_life", "tech_hacks", "documentary", "story"][[...String(it.topic)].reduce((a, c) => a + c.charCodeAt(0), 0) % 5];
     const o = OV[base];
+    // the demo can't make a new video in the browser: it shows the sample video that fits the idea best,
+    // with that video's real headline, and says so when it isn't exactly the idea
+    const smp = sampleFor(it);
+    it.demoSample = smp.exact ? "" : `Demo: this is the closest sample video (“${smp.title}”). On your own server ReelDesk makes a new video for exactly “${it.title}”.`;
+    if (!it.ownCaption && (!it.caption || it.captionFor !== smp.file)) { it.caption = `${smp.title}\n\nSave this and share it with a friend who needs it. Follow for more 👇\n\n#germany #students #bangladesh`; it.captionFor = smp.file; }
+    if (smp.sc && SC.classic[smp.sc]) it.script = SC.classic[smp.sc].slice(); else if (smp.ov && SC.overlay[smp.ov]) it.script = SC.overlay[smp.ov].slice();
     if (it.style === "cartoon") {
-      it.file = "toon_story.mp4";
-      it.video = { title: it.title, style: "cartoon", has_numbers: false, review_note: "" };
+      it.file = smp.file;
+      it.video = { title: smp.title, style: "cartoon", has_numbers: false, review_note: "" };
       it.state = "ready"; return;
     }
     if (it.style === "motion") {
-      it.file = `mo_${["first-week", "monthly-cost", "weekend"][it.n % 3]}.mp4`;
-      it.video = { title: it.title, style: "motion", has_numbers: false, review_note: TOPICS[it.topic]?.review ? "Demo: check the facts before posting." : "" };
+      it.file = smp.file;
+      it.video = { title: smp.title, style: "motion", has_numbers: false, review_note: TOPICS[it.topic]?.review ? "Demo: check the facts before posting." : "" };
       if (o?.kw && !it.dm) it.dm = { keyword: o.kw, text: o.dm };
       it.state = TOPICS[it.topic]?.review ? "needs_review" : "ready";
       return;
     }
-    if (it.style === "overlay" && o) {
-      it.file = `ov_${base}.mp4`;
+    if (it.style === "overlay") {
+      const o = OV[smp.ov];
+      it.file = smp.file;
       it.video = { title: o.title, has_numbers: o.money, style: "overlay", review_note: o.money || TOPICS[it.topic]?.review ? "Demo: check every number and rule against the official page before posting." : "",
         sources: it.topic === "immigration" ? [{ title: "Make it in Germany: working while studying", url: "https://www.make-it-in-germany.com/en/study-vocational-training/studies-in-germany/work" }] : [] };
       if (o.kw && !it.dm) it.dm = { keyword: o.kw, text: o.dm };
       it.state = o.money || TOPICS[it.topic]?.review ? "needs_review" : "ready";
       return;
     }
-    it.file = (SAMPLE[it.topic] || base) + ".mp4";
-    const money = it.topic === "life_hacks";
-    it.video = { title: it.title, has_numbers: money, review_note: TOPICS[it.topic]?.review || money ? "Demo: check the current rules and numbers on the official page, then approve." : "" };
+    it.file = smp.file;
+    const money = smp.topic === "life_hacks";
+    it.video = { title: smp.title, has_numbers: money, review_note: TOPICS[it.topic]?.review || money ? "Demo: check the current rules and numbers on the official page, then approve." : "" };
     it.state = TOPICS[it.topic]?.review || money ? "needs_review" : "ready";
+  }
+  // the kind of video an idea is about (the real server asks the AI; the demo matches words)
+  const GUESS = { europe_travel: "travel trip trips weekend train ticket holiday visit tour", money_tips: "money budget save saving spend spends cost costs price euro € taka rent month",
+    cooking: "cook cooking recipe food meal biryani dish", ai_tools: "ai chatgpt claude prompt tool tools", tech_hacks: "phone app translate camera laptop", immigration: "visa permit blue card residence",
+    jobs_abroad: "job jobs werkstudent minijob cv interview salary", germany_life: "germany german anmeldung bürgeramt flat room duisburg berlin first week", documentary: "history wall story true came",
+    story: "rafi nusrat part", study_abroad: "university admission scholarship blocked" };
+  function guessTopic(idea) {
+    const w = String(idea).toLowerCase().split(/[^\p{L}\p{N}€]+/u);
+    let best = null, n = 0;
+    for (const [k, words] of Object.entries(GUESS)) { if (!TOPICS[k]) continue; const set = new Set(words.split(" ")); const s = w.filter((x) => set.has(x)).length; if (s > n) { best = k; n = s; } }
+    return best;
+  }
+  const SUGGEST = [
+    { topic: "europe_travel", title: "3 cheap weekend trips from Duisburg", angle: "Under €20 each with the Deutschlandticket", style: "motion", why: "Fits your own footage" },
+    { topic: "money_tips", title: "Where your €100 student budget really goes", angle: "A real month, line by line", style: "overlay", why: "This kind did best on your page" },
+    { topic: "germany_life", title: "First week in Germany? Do these 5 things", angle: "Anmeldung, bank, insurance, SIM, ticket", style: "overlay", why: "From your Google Drive notes and your kinds of videos" },
+    { topic: "germany_life", title: "A perfect weekend in Germany for almost €0", angle: "Parks, free museums, lakes", style: "motion", why: "Fits your own footage" },
+    { topic: "immigration", title: "Student in Germany? How much can you work?", angle: "140 full / 280 half days, as of this month", style: "overlay", why: "Fits your kinds of videos" },
+    { topic: "tech_hacks", title: "Read everything without knowing German", angle: "Google Translate camera in 3 taps", style: "classic", why: "Fits your kinds of videos" },
+    { topic: "life_hacks", title: "What a student in Germany really spends in a month", angle: "Rent, food, ticket, phone", style: "motion", why: "This kind did best on your page" },
+    { topic: "documentary", title: "How Bangladeshis came to Germany", angle: "From the 1970s to today", style: "overlay", why: "Fits your kinds of videos" },
+    { topic: "story", title: "Rafi's first day, and one big mistake (Part 1)", angle: "No Termin at the office", style: "classic", why: "Fits your kinds of videos" },
+    { topic: "life_hacks", title: "3 ways to save 5000 taka a month", angle: "Save first, list before shopping, cook at home", style: "classic", why: "This kind did best on your page" },
+    { topic: "cooking", title: "Biryani for 4 with German supermarket rice", angle: "€2.50 a plate", style: "motion", why: "Fits your kinds of videos" },
+    { topic: "jobs_abroad", title: "Werkstudent interview: 3 questions they always ask", angle: "With answers that work", style: "overlay", why: "Fits your kinds of videos" },
+  ];
+  function quickAdd(cid, b) {
+      const idea = String(b.idea || "").trim();
+      if (idea.length < 3) return { error: "Write what the video is about" };
+      const c = S.clients.find((x) => x.id === cid), topic = TOPICS[b.topic] ? b.topic : guessTopic(idea) || "life_hacks";
+      let pl = S.plans.find((x) => x.client === cid && x.quick);
+      const today = new Date().toISOString().slice(0, 10);
+      if (!pl) { pl = { id: rid(), client: cid, created: new Date().toISOString(), by: (me() || {}).username || "demo", quick: true, status: "scheduled", progress: "Quick videos: made one by one", topics: ["life_hacks"], days: 0, start: today, time: "19:00", platforms: [], lang: "bn", style: "motion", dm: true, voice: "ai", background: "auto", items: [] }; S.plans.unshift(pl); }
+      const style = ["motion", "overlay", "classic", "cartoon", "carousel", "image", "long"].includes(b.style) ? b.style : "motion";
+      const it = { n: pl.items.length, date: b.date || today, time: pl.time, topic, title: idea.slice(0, 90), angle: "", state: "writing", posts: {}, style, quick: true, clipAt: now(), ...(Array.isArray(b.clips) && b.clips.length ? { useClips: b.clips } : {}) };
+      pl.items.push(it); pl.days = pl.items.length; if (!pl.topics.includes(topic)) pl.topics.push(topic); log(cid, `${b.fromIdeas ? "💡 Approved idea" : "⚡ Quick video"}: "${it.title}"`, "make"); save();
+    return { pl, it };
   }
   function scriptFor(it) {
     const list = (it.style === "overlay" ? SC.overlay[it.topic] : SC.classic[it.topic]) || SC.overlay[it.topic] || [it.title, "Here is what you need to know.", "Save this video and share it with a friend.", "Comment your question below."];
@@ -474,16 +545,33 @@
     }
     if ((r = m(/^\/api\/clients\/([^/]+)\/ai-video$/))) { const b = S.clients.find((x) => x.id === r[1])?.brand?.aiVideo || {}; return json({ mode: b.mode || "off", provider: "fal", model: b.model || "kling", budget: b.budget ?? 30, month: "demo", spent: 0, clips: 0 }); }
     if ((r = m(/^\/api\/clients\/([^/]+)\/quick$/)) && method === "POST") {
-      const b = body_(), idea = String(b.idea || "").trim();
-      if (idea.length < 3) return json({ error: "Write what the video is about" }, 400);
-      const c = S.clients.find((x) => x.id === r[1]);
-      let pl = S.plans.find((x) => x.client === r[1] && x.quick);
-      const today = new Date().toISOString().slice(0, 10);
-      if (!pl) { pl = { id: rid(), client: r[1], created: new Date().toISOString(), by: user.username, quick: true, status: "scheduled", progress: "Quick videos: made one by one", topics: ["life_hacks"], days: 0, start: today, time: "19:00", platforms: [], lang: "bn", style: "motion", dm: true, voice: "ai", background: "auto", items: [] }; S.plans.unshift(pl); }
-      const style = ["motion", "overlay", "classic", "cartoon", "carousel", "image", "long"].includes(b.style) ? b.style : "motion";
-      const it = { n: pl.items.length, date: today, time: pl.time, topic: "life_hacks", title: idea.slice(0, 90), angle: "", state: "writing", posts: {}, style, quick: true, clipAt: now(), ...(Array.isArray(b.clips) && b.clips.length ? { useClips: b.clips } : {}) };
-      pl.items.push(it); pl.days = pl.items.length; log(r[1], `⚡ Quick video: "${it.title}"`, "make"); save();
-      return json({ plan: pl.id, n: it.n, item: it }, 202);
+      const q = quickAdd(r[1], body_());
+      return q.error ? json({ error: q.error }, 400) : json({ plan: q.pl.id, n: q.it.n, item: q.it }, 202);
+    }
+    // 💡 ideas for you: suggest, tick, approve
+    if ((r = m(/^\/api\/clients\/([^/]+)\/suggest$/))) {
+      S.sug ||= {};
+      if (method === "GET") return json({ ...(S.sug[r[1]] || { ideas: [] }), busy: false });
+      const b = body_(), old = S.sug[r[1]] || { ideas: [], rejected: [] };
+      if (b.fresh) old.rejected = [...(old.rejected || []), ...old.ideas.map((x) => x.title)];
+      const made = new Set([...S.plans.filter((p) => p.client === r[1]).flatMap((p) => p.items.map((x) => x.title)), ...(old.rejected || [])]);
+      const pool = SUGGEST.filter((x) => !made.has(x.title));
+      const pick = (pool.length >= 4 ? pool : SUGGEST).slice(0, Math.min(10, Number(b.count) || 10));
+      S.sug[r[1]] = { at: new Date().toISOString(), rejected: old.rejected || [], ideas: pick.map((x, i) => ({ id: `${Date.now().toString(36)}${i}`, ...x })) };
+      save(); return json(S.sug[r[1]]);
+    }
+    if ((r = m(/^\/api\/clients\/([^/]+)\/suggest\/approve$/)) && method === "POST") {
+      const b = body_(), saved = (S.sug ||= {})[r[1]] || { ideas: [] };
+      const picks = (b.picks || []).map((p) => [p, saved.ideas.find((x) => x.id === p.id)]).filter(([, x]) => x);
+      if (!picks.length) return json({ error: "Tick at least one idea" }, 400);
+      const made = [];
+      picks.forEach(([p, x], k) => {
+        const d = new Date(Date.now() + (k + 1) * 864e5).toISOString().slice(0, 10);
+        const q = quickAdd(r[1], { idea: p.title || x.title, topic: x.topic, style: p.style || x.style, date: b.when === "today" ? new Date().toISOString().slice(0, 10) : d, fromIdeas: true });
+        if (!q.error) made.push({ plan: q.pl.id, n: q.it.n, title: q.it.title, date: q.it.date });
+      });
+      const chosen = new Set(picks.map(([, x]) => x.id)); saved.ideas = saved.ideas.filter((x) => !chosen.has(x.id)); save();
+      return json({ made, plan: made[0]?.plan }, 202);
     }
     if ((r = m(/^\/api\/clients\/([^/]+)\/broll$/))) {
       const list = (S.broll[r[1]] ||= FOOT.map((x) => ({ ...x })));

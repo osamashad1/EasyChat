@@ -1,5 +1,6 @@
 // Step 1: words or a topic in, finished reel cards out.
 // Claude writes each card; REEL_DEMO=1 (or no credentials) returns the pack's sample cards.
+import { proBrief } from "./playbook.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { packOf } from "./packs.js";
 
@@ -148,6 +149,7 @@ export async function writeVideo({ topic = "life_hacks", idea = "", lang = "bn",
     output_config: { effort: "medium", format: { type: "json_schema", schema: VIDEO } },
     system: `You write short vertical videos (40-60 seconds) for a Bangladeshi audience, many of them students or workers abroad, especially in Germany.
 Topic area: ${t.brief}
+${proBrief(topic, idea)}
 Format "${t.format}": ${FORMAT_RULES[t.format]}
 Language: on-screen text and narration in ${LANG_RULE[lang] || LANG_RULE.bn}.
 The first second must make people stop scrolling; the ending must invite comments. Everything must be true, safe and legal. Today is ${today}.
@@ -176,7 +178,9 @@ export async function planMonth({ topics = ["life_hacks"], count = 30, avoid = [
   const list = valid.length ? valid : ["life_hacks"];
   if (demoMode()) {
     return Array.from({ length: count }, (_, i) => {
-      const topic = list[i % list.length], pool = DEMO_IDEAS[topic] || [1, 2, 3, 4].map((n) => `${topicOf(topic).label}: idea ${n}`);
+      const topic = list[i % list.length], all = DEMO_IDEAS[topic] || [1, 2, 3, 4].map((n) => `${topicOf(topic).label}: idea ${n}`);
+      const skip = new Set(avoid.map((x) => String(x).toLowerCase())), fresh = all.filter((t) => !skip.has(t.toLowerCase()));
+      const pool = fresh.length ? fresh : all;
       return { topic, title: pool[Math.floor(i / list.length) % pool.length], angle: "Demo idea" };
     });
   }
@@ -256,6 +260,7 @@ export async function writeOverlay({ topic = "life_hacks", idea = "", lang = "bn
     system: `You write 25-45 second vertical info-reels in the popular "headline + list" style: a headline bar stays on top for the whole video, rows appear one by one and stay (tables with green/red value pills, lists, callouts or UI cards), words are captioned as they are spoken, and the ending says "Comment <KEYWORD> 👇" when something real can be sent.
 Audience: Bangladeshis at home and abroad, especially students and workers in Germany.
 Topic area: ${t.brief}
+${proBrief(topic, idea)}
 Good layout for this topic: ${LAYOUT_HINT[t.format] || "stack"}.
 Language of all on-screen text, speech and dm_text: ${LANG_RULE[lang] || LANG_RULE.en}.
 ${HONEST}
@@ -413,6 +418,7 @@ ${pastStories.slice(-60).map((p) => `- ${p.title}: ${p.logline}${p.twist ? ` | t
 </past_stories>` : ""}` : ""}
 Audience: Bangladeshis at home and abroad, especially students and workers in Germany.
 Topic area: ${t.brief}
+${proBrief(topic, idea)}
 Language of all on-screen text and speech: ${LANG_RULE[lang] || LANG_RULE.en}.
 ${HONEST}
 Today is ${today}.

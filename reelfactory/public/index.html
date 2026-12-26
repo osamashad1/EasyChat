@@ -164,6 +164,10 @@ textarea{min-height:70px}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .quick{border:2px solid var(--brand,#7c3aed);border-radius:14px;padding:14px 16px;margin-bottom:16px;background:linear-gradient(135deg,rgba(124,58,237,.07),rgba(234,88,12,.05))}
 .quick h3{margin:0 0 8px}.quick .qrow{display:flex;gap:8px;flex-wrap:wrap}.quick .qrow input{flex:1;min-width:240px}
+.idealist{display:flex;flex-direction:column;gap:6px}.idea{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff);cursor:pointer}
+.idea{margin:0;font-size:14px;font-weight:400;color:var(--ink)}.idea input[type=checkbox]{width:20px;height:20px;flex:0 0 20px;padding:0;margin:0}.idea b{font-size:15px;color:var(--ink)}
+#ideaBar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}#ideaBar[hidden]{display:none}#ideaBar select{width:auto}#ideaBar .chip{display:inline-flex;gap:6px;align-items:center;margin:0}#ideaBar .chip input{width:auto}
+.idea.on{border-color:#16a34a;background:rgba(22,163,74,.06)}.idea .grow{display:flex;flex-direction:column;flex:1;min-width:0}.idea b{outline:none;border-radius:4px}.idea b:focus{background:rgba(124,58,237,.08)}.idea select{max-width:175px;width:175px}
 .qst{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.qst button{border:1px solid var(--line);background:var(--card,#fff);color:inherit;border-radius:999px;padding:5px 11px;cursor:pointer;font:inherit;font-size:13px}
 .qst button.on{background:var(--brand,#7c3aed);color:#fff;border-color:transparent}
 .fcut label{display:block;margin-top:10px}.fcut textarea{width:100%}.fcut.final{border-color:#16a34a}
@@ -398,8 +402,8 @@ function learnedHtml(L) {
     <div class="bar"><span class="note">${L?.updated ? `From ${L.videos} videos · ✓ ${f.approved || 0} approved · ⏭ ${(f.skipped || 0) + (f.changed || 0)} ideas rejected · updated ${ago(L.updated)}` : "Not learned yet"}${L?.apply?.hour ? ` · best time ${String(L.apply.hour).padStart(2, "0")}:00` : ""}</span><button class="btn ghost small" data-learn>🧠 Learn now</button></div>`;
 }
 async function paneHome() {
-  $("#pane").innerHTML = `<div class="ph"><div><h2>🏠 ${esc(cur.name)}</h2><div class="note">Everything ReelDesk is doing for this page.</div></div><div class="bar" style="margin:0"><button class="btn" data-go="plan">📅 Open the autopilot</button></div></div>${quickBox()}<div id="home"><p class="note">Loading…</p></div>`;
-  quickWire();
+  $("#pane").innerHTML = `<div class="ph"><div><h2>🏠 ${esc(cur.name)}</h2><div class="note">Everything ReelDesk is doing for this page.</div></div><div class="bar" style="margin:0"><button class="btn" data-go="plan">📅 Open the autopilot</button></div></div>${ideasBox()}${quickBox()}<div id="home"><p class="note">Loading…</p></div>`;
+  quickWire(); ideasLoad();
   $$("[data-go]").forEach((b) => (b.onclick = () => { tab = b.dataset.go; showClient(); }));
   const [r, h, act, L] = await Promise.all([api("GET", `/api/clients/${cur.id}/results`), api("GET", `/api/clients/${cur.id}/health`).catch(() => null), api("GET", `/api/clients/${cur.id}/activity`).catch(() => []), api("GET", `/api/clients/${cur.id}/learned`).catch(() => null)]);
   if (tab !== "home" || !$("#home")) return;
@@ -732,6 +736,7 @@ async function renderDay() {
       <div>
         <div class="sec"><h3>${e} <span data-title style="flex:1">${esc(it.video?.title || it.title)}</span></h3>
           <div class="note">${esc(st.topics?.[it.topic]?.label || it.topic)} · ${it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 Headline + list" : it.style === "motion" ? "✨ Motion graphics" : it.style === "cartoon" ? "🧕 Cartoon story" : it.style === "carousel" ? "🗂 Carousel post" : it.style === "image" ? "🖼 Image post" : it.style === "long" ? "▶️ YouTube long video" : it.fromLong !== undefined ? "✂️ Short from a long video" : "🎴 Animated cards"}${it.angle ? " · " + esc(it.angle) : ""}</div>
+          ${it.demoSample ? `<div class="note" style="margin-top:4px">ℹ️ ${esc(it.demoSample)}</div>` : ""}
           ${it.sources?.length ? `<div class="note" style="margin-top:4px">📁 Uses your files: ${it.sources.map(esc).join(", ")}</div>` : ""}
           ${it.error ? `<div class="err">${esc(it.error)}</div>` : ""}
           <div class="bar">${canEdit ? `<button class="btn ghost small" data-edit>✏️ Change idea</button>` : ""}
@@ -916,6 +921,49 @@ function paneWords() {
     catch (e) { $("#bErr").textContent = e.message; }
   };
   loadBatches();
+}
+
+// ---------- 💡 ideas for you: the AI suggests, you tick and approve ----------
+const QSTYLE = { motion: "✨ Reel", overlay: "🎞️ Footage reel", classic: "📝 Text reel", cartoon: "🧸 Cartoon", carousel: "🖼️ Carousel", image: "🟪 Image post", long: "▶️ YouTube long" };
+function ideasBox() {
+  return `<div class="quick ideas" id="ideas"><h3>💡 Ideas for you <span class="note">the AI suggests, you tick and approve</span></h3>
+    <div class="note" style="margin-bottom:8px">From your kinds of videos, your Google Drive notes, your own footage and what worked best on your page. Never an idea you already made.</div>
+    <div id="ideaList"><p class="note">Loading…</p></div>
+    <div class="bar" id="ideaBar" hidden><button class="btn green" id="ideaGo">✅ Approve & make <span id="ideaN"></span></button>
+      <select id="ideaWhen" aria-label="When to post"><option value="daily">One per day from tomorrow</option><option value="today">All today</option></select>
+      <label class="chip"><input type="checkbox" id="ideaAuto"> 🚀 Post automatically</label>
+      <button class="btn ghost small" id="ideaMore">🔄 Show other ideas</button></div>
+    <div class="note" id="ideaSt" aria-live="polite"></div></div>`;
+}
+async function ideasLoad(make = false, fresh = false) {
+  const box = $("#ideaList"); if (!box) return;
+  let d;
+  try {
+    if (make) { box.innerHTML = `<p class="note">🧠 The AI is thinking of ideas for ${esc(cur.name)}… (10-30 s)</p>`; $("#ideaBar").hidden = true; d = await api("POST", `/api/clients/${cur.id}/suggest`, { count: 10, fresh }); }
+    else d = await api("GET", `/api/clients/${cur.id}/suggest`);
+  } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p><button class="btn small" id="ideaFirst">💡 Try again</button>`; $("#ideaFirst").onclick = () => ideasLoad(true); return; }
+  if (!$("#ideaList")) return;
+  if (!d.ideas?.length) { box.innerHTML = `<div class="bar" style="margin:0"><button class="btn" id="ideaFirst">💡 Suggest 10 ideas</button></div>`; $("#ideaFirst").onclick = () => ideasLoad(true); $("#ideaBar").hidden = true; return; }
+  box.innerHTML = `<div class="idealist">${d.ideas.map((x) => `<label class="idea"><input type="checkbox" data-idea="${esc(x.id)}">
+      <span class="grow"><b contenteditable="true" spellcheck="true" data-ideatitle="${esc(x.id)}" title="Click to change the words">${esc(x.title)}</b>
+      <span class="note">${KIND[x.topic]?.[0] || ""} ${esc(st.topics?.[x.topic]?.label.replace(/ \(.*\)/, "") || x.topic)}${x.angle && x.angle !== "Demo idea" ? ` · ${esc(x.angle)}` : ""} · <i>${esc(x.why || "")}</i></span></span>
+      <select data-ideastyle="${esc(x.id)}" aria-label="Kind of post">${Object.entries(QSTYLE).map(([k, l]) => `<option value="${k}" ${k === x.style ? "selected" : ""}>${l}</option>`).join("")}</select></label>`).join("")}</div>`;
+  $("#ideaBar").hidden = false;
+  const count = () => { const n = $$("[data-idea]:checked").length; $("#ideaN").textContent = n ? `(${n})` : ""; $("#ideaGo").disabled = !n; };
+  $$("[data-idea]").forEach((c) => (c.onchange = () => { c.closest(".idea").classList.toggle("on", c.checked); count(); }));
+  $$("[data-ideatitle]").forEach((t) => { t.onclick = (e) => e.preventDefault(); t.onfocus = () => { editing = true; }; t.onblur = () => { editing = false; }; });
+  count();
+  $("#ideaMore").onclick = () => ideasLoad(true, true);
+  $("#ideaGo").onclick = async () => {
+    const picks = $$("[data-idea]:checked").map((c) => ({ id: c.dataset.idea, style: $(`[data-ideastyle="${c.dataset.idea}"]`).value, title: $(`[data-ideatitle="${c.dataset.idea}"]`).textContent.trim() }));
+    $("#ideaGo").disabled = true; $("#ideaSt").textContent = "⏳ Starting…";
+    try {
+      const r = await api("POST", `/api/clients/${cur.id}/suggest/approve`, { picks, when: $("#ideaWhen").value, auto: $("#ideaAuto").checked });
+      $("#ideaSt").innerHTML = `✅ ${r.made.length} approved: the AI is making them now (${r.made.map((x) => esc(x.date)).join(", ")}). <a href="#" id="ideaOpen">Open them</a>`;
+      $("#ideaOpen").onclick = (e) => { e.preventDefault(); tab = "plan"; showClient(); };
+      ideasLoad();
+    } catch (e) { $("#ideaSt").textContent = e.message; $("#ideaGo").disabled = false; }
+  };
 }
 
 // ---------- ⚡ quick video ----------

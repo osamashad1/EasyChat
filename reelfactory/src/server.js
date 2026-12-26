@@ -2,7 +2,8 @@
 import express from "express";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, createWriteStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -10,6 +11,9 @@ import { fileURLToPath } from "node:url";
 import { writeCards, demoMode, writeVideo, planMonth, writeOverlay, editTalk, writeMotion, speakable, teachLessons } from "./content.js";
 import { learnFrom, lessonsText, learnedStyle, rows as learnRows } from "./learn.js";
 import { writeHooks, hookLine, HOOKS } from "./hooks.js";
+import { editFootage } from "./editor.js";
+import { finalCheck, replaceAll } from "./finalcheck.js";
+import { aiShotsConfig, aiSpend, VIDEO_MODELS, AI_MODES, videoProvider } from "./genvideo.js";
 import { writeCarousel, renderCarousel } from "./carousel.js";
 import * as longvid from "./longvideo.js";
 import { renderMotion, noteUsage, motionNarration, THEME_INFO } from "./motion.js";
@@ -35,7 +39,7 @@ import { renderReel, renderOverlay, cleanBrand, overlayNarration, videoNarration
 import { narration, voiceProvider, duration, EN_VOICES, enVoice, speak, isElVoice, elevenVoices, elevenQuota } from "./voice.js";
 import { createKeys } from "./keys.js";
 import { sceneTexts, splitVoice, cleanVoice, removeFiles } from "./voiceover.js";
-import { pickSceneFootage, listLibrary, addToLibrary, scanLibrary, removeFromLibrary, creditsFor, onlineSources, libraryDir } from "./broll.js";
+import { pickSceneFootage, listLibrary, addToLibrary, scanLibrary, removeFromLibrary, creditsFor, onlineSources, libraryDir, libraryVersion, footageUsage, noteFootage } from "./broll.js";
 import os from "node:os";
 import { PACKS, packOf } from "./packs.js";
 import { slug } from "./cli.js";
@@ -47,7 +51,7 @@ const id = () => crypto.randomBytes(8).toString("hex");
 // Cover picture for a video (phones show it before playing). Never fails the job.
 const thumb = (mp4, at = 2.5) => run("ffmpeg", ["-loglevel", "error", "-y", "-ss", String(at), "-i", mp4, "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", mp4.replace(/\.mp4$/, ".jpg")]).catch(() => {});
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, motions = writeMotion, motionRender = renderMotion, footageAI = undefined, talk = editTalk, stt = speechToText, hear = listen, polish = speakable, teach = teachLessons, hooker = writeHooks, carousels = writeCarousel, carouselRender = renderCarousel, longs = longvid.writeLong, longKit = longvid, dmReply = replyToComments, qa = checkVideo, health = systemCheck, statsFn = updatePlanStats, notifier = telegram, driveFetch = fetch, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, motions = writeMotion, motionRender = renderMotion, footageAI = undefined, talk = editTalk, stt = speechToText, hear = listen, polish = speakable, teach = teachLessons, hooker = writeHooks, editor = editFootage, aiFetch = fetch, aiWait, review, carousels = writeCarousel, carouselRender = renderCarousel, longs = longvid.writeLong, longKit = longvid, dmReply = replyToComments, qa = checkVideo, health = systemCheck, statsFn = updatePlanStats, notifier = telegram, driveFetch = fetch, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
   const app = express();
   app.set("trust proxy", "loopback, uniquelocal"); // behind Caddy/HTTPS proxy: real client IP and https flag
   app.disable("x-powered-by");
@@ -159,7 +163,12 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     delete CUSTOM[req.params.id]; await saveCustom();
     res.json({ ok: true });
   });
-  app.get("/api/status", async (req, res) => res.json({ topics: Object.fromEntries(Object.entries(allTopics()).map(([k, t]) => [k, { label: t.label, review: t.review, group: t.group, e: t.e, short: t.short, format: t.format, custom: Boolean(t.custom), brief: t.custom ? t.brief : undefined }])), groups: GROUPS, formats: FORMAT_NAMES, platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, p.label])), styles: STYLES, langs: LANGS, themes: THEME_INFO, hooks: Object.fromEntries(Object.entries(HOOKS).map(([k, v]) => [k, [v[0], v[2]]])), looks: Object.fromEntries(Object.keys(allTopics()).map((k) => [k, lookOf({}, k).theme])), enVoices: Object.fromEntries(Object.entries(EN_VOICES).map(([k, v]) => [k, v[0]])), stt: await transcribeProvider(), publicUrl: Boolean(publicUrl), postTz, demo: demoMode(), voiceProvider: voiceProvider(), online: onlineSources(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
+  app.get("/api/clients/:id/ai-video", async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    res.json({ ...aiShotsConfig(c.brand), saved: c.brand?.aiVideo || null, ...(await aiSpend(dataDir, c.id)), models: Object.fromEntries(Object.entries(VIDEO_MODELS).map(([k, m]) => [k, { label: m.label, price: m.price, secs: m.secs }])), modes: AI_MODES });
+  });
+  app.get("/api/status", async (req, res) => res.json({ aiVideo: videoProvider(), aiModels: Object.fromEntries(Object.entries(VIDEO_MODELS).map(([k, m]) => [k, [m.label, m.price, m.secs]])), aiModes: AI_MODES, topics: Object.fromEntries(Object.entries(allTopics()).map(([k, t]) => [k, { label: t.label, review: t.review, group: t.group, e: t.e, short: t.short, format: t.format, custom: Boolean(t.custom), brief: t.custom ? t.brief : undefined }])), groups: GROUPS, formats: FORMAT_NAMES, platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, p.label])), styles: STYLES, langs: LANGS, themes: THEME_INFO, hooks: Object.fromEntries(Object.entries(HOOKS).map(([k, v]) => [k, [v[0], v[2]]])), looks: Object.fromEntries(Object.keys(allTopics()).map((k) => [k, lookOf({}, k).theme])), enVoices: Object.fromEntries(Object.entries(EN_VOICES).map(([k, v]) => [k, v[0]])), stt: await transcribeProvider(), publicUrl: Boolean(publicUrl), postTz, demo: demoMode(), voiceProvider: voiceProvider(), online: onlineSources(), packs: Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, p.label])) }));
 
   const safe = (c) => { const { social, notify, ...rest } = c; return { ...rest, connected: { ...connected(social), telegram: telegram.telegramReady(tgCfg(c)) }, notifyChat: notify?.chatId ? String(notify.chatId).replace(/.(?=.{3})/g, "•") : "" }; };
   app.get("/api/clients", async (req, res) => res.json((await clients()).map(safe)));
@@ -346,6 +355,13 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   });
   // AI detection over the whole library (clips added before, or everything again with ?all=1)
   const scans = {};
+  // A picture (still) or the video of one library item, to preview it in the footage page.
+  app.get("/api/clients/:id/broll/:name/:what(still|clip)", async (req, res) => {
+    if (!/^[a-f0-9]{16}$/.test(req.params.id) || !/^[a-z0-9-]+\.mp4$/.test(req.params.name)) return res.status(404).end();
+    const f = req.params.what === "still" ? libraryVersion(dataDir, req.params.id, req.params.name, "still") : path.join(libraryDir(dataDir, req.params.id), req.params.name);
+    if (!f || !existsSync(f)) return res.status(404).end();
+    res.set("cache-control", "private, max-age=86400"); res.sendFile(f);
+  });
   app.get("/api/clients/:id/broll/scan", (req, res) => res.json(scans[req.params.id] || { state: "idle" }));
   app.post("/api/clients/:id/broll/scan", async (req, res) => {
     const c = (await clients()).find((x) => x.id === req.params.id);
@@ -358,15 +374,22 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       .catch((err) => Object.assign(sc, { state: "failed", error: String(err.message || err).slice(0, 200) }));
     res.status(202).json(sc);
   });
-  app.post("/api/clients/:id/broll", express.raw({ type: () => true, limit: "200mb" }), async (req, res) => {
+  // Uploads stream to disk (4K phone videos are big), up to 1 GB a file.
+  app.post("/api/clients/:id/broll", async (req, res) => {
     const c = (await clients()).find((x) => x.id === req.params.id);
-    if (!c) return res.status(404).json({ error: "not found" });
-    if (!Buffer.isBuffer(req.body) || req.body.length < 1000) return res.status(400).json({ error: "empty file" });
-    const type = String(req.get("content-type") || "");
-    if (!/^(video|image)\//.test(type)) return res.status(400).json({ error: "upload a video or a picture" });
+    if (!c) { req.resume(); return res.status(404).json({ error: "not found" }); }
+    // browsers often send iPhone photos (HEIC) and some videos without a type: the file name decides then
+    const name = String(req.query.name || "").slice(0, 120);
+    let type = String(req.get("content-type") || "");
+    if (!/^(video|image)\//.test(type)) type = /\.(heic|heif|jpe?g|png|webp)$/i.test(name) ? "image/x" : /\.(mov|mp4|m4v|webm|mkv|avi|3gp)$/i.test(name) ? "video/x" : type;
+    if (!/^(video|image)\//.test(type)) { req.resume(); return res.status(400).json({ error: "upload a video or a picture" }); }
     const tmp = path.join(os.tmpdir(), `broll-${id()}`);
-    await fs.writeFile(tmp, req.body);
-    try { res.status(201).json(await addToLibrary(dataDir, c.id, tmp, String(req.query.tag || "clip"), { image: type.startsWith("image/") })); }
+    let size = 0;
+    try {
+      await pipeline(req, async function* (src) { for await (const chunk of src) { size += chunk.length; if (size > 1024 ** 3) throw new Error("too big"); yield chunk; } }, createWriteStream(tmp));
+    } catch { await fs.rm(tmp, { force: true }); return res.status(413).json({ error: "The file is too big (1 GB at most)" }); }
+    if (size < 1000) { await fs.rm(tmp, { force: true }); return res.status(400).json({ error: "empty file" }); }
+    try { res.status(201).json(await addToLibrary(dataDir, c.id, tmp, String(req.query.tag || "clip"), { image: type.startsWith("image/"), from: name, describe: footageAI })); }
     catch { res.status(400).json({ error: "could not read this file" }); }
     finally { await fs.rm(tmp, { force: true }); }
   });
@@ -478,7 +501,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     driveQueue = driveQueue.then(async () => {
       try {
         const r = await syncDrive(dataDir, c.id, { link: k.link, fetchImpl: driveFetch,
-          addMedia: (file, o) => addToLibrary(dataDir, c.id, file, o.tag, { image: o.image, source: "drive", credit: `Google Drive: ${o.name}` }),
+          addMedia: (file, o) => addToLibrary(dataDir, c.id, file, o.tag, { image: o.image, source: "drive", credit: `Google Drive: ${o.name}`, from: o.name, describe: footageAI }),
           removeMedia: (name) => removeFromLibrary(dataDir, c.id, name),
           onProgress: async (t) => { const kk = await loadKnowledge(dataDir, c.id); kk.progress = t; await saveKnowledge(dataDir, c.id, kk); } });
         if (!quiet || r.added || r.removed || r.failed) await log(c.id, `Google Drive ${quiet ? "checked" : "synced"}: ${r.newNames.length ? `new or changed: ${r.newNames.slice(0, 6).join(", ")}${r.newNames.length > 6 ? ` +${r.newNames.length - 6} more` : ""}. ` : ""}${r.removed ? `${r.removed} removed. ` : ""}Now ${r.docs} documents for facts, ${r.media} clips/photos for footage${r.failed ? `, ${r.failed} could not be read` : ""}`, "drive");
@@ -508,7 +531,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(404).json({ error: "not found" });
     if (driveBusy.has(req.params.id)) return res.status(409).json({ error: "Wait until the sync is finished" });
     const k = await loadKnowledge(dataDir, req.params.id);
-    for (const f of k.files) if (f.library && req.query.keepFootage !== "1") await removeFromLibrary(dataDir, req.params.id, f.library).catch(() => {});
+    if (req.query.keepFootage !== "1") for (const f of k.files) for (const n of f.shots || (f.library ? [f.library] : [])) await removeFromLibrary(dataDir, req.params.id, n).catch(() => {});
     await fs.rm(path.join(dataDir, "knowledge", req.params.id), { recursive: true, force: true });
     await log(req.params.id, "Google Drive folder removed", "drive");
     res.json({ ok: true });
@@ -559,11 +582,146 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     res.status(202).json(pl);
   });
 
+  // ⚡ Quick video: one idea → one finished video now (no month plan needed). It lands in the brand's
+  // "Quick videos" plan, so it can be watched, changed, approved and posted like any other day.
+  const QUICK_STYLES = ["motion", "overlay", "classic", "cartoon", "carousel", "image", "long"];
+  app.post("/api/clients/:id/quick", async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    const b = req.body || {};
+    const idea = String(b.idea || "").trim().slice(0, 300);
+    if (idea.length < 3) return res.status(400).json({ error: "Write what the video is about" });
+    const plans = await clientPlans(c.id);
+    let pl = plans.find((p) => p.quick);
+    const lib = await listLibrary(dataDir, c.id).catch(() => []);
+    const clipsWanted = (Array.isArray(b.clips) ? b.clips : []).map(String).filter((n) => lib.some((x) => x.name === n)).slice(0, 40);
+    // the kind of video: the one asked for, else the one whose name fits the idea, else the brand's most used
+    const used = plans.flatMap((p) => p.topics || []);
+    const guess = Object.entries(TOPICS).map(([k, t]) => [k, String(idea).toLowerCase().split(/\W+/).filter((w) => w.length > 3 && `${t.label} ${t.brief || ""}`.toLowerCase().includes(w)).length]).sort((a, z) => z[1] - a[1])[0];
+    const topic = isTopic(b.topic) ? b.topic : guess?.[1] ? guess[0] : used.sort((a, z) => used.filter((x) => x === z).length - used.filter((x) => x === a).length)[0] || "life_hacks";
+    const today = nowIn(postTz).slice(0, 10), last = plans.find((p) => !p.quick);
+    if (!pl) {
+      pl = { id: id(), client: c.id, created: new Date().toISOString(), by: req.user.username, quick: true, status: "scheduled", progress: "Quick videos: made one by one", error: null,
+        topics: [topic], days: 0, start: today, time: last?.time || "19:00", platforms: last?.platforms || [], lang: last?.lang || "bn", aiVoice: last?.aiVoice || "", style: "motion", dm: true,
+        voice: last?.voice || "ai", series: "", notes: "", auto: false, continuous: false, background: "auto", items: [] };
+    }
+    if (pl.items.length >= 400) return res.status(400).json({ error: "The quick videos list is full: delete old ones" });
+    if (!pl.topics.includes(topic)) pl.topics.push(topic);
+    if (LANGS[b.lang]) pl.lang = b.lang;
+    const it = { n: pl.items.length, date: /^\d{4}-\d{2}-\d{2}$/.test(b.date || "") ? b.date : today, time: /^\d{2}:\d{2}$/.test(b.time || "") ? b.time : pl.time, topic, title: idea.slice(0, 90),
+      angle: idea.length > 90 ? idea.slice(90) : "", state: "writing", posts: {}, style: QUICK_STYLES.includes(b.style) ? b.style : TOPICS[topic]?.format === "cartoon" ? "cartoon" : "motion", quick: true,
+      ...(clipsWanted.length ? { useClips: clipsWanted } : {}), ...(String(b.words || "").trim() ? { myText: String(b.words).trim().slice(0, 4000) } : {}) };
+    if (TOPICS[topic]?.format === "vocab") it.style = "classic";
+    pl.items.push(it);
+    pl.days = pl.items.length;
+    await savePlan(pl);
+    await log(c.id, `⚡ Quick video: "${it.title}"${clipsWanted.length ? ` from ${clipsWanted.length} chosen clips` : ""}`, "make");
+    planQueue = planQueue.then(() => remakeOne(pl.id, it.n)).catch(() => {});
+    res.status(202).json({ plan: pl.id, n: it.n, item: it });
+  });
+
+  // ---------- 🎬 Final cut: change a finished video, check it again, save it as final ----------
+  // Cut seconds off the start or end without making the video again. The untouched render stays as NAME.full.mp4.
+  async function applyTrim(pl, it, file, fresh = false) {
+    const full = file.replace(/\.mp4$/, ".full.mp4");
+    if (fresh || !existsSync(full)) await fs.copyFile(file, full);
+    const len = await duration(full);
+    const a = Math.max(0, it.trim?.start || 0), z = Math.max(a + 3, len - Math.max(0, it.trim?.end || 0));
+    if (!a && z >= len - 0.05) { await fs.copyFile(full, file); return len; }
+    const tmp = file.replace(/\.mp4$/, ".cut.mp4");
+    await run("ffmpeg", ["-v", "error", "-y", "-ss", a.toFixed(2), "-to", z.toFixed(2), "-i", full, "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+      "-af", `afade=t=in:d=0.08,afade=t=out:st=${Math.max(0, z - a - 0.15).toFixed(2)}:d=0.15`, "-movflags", "+faststart", tmp]);
+    await fs.rename(tmp, file);
+    return z - a;
+  }
+  const textOf = (it) => ({ title: it.video?.title || it.title, hook: it.hook?.text || "", script: it.script || [], caption: it.caption || "", style: it.style, lang: "" });
+  const cutItem = async (req, res) => {
+    const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
+    if (!it) { res.status(404).json({ error: "not found" }); return [null, null]; }
+    if (["writing", "making"].includes(it.state)) { res.status(409).json({ error: "It is being made right now: wait a moment" }); return [null, null]; }
+    return [pl, it];
+  };
+
+  // body: caption (the post text), trim {start,end} seconds, shot {i, name|""} (another clip for scene i),
+  // fixes [{from,to}] (corrections in the words: on screen, voice, caption). Video changes are made at once.
+  app.post("/api/plans/:id/items/:n/cut", async (req, res) => {
+    const [pl, it] = await cutItem(req, res); if (!pl) return;
+    if (it.final) return res.status(409).json({ error: "This video is saved as final: unlock it first" });
+    const b = req.body || {}, c = (await clients()).find((x) => x.id === pl.client);
+    let remake = false, changed = [];
+    if (typeof b.caption === "string" && b.caption.trim() && b.caption !== it.caption) { it.ownCaption = it.caption = b.caption.trim().slice(0, 2200); changed.push("caption"); }
+    if (b.caption === null) { delete it.ownCaption; changed.push("caption reset"); }
+    if (b.shot && Number.isInteger(b.shot.i) && b.shot.i >= 0 && b.shot.i < 20) {
+      const lib = await listLibrary(dataDir, c.id).catch(() => []);
+      it.shotFix ||= {};
+      if (b.shot.name && lib.some((x) => x.name === b.shot.name)) it.shotFix[b.shot.i] = b.shot.name; else delete it.shotFix[b.shot.i];
+      remake = true; changed.push(`shot ${b.shot.i + 1}`);
+    }
+    for (const f of (Array.isArray(b.fixes) ? b.fixes : []).slice(0, 20)) {
+      const from = String(f?.from || "").slice(0, 300), to = String(f?.to ?? "").slice(0, 300);
+      if (!from || from === to) continue;
+      let n = 0, k;
+      if (it.draft) { [it.draft, k] = replaceAll(it.draft, from, to); n += k; }
+      if (it.draft && k) remake = true;
+      for (const key of ["title", "caption", "ownCaption"]) if (typeof it[key] === "string") { [it[key], k] = replaceAll(it[key], from, to); n += k; }
+      if (it.video) { [it.video, k] = replaceAll(it.video, from, to); n += k; }
+      if (it.hook) { [it.hook, k] = replaceAll(it.hook, from, to); n += k; }
+      [it.script, k] = replaceAll(it.script || [], from, to); n += k;
+      if (n) changed.push(`“${from}” → “${to}”`);
+    }
+    if (b.trim && typeof b.trim === "object" && it.file && !it.images?.length) {
+      it.trim = { start: Math.max(0, Math.min(30, Number(b.trim.start) || 0)), end: Math.max(0, Math.min(60, Number(b.trim.end) || 0)) };
+      if (!remake) { const len = await applyTrim(pl, it, path.join(planDir(pl.id), it.file)); it.seconds = Math.round(len); await thumbFor(pl, it).catch(() => {}); it.qa = await qa(path.join(planDir(pl.id), it.file), { long: it.style === "long" }).catch(() => it.qa); }
+      changed.push(`trim ${it.trim.start}s / ${it.trim.end}s`);
+    }
+    if (!changed.length) return res.status(400).json({ error: "Nothing to change" });
+    delete it.check;
+    it.cuts = [...(it.cuts || []), { at: new Date().toISOString(), by: req.user.username, changed }].slice(-30);
+    if (remake) it.state = "making"; // same look (same seed): only the changed part differs
+    await savePlan(pl);
+    await log(c.id, `🎬 Day ${it.n + 1} final cut: ${changed.join(", ")}`, "make");
+    if (remake) planQueue = planQueue.then(() => remakeOne(pl.id, it.n)).catch(() => {});
+    else if (pl.status === "scheduled") await packPlan(pl);
+    res.json({ item: it, remake, changed });
+  });
+  async function thumbFor(pl, it) {
+    const f = path.join(planDir(pl.id), it.file);
+    await run("ffmpeg", ["-v", "error", "-y", "-ss", String(Math.min(2.5, Math.max(0.5, (it.seconds || 4) * 0.4))), "-i", f, "-frames:v", "1", "-q:v", "3", f.replace(/\.mp4$/, ".jpg")]);
+  }
+
+  // Check everything again: picture and sound, then the words (rules, and the AI editor with a key).
+  app.post("/api/plans/:id/items/:n/recheck", async (req, res) => {
+    const [pl, it] = await cutItem(req, res); if (!pl) return;
+    if (!it.file) return res.status(400).json({ error: "Make the video first" });
+    const file = path.join(planDir(pl.id), it.file);
+    it.qa = await qa(file, { long: it.style === "long" }).catch((e) => ({ ok: false, issues: [`Quality check could not run: ${e.message}`], fixed: [] }));
+    it.check = await finalCheck({ ...textOf(it), lang: pl.lang }, { qa: it.qa, ...(review ? { review } : {}) });
+    await savePlan(pl);
+    res.json({ item: it, check: it.check });
+  });
+
+  // Save as final (approved, locked: no automatic remakes or edits) or unlock it again.
+  app.post("/api/plans/:id/items/:n/final", async (req, res) => {
+    const [pl, it] = await cutItem(req, res); if (!pl) return;
+    if (!it.file) return res.status(400).json({ error: "Make the video first" });
+    const c = (await clients()).find((x) => x.id === pl.client);
+    if (req.body?.on === false) { delete it.final; await savePlan(pl); await log(c.id, `🔓 Day ${it.n + 1} unlocked for changes`, "make"); return res.json({ item: it }); }
+    if (!it.check || it.check.at < (it.cuts?.at(-1)?.at || "")) it.check = await finalCheck({ ...textOf(it), lang: pl.lang }, { qa: it.qa, ...(review ? { review } : {}) });
+    if (it.qa && it.qa.ok === false && !req.body?.anyway) return res.status(409).json({ error: `The quality check found problems: ${it.qa.issues.join("; ")}. Fix them, or save anyway.`, check: it.check });
+    it.final = { at: new Date().toISOString(), by: req.user.username, score: it.check?.score ?? null };
+    if (it.state === "needs_review" || it.state === "ready") { it.state = "ready"; it.approvedBy = req.user.username; it.approvedAt = it.final.at; }
+    await savePlan(pl);
+    await log(c.id, `🔒 Day ${it.n + 1} saved as final${it.check ? ` (score ${it.check.score}/10)` : ""}`, "make");
+    if (pl.status === "scheduled") await packPlan(pl);
+    res.json({ item: it });
+  });
+
   // Edit one day: new title, other topic, other date/time, or skip it.
   app.put("/api/plans/:id/items/:n", async (req, res) => {
     const pl = await loadPlan(req.params.id), it = pl?.items[Number(req.params.n)];
     if (!it) return res.status(404).json({ error: "not found" });
     const b = req.body || {};
+    if (it.final && ["title", "topic", "style", "hook", "myText", "aiVoice", "videoTitle"].some((k) => b[k] !== undefined)) return res.status(409).json({ error: "This video is saved as final: unlock it first (Final cut → Unlock)" });
     const drop = () => { delete it.draft; delete it.approvedAt; it.script = []; if (it.voice) { for (const f of new Set([it.voice.file, it.voice.raw].filter(Boolean))) fs.rm(path.join(planDir(pl.id), f), { force: true }).catch(() => {}); delete it.voice; } };
     if (b.title !== undefined && String(b.title).trim() && String(b.title).trim().slice(0, 90) !== it.title) { it.rejected = [...(it.rejected || []), it.title].slice(-5); delete it.hookPick; it.title = String(b.title).trim().slice(0, 90); drop(); if (it.state !== "idea") { it.state = "idea"; delete it.video; } }
     if (isTopic(b.topic) && b.topic !== it.topic) { it.topic = b.topic; drop(); if (it.state !== "idea" && !it.clip) { it.state = "idea"; delete it.video; } }
@@ -626,15 +784,18 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const v = it.draft.v, theme = lookOf(c.brand, it.topic).theme, dir = planDir(pl.id);
     let made;
     if (it.longRec) {
-      made = await longKit.editRecording(path.join(dir, it.longRec), v, file, { brand: c.brand, theme, lang: pl.lang, workDir: work,
+      const cutaways = await editorPick(c, it, v.chapters.map((x) => `${x.title}: ${x.say}`), "wide");
+      made = await longKit.editRecording(path.join(dir, it.longRec), v, file, { brand: c.brand, theme, lang: pl.lang, workDir: work, cutaways,
         hear: (f, lang) => stt(f, { lang, text: longvid.longLines(v).join(" "), workDir: work }) });
       it.longEdit = { before: Math.round(made.before), after: Math.round(made.seconds), retakes: made.retakes, fillers: made.fillers, isolated: made.isolated };
     } else if (it.voice) {
       const wav = path.join(dir, it.voice.useRaw && it.voice.raw ? it.voice.raw : it.voice.file);
-      made = await longKit.renderFaceless(v, file, { brand: c.brand, theme, lang: pl.lang, workDir: work, voiceFile: wav, words: it.voice.useRaw ? [] : it.voice.words || [] });
+      const broll = await editorPick(c, it, [`${v.title} ${v.hook}`, ...v.chapters.map((x) => `${x.title}: ${x.say}`), ""], "wide");
+      made = await longKit.renderFaceless(v, file, { brand: c.brand, theme, lang: pl.lang, workDir: work, voiceFile: wav, words: it.voice.useRaw ? [] : it.voice.words || [], broll });
       delete it.longEdit;
     } else {
-      made = await longKit.renderFaceless(v, file, { brand: c.brand, theme, lang: pl.lang, workDir: work, voiceId: c.brand?.voiceId || "" });
+      const broll = await editorPick(c, it, [`${v.title} ${v.hook}`, ...v.chapters.map((x) => `${x.title}: ${x.say}`), ""], "wide");
+      made = await longKit.renderFaceless(v, file, { brand: c.brand, theme, lang: pl.lang, workDir: work, voiceId: c.brand?.voiceId || "", broll });
       delete it.longEdit;
     }
     const name = path.basename(file, ".mp4");
@@ -660,6 +821,31 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       await finishItem(pl, sh, sfile, sname, "");
     }
     return made;
+  }
+  // The editor picks your own footage for parts of a video. kind: "wide" (16:9), "still" (photo) or "" (vertical).
+  // scenes: text per part, or "" for a part that keeps the designed background. Returns a file (or "") per part.
+  // Your shot fixes from the final cut (scene number → library clip) replace the editor's choice.
+  function shotFiles(c, it, files) {
+    return (files || []).map((f, i) => {
+      const n = it.shotFix?.[i];
+      if (n && /^[a-z0-9-]+\.mp4$/.test(n)) { const p = path.join(libraryDir(dataDir, c.id), n); if (existsSync(p)) return p; }
+      return f;
+    });
+  }
+  // AI-generated shots for one video, as the brand set them (none for "only these clips" videos)
+  const aiFor = (c, it) => { const cfg = aiShotsConfig(c.brand); return cfg.mode === "off" || it.useClips?.length || it.noAi ? null : { cfg, place: c.brand?.place || "", fetchImpl: aiFetch, wait: aiWait, log: (t) => log(c.id, `Day ${it.n + 1}: ${t}`, "make").catch(() => {}) }; };
+  async function editorPick(c, it, scenes, kind = "") {
+    let lib = await listLibrary(dataDir, c.id).catch(() => []);
+    if (it.useClips?.length) { const only = lib.filter((x) => it.useClips.includes(x.name)); if (only.length) lib = only; }
+    if (kind) lib = lib.filter((x) => libraryVersion(dataDir, c.id, x.name, kind));
+    const want = scenes.map((t, i) => ({ t, i })).filter((x) => x.t);
+    if (!lib.length || !want.length) return scenes.map(() => "");
+    const r = await editor(want.map((x) => ({ text: x.t })), lib, { usage: await footageUsage(dataDir, c.id), title: it.title, fillAll: Boolean(it.useClips?.length) }).catch(() => ({ picks: [] }));
+    const out = scenes.map(() => "");
+    it.footage = [];
+    want.forEach((x, k) => { const n = r.picks?.[k]; if (n) { out[x.i] = kind ? libraryVersion(dataDir, c.id, n, kind) : path.join(libraryDir(dataDir, c.id), n); it.footage.push({ part: x.i, name: n, why: r.why?.[k] || "" }); } });
+    await noteFootage(dataDir, c.id, it.footage.map((f) => f.name)).catch(() => {});
+    return out;
   }
   function setCarouselVideo(it, v) {
     const cta = v.slides.find((x) => x.type === "cta" && x.keyword);
@@ -774,7 +960,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       } else it.hook = null;
       const args = { topic: it.topic, idea: `${it.title}. ${it.angle}${pl.notes ? `\nWhat the creator wants: ${pl.notes}` : ""}${taught ? `\n${taught}` : ""}${hookLine(it.hook, format)}${own}`, lang: pl.lang, series: pl.series, sources: src.text };
       if (it.style === "motion" || it.style === "cartoon") {
-        const footage = (await listLibrary(dataDir, c.id).catch(() => [])).slice(0, 80).map((x) => ({ name: x.name, text: [x.description, x.tag, x.ai?.good_for?.length ? `good for ${x.ai.good_for.join(", ")}` : "", x.ai?.has_text ? "HAS ON-SCREEN TEXT" : "", x.ai?.watermark ? "HAS WATERMARK" : "", x.ai ? `quality ${x.ai.quality}/5, ${x.ai.mood}` : ""].filter(Boolean).join("; ").slice(0, 300) }));
+        const footage = (await listLibrary(dataDir, c.id).catch(() => [])).filter((x) => !it.useClips?.length || it.useClips.includes(x.name)).slice(0, 80).map((x) => ({ name: x.name, text: [x.description, x.tag, x.ai?.good_for?.length ? `good for ${x.ai.good_for.join(", ")}` : "", x.ai?.has_text ? "HAS ON-SCREEN TEXT" : "", x.ai?.watermark ? "HAS WATERMARK" : "", x.ai ? `quality ${x.ai.quality}/5, ${x.ai.mood}` : ""].filter(Boolean).join("; ").slice(0, 300) }));
         const cartoon = it.style === "cartoon" || t.format === "cartoon";
         const pastStories = cartoon ? await readJson(storiesFile(c.id), []) : [];
         it.draft = { kind: "motion", v: await motions({ ...args, footage, cartoon, pastStories }) };
@@ -865,7 +1051,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       }
       let made;
       if (d.kind === "vocab") {
-        const broll = await pickSceneFootage(d.card, { dataDir, clientId: c.id, mode: pl.background });
+        const broll = await pickSceneFootage(d.card, { dataDir, clientId: c.id, mode: pl.background, editor, prefer: it.useClips || [], ai: aiFor(c, it) });
         made = await render(d.card, file, { brand: c.brand, pack: packOf(t.pack), voice, badge, broll, audioFiles, aiVoice });
         it.video = { title: `${d.card.word}: ${d.card.meaning_en}`, caption: d.card.caption, hashtags: d.card.hashtags || [], sources: [], review_note: "" };
       } else if (d.kind === "motion") {
@@ -874,15 +1060,26 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
         const mem = JSON.parse(await fs.readFile(usageFile, "utf8").catch(() => "{}"));
         const clips = [];
         for (const x of await listLibrary(dataDir, c.id).catch(() => [])) {
+          if (it.useClips?.length && !it.useClips.includes(x.name)) continue; // "make it from these clips"
           const file = path.join(libraryDir(dataDir, c.id), x.name);
           mem.len ||= {};
           if (mem.len[x.name] === undefined) mem.len[x.name] = await duration(file).catch(() => 0);
           if (mem.len[x.name] > 0.8) clips.push({ ...x, file, seconds: mem.len[x.name] });
         }
-        if (!clips.length) {
-          const [bg] = await pickSceneFootage({ title: d.v.title, broll: it.title }, { dataDir, clientId: c.id, mode: pl.background, scenes: 1 }).catch(() => [null]);
-          if (bg) clips.push({ name: path.basename(bg), file: bg, seconds: await duration(bg).catch(() => 10) });
+        // the editor (and the AI video models, if on) chooses a shot for every scene; your fixes in the final cut win
+        const sc = d.v.scenes || [];
+        if (sc.length && pl.background !== "animated") {
+          const files = await pickSceneFootage({ title: d.v.title, queries: sc.map((x) => x.footage || x.title || it.title) }, { dataDir, clientId: c.id, mode: pl.background, scenes: sc.length, editor, prefer: it.useClips || [], ai: aiFor(c, it),
+            texts: sc.map((x) => [x.title, x.say].filter(Boolean).join(" · ")) }).catch(() => []);
+          const fixed = shotFiles(c, it, files);
+          for (const [i, f] of fixed.entries()) {
+            if (!f || !sc[i]) continue;
+            const n = path.basename(f);
+            if (it.shotFix?.[i] || !sc[i].clip || !clips.some((x) => x.name === sc[i].clip)) sc[i].clip = n;
+            if (!clips.some((x) => x.name === n)) clips.push({ name: n, file: f, seconds: await duration(f).catch(() => 6) });
+          }
         }
+        it.shots = sc.map((x) => x.clip || "");
         made = await motionRender({ ...d.v, ...lookOf(c.brand, it.topic), lookSeed: it.topic, seed: `${pl.id}|${it.n}|${it.remakes || 0}` }, file, { brand: c.brand, clips, usage: mem.usage || {}, recent: mem.recent || [], voice, audioFiles, aiVoice });
         mem.usage ||= {};
         mem.recent = noteUsage(mem.usage, made.used || [], mem.recent, { theme: made.theme, frames: made.frames });
@@ -894,18 +1091,24 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       } else if (d.kind === "carousel") {
         // slides as pictures (for Instagram/Facebook) + a swipe video (YouTube Shorts, TikTok, preview)
         for (const f of it.images || []) await fs.rm(path.join(planDir(pl.id), f), { force: true });
-        made = await carouselRender(d.v, file.replace(/\.mp4$/, ""), { brand: c.brand, theme: lookOf(c.brand, it.topic).theme });
+        // your photos behind the cover (and a quote or big-number slide), chosen by the editor
+        const photoParts = d.v.slides.map((x, k) => (k === 0 || (["quote", "stat"].includes(x.type) && k < 6) ? `${x.title} ${x.body || ""}` : ""));
+        const photos = await editorPick(c, it, photoParts, "still");
+        made = await carouselRender(d.v, file.replace(/\.mp4$/, ""), { brand: c.brand, theme: lookOf(c.brand, it.topic).theme, photos });
         it.images = made.images.map((f) => path.basename(f));
         setCarouselVideo(it, d.v);
       } else if (d.kind === "overlay") {
         const v = d.v;
-        const [bg] = v.layout === "ui" && !v.broll ? [null] : await pickSceneFootage({ title: v.title, broll: v.broll || it.title }, { dataDir, clientId: c.id, mode: pl.background, scenes: 1 });
+        const [bg] = v.layout === "ui" && !v.broll && !it.useClips?.length ? [null] : await pickSceneFootage({ title: v.title, broll: v.broll || it.title }, { dataDir, clientId: c.id, mode: pl.background, scenes: 1, editor, prefer: it.useClips || [], texts: [`${v.title} ${it.title} ${it.angle || ""}`] });
         made = await overlayRender(v, file, { brand: c.brand, voice, broll: bg, audioFiles, aiVoice });
         setOverlayVideo(it, v);
       } else {
         const v = d.v;
-        const broll = await pickSceneFootage(v, { dataDir, clientId: c.id, mode: pl.background, scenes: Math.min(6, v.beats.length) + 2 });
-        made = await render(null, file, { brand: c.brand, voice, badge, broll, video: v, audioFiles, aiVoice });
+        const broll = await pickSceneFootage(v, { dataDir, clientId: c.id, mode: pl.background, scenes: Math.min(6, v.beats.length) + 2, editor, prefer: it.useClips || [], ai: aiFor(c, it),
+          texts: [v.hook || v.title, ...v.beats.slice(0, 6).map((b) => b.text || b.say || ""), v.ending || v.cta || v.title] });
+        const shots = shotFiles(c, it, broll);
+        it.shots = shots.map((f) => (f ? path.basename(f) : ""));
+        made = await render(null, file, { brand: c.brand, voice, badge, broll: shots, video: v, audioFiles, aiVoice });
         it.video = { title: v.title, caption: v.caption, hashtags: v.hashtags || [], sources: v.sources || [], review_note: v.review_note || "", has_numbers: hasNumbers(v), script: v };
       }
       await removeFiles(audioFiles);
@@ -1043,6 +1246,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   // Make one day again from its saved script (new voiceover or other AI voice). No new writing, no AI cost.
   async function remakeOne(planId, n) {
     const pl = await loadPlan(planId), it = pl.items[n];
+    if (it.final) { if (it.state === "making") { it.state = "ready"; await savePlan(pl); } return; } // a final video is never changed by itself
     const c = (await clients()).find((x) => x.id === pl.client);
     try {
       if (!it.draft) await writeDraft(pl, c, it);
@@ -1095,8 +1299,11 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const kw = it.dm?.keyword && !it.video.caption.toUpperCase().includes(it.dm.keyword) ? `\n\n💬 Comment "${it.dm.keyword}"` : "";
     // info-reels: the cover shows the finished list (late frame), other videos the hook
     await thumb(file, it.video.style === "overlay" || it.video.style === "motion" ? Math.max(1, ((await duration(file).catch(() => 4)) * 0.8)).toFixed(2) : 2.5);
-    it.caption = `${badge ? badge + "\n" : ""}${it.video.caption}${kw}${src}\n\n${tags}`;
+    it.caption = it.ownCaption || `${badge ? badge + "\n" : ""}${it.video.caption}${kw}${src}\n\n${tags}`;
     it.file = `${name}.mp4`;
+    // the final cut's trim: kept from the full render, done again after every remake
+    await fs.rm(path.join(planDir(pl.id), `${name}.full.mp4`), { force: true });
+    if (it.trim && !it.images?.length) await applyTrim(pl, it, file, true).catch(() => {});
     it.seconds = Math.round(await duration(file).catch(() => 0));
     await fs.writeFile(path.join(planDir(pl.id), `${name}.txt`), `${it.video.title}\n\n${it.caption}\n`);
     // automatic quality check: anything wrong → a person looks first

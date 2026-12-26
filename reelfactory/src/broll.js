@@ -15,6 +15,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { demoMode } from "./content.js";
+import { editFootage } from "./editor.js";
+import { generateShots, writeShotPrompts } from "./genvideo.js";
 
 const run = promisify(execFile);
 
@@ -25,6 +27,11 @@ const words = (s) => String(s || "").toLowerCase().split(/[^a-z0-9äöüß]+/).f
 
 async function readMeta(dataDir, clientId) {
   try { return JSON.parse(await fs.readFile(metaFile(dataDir, clientId), "utf8")); } catch { return {}; }
+}
+export async function setLibraryMeta(dataDir, clientId, name, patch) {
+  const m = await readMeta(dataDir, clientId);
+  if (!m[name]) return false;
+  m[name] = { ...m[name], ...patch }; await writeMeta(dataDir, clientId, m); return true;
 }
 async function writeMeta(dataDir, clientId, meta) {
   await fs.mkdir(libraryDir(dataDir, clientId), { recursive: true });
@@ -39,7 +46,8 @@ export async function listLibrary(dataDir, clientId) {
   return (await fs.readdir(dir)).filter((n) => SAFE.test(n)).map((name) => {
     const m = meta[name] || {};
     const tag = m.tags?.length ? m.tags.join(" ") : name.replace(/-[a-f0-9]{8}\.mp4$/, "").replace(/-/g, " ");
-    return { name, tag, description: m.description || "", source: m.source || "upload", credit: m.credit || "", url: m.url || "", ai: m.ai || null };
+    return { name, tag, description: m.description || "", source: m.source || "upload", credit: m.credit || "", url: m.url || "", ai: m.ai || null,
+      kind: m.kind || "video", from: m.from || "", seconds: m.seconds || 0, portrait: m.portrait !== false, shot: m.shot || 0, shots: m.shots || 0 };
   });
 }
 
@@ -106,7 +114,7 @@ export async function describeClip(file, { image = false } = {}) {
 export async function scanLibrary(dataDir, clientId, { force = false, describe = describeClip, onProgress = () => {} } = {}) {
   const dir = libraryDir(dataDir, clientId);
   const meta = await readMeta(dataDir, clientId);
-  const names = (await fs.readdir(dir).catch(() => [])).filter((n) => n.endsWith(".mp4") && (force || !meta[n]?.ai));
+  const names = (await fs.readdir(dir).catch(() => [])).filter((n) => SAFE.test(n) && (force || !meta[n]?.ai));
   let done = 0, failed = 0;
   for (const name of names) {
     onProgress({ done, total: names.length, name });
@@ -126,34 +134,132 @@ export async function scanLibrary(dataDir, clientId, { force = false, describe =
   return { scanned: done - failed, failed, total: names.length };
 }
 
-// Normalise an upload: vertical 1080x1920, 30 fps, max 20 s, no sound. A picture becomes a 12 s clip with a
-// slow camera push-in and drift ("2.5D"), so illustrated European scenes and characters move like footage.
-export async function addToLibrary(dataDir, clientId, rawFile, tag, { image = false, source = "upload", credit = "", url = "", autoTag = true } = {}) {
+// ---------- your own footage, imported like a video editor would ----------
+// Photos (iPhone HEIC too) are turned upright and saved; videos (iPhone 4K HEVC .MOV too) are turned upright,
+// read in full (up to 3 minutes) and cut into separate SHOTS where the picture changes, so a 2-minute walk
+// becomes several 3-8 s shots that the AI looks at one by one. Every item is kept three ways:
+//   name.mp4        vertical 1080x1920, for reels and Shorts (the one listed and searched)
+//   name.wide.mp4   1920x1080, for YouTube long videos (a portrait shot sits on a blurred copy of itself)
+//   name.still.jpg  one sharp picture, for carousels, image posts and thumbnails
+export const companion = (name, kind) => name.replace(/\.mp4$/, kind === "wide" ? ".wide.mp4" : ".still.jpg");
+const MAX_SOURCE_S = 180;
+
+// Any photo → an upright JPEG. ImageMagick reads HEIC (libheif); heif-convert and ffmpeg are fallbacks.
+export async function toJpeg(raw, out) {
+  const head = await fs.readFile(raw).then((b) => b.subarray(0, 32)).catch(() => Buffer.alloc(0));
+  if (/ftyp(heic|heix|hevc|heim|heis|mif1|msf1)/.test(head.toString("latin1"))) {
+    // iPhone photos: decoded in JavaScript (works without system HEIC codecs), then turned upright by ImageMagick/ffmpeg
+    try {
+      const { default: heic } = await import("heic-convert");
+      const tmp = out + ".raw.jpg";
+      await fs.writeFile(tmp, Buffer.from(await heic({ buffer: await fs.readFile(raw), format: "JPEG", quality: 0.92 })));
+      try { await run("convert", [tmp, "-resize", "2400x2400>", "-quality", "92", out]); } catch { await fs.rename(tmp, out); }
+      await fs.rm(tmp, { force: true });
+      return out;
+    } catch { /* system tools below */ }
+  }
+  try { await run("convert", [raw + "[0]", "-auto-orient", "-resize", "2400x2400>", "-quality", "92", out]); return out; } catch { /* next */ }
+  try { await run("heif-convert", ["-q", "92", raw, out]); return out; } catch { /* next */ }
+  await run("ffmpeg", ["-v", "error", "-y", "-i", raw, "-frames:v", "1", "-q:v", "2", out]);
+  return out;
+}
+
+// Length, size as seen (after the phone's rotation) and HDR.
+export async function probeMedia(file) {
+  const { stdout } = await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,color_transfer:stream_side_data=rotation:format=duration", "-of", "json", file]);
+  const j = JSON.parse(stdout), v = j.streams?.[0] || {};
+  const rot = Math.abs(Number((v.side_data_list || []).find((x) => x.rotation !== undefined)?.rotation || 0)) % 180 === 90;
+  const w = rot ? v.height : v.width, h = rot ? v.width : v.height;
+  return { seconds: Number(j.format?.duration) || 0, width: w || 0, height: h || 0, portrait: (h || 0) > (w || 0), hdr: /smpte2084|arib-std-b67/.test(v.color_transfer || "") };
+}
+
+// Where the picture changes (camera cuts, a new scene) → shots of 2-8 s. Long steady parts are split evenly.
+export async function findShots(file, seconds, { maxShots = 8, min = 2, max = 8, threshold = 0.32 } = {}) {
+  let cuts = [];
+  try {
+    const { stderr } = await run("ffmpeg", ["-hide_banner", "-i", file, "-an", "-vf", `scale=192:-2,select='gt(scene,${threshold})',showinfo`, "-f", "null", "-"], { maxBuffer: 1 << 26 });
+    cuts = [...stderr.matchAll(/pts_time:([\d.]+)/g)].map((m) => Number(m[1]));
+  } catch { /* one shot */ }
+  const bounds = [0, ...cuts.filter((t) => t > min && t < seconds - min), seconds];
+  const shots = [];
+  for (let i = 0; i < bounds.length - 1; i++) {
+    const a = bounds[i] + (i ? 0.2 : 0.3), b = bounds[i + 1] - 0.25; // skip the shaky start and the cut itself
+    if (b - a < min) continue;
+    const n = Math.ceil((b - a) / max), len = (b - a) / n;
+    for (let k = 0; k < n; k++) shots.push([Number((a + k * len).toFixed(2)), Number((a + (k + 1) * len).toFixed(2))]);
+  }
+  if (!shots.length && seconds >= 1) shots.push([0, Math.min(seconds, max)]);
+  if (shots.length <= maxShots) return shots;
+  return Array.from({ length: maxShots }, (_, i) => shots[Math.floor((i * shots.length) / maxShots)]); // spread over the whole clip
+}
+
+const VERT = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,format=yuv420p";
+const WIDE_FROM = (portrait) => portrait
+  ? "split[a][b];[a]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,boxblur=28:3,eq=brightness=-0.1[bg];[b]scale=-2:1080[fg];[bg][fg]overlay=(W-w)/2:0,setsar=1,fps=30,format=yuv420p"
+  : "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1,fps=30,format=yuv420p";
+const enc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
+
+// Adds a photo or a video to the brand's library. Returns the first item plus `names` (all shots).
+// shots: cut a video into shots (your own footage); stock clips stay one clip.
+export async function addToLibrary(dataDir, clientId, rawFile, tag, { image = false, source = "upload", credit = "", url = "", autoTag = true, from = "", shots = source !== "pexels" && source !== "pixabay", describe = describeClip, maxShots = 8 } = {}) {
   const dir = libraryDir(dataDir, clientId);
   await fs.mkdir(dir, { recursive: true });
-  const slug = String(tag || "clip").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "clip";
-  const name = `${slug}-${crypto.randomBytes(4).toString("hex")}.mp4`;
-  const vf = image
-    ? "scale=1620:2880:force_original_aspect_ratio=increase,crop=1620:2880,zoompan=z='min(zoom+0.0007\\,1.18)':x='iw/2-(iw/zoom/2)+40*sin(on/90)':y='ih/2-(ih/zoom/2)':d=360:s=1080x1920:fps=30,format=yuv420p"
-    : "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p";
-  const out = path.join(dir, name);
-  await run("ffmpeg", ["-v", "error", "-y", ...(image ? ["-loop", "1", "-t", "12"] : []), "-i", rawFile, "-t", image ? "12" : "20", "-an", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", out]);
-  let info = null;
-  if (autoTag) {
-    info = await describeClip(out, { image }).catch(() => null); // tagging is a bonus
-  }
+  const slug = String(tag || "clip").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 34) || "clip";
+  const work = await fs.mkdtemp(path.join(dir, ".in-"));
+  const made = [];
+  try {
+    if (image || /\.(heic|heif)$/i.test(from || rawFile)) {
+      const jpg = await toJpeg(rawFile, path.join(work, "photo.jpg"));
+      const p = await probeMedia(jpg).catch(() => ({ portrait: true }));
+      const name = `${slug}-${crypto.randomBytes(4).toString("hex")}.mp4`, out = path.join(dir, name);
+      // a still picture moves: slow push-in and drift ("2.5D")
+      const zoom = (w, h) => `scale=${Math.round(w * 1.5)}:${Math.round(h * 1.5)}:force_original_aspect_ratio=increase,crop=${Math.round(w * 1.5)}:${Math.round(h * 1.5)},zoompan=z='min(zoom+0.0007\\,1.18)':x='iw/2-(iw/zoom/2)+40*sin(on/90)':y='ih/2-(ih/zoom/2)':d=360:s=${w}x${h}:fps=30,format=yuv420p`;
+      await run("ffmpeg", ["-v", "error", "-y", "-loop", "1", "-t", "12", "-i", jpg, "-t", "12", "-an", "-vf", zoom(1080, 1920), ...enc, out]);
+      const wideVf = p.portrait ? `split[a][b];[a]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,boxblur=28:3,eq=brightness=-0.1[bg];[b]scale=-2:1080[fg];[bg][fg]overlay=(W-w)/2:0,zoompan=z='min(zoom+0.0005\\,1.1)':d=360:s=1920x1080:fps=30,format=yuv420p` : zoom(1920, 1080);
+      await run("ffmpeg", ["-v", "error", "-y", "-loop", "1", "-t", "12", "-i", jpg, "-t", "12", "-an", "-vf", wideVf, ...enc, path.join(dir, companion(name, "wide"))]);
+      await run("convert", [jpg, "-resize", "1600x1600>", "-quality", "88", path.join(dir, companion(name, "still"))]).catch(() => fs.copyFile(jpg, path.join(dir, companion(name, "still"))));
+      made.push({ name, kind: "photo", at: 0, seconds: 12, portrait: p.portrait });
+    } else {
+      const p = await probeMedia(rawFile);
+      // one upright working copy first (decoding 4K HEVC once is the slow part), then the shots are cut from it
+      const proxy = path.join(work, "proxy.mp4");
+      const tone = p.hdr ? "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv," : "";
+      await run("ffmpeg", ["-v", "error", "-y", "-i", rawFile, "-t", String(MAX_SOURCE_S), "-an", "-vf", `${tone}scale='if(gt(iw,ih),1920,-2)':'if(gt(iw,ih),-2,1920)',fps=30,format=yuv420p`, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "17", proxy], { maxBuffer: 1 << 26 });
+      const secs = Math.min(p.seconds || (await probeMedia(proxy)).seconds, MAX_SOURCE_S);
+      const parts = shots ? await findShots(proxy, secs, { maxShots }) : [[0, Math.min(secs, 20)]];
+      for (const [a, b] of parts) {
+        const name = `${slug}-${crypto.randomBytes(4).toString("hex")}.mp4`, len = (b - a).toFixed(2);
+        await run("ffmpeg", ["-v", "error", "-y", "-ss", String(a), "-t", len, "-i", proxy, "-an", "-vf", VERT, ...enc, path.join(dir, name)]);
+        await run("ffmpeg", ["-v", "error", "-y", "-ss", String(a), "-t", len, "-i", proxy, "-an", "-filter_complex", WIDE_FROM(p.portrait), ...enc, path.join(dir, companion(name, "wide"))]);
+        await run("ffmpeg", ["-v", "error", "-y", "-ss", String(a + (b - a) / 2), "-i", proxy, "-frames:v", "1", "-q:v", "3", path.join(dir, companion(name, "still"))]);
+        made.push({ name, kind: "video", at: a, seconds: Number(len), portrait: p.portrait });
+      }
+    }
+  } finally { await fs.rm(work, { recursive: true, force: true }); }
+  // the AI looks at every shot (what, where, mood, quality, text/watermark, what it suits)
   const meta = await readMeta(dataDir, clientId);
-  meta[name] = { tags: [...new Set([...words(tag), ...(info?.tags || [])])], description: info?.description || "", source, credit, url, added: new Date().toISOString(), ...(info?.ai ? { ai: info.ai } : {}) };
+  for (const m of made) {
+    const info = autoTag ? await describe(path.join(dir, m.name), { image: m.kind === "photo" }).catch(() => null) : null; // tagging is a bonus
+    meta[m.name] = { tags: [...new Set([...words(tag), ...(info?.tags || [])])], description: info?.description || "", source, credit, url, added: new Date().toISOString(),
+      kind: m.kind, from: from || "", at: m.at, seconds: m.seconds, portrait: m.portrait, ...(made.length > 1 ? { shot: made.indexOf(m) + 1, shots: made.length } : {}), ...(info?.ai ? { ai: info.ai } : {}) };
+  }
   await writeMeta(dataDir, clientId, meta);
-  return { name, tag: meta[name].tags.join(" "), description: meta[name].description, source };
+  const first = made[0];
+  return { name: first.name, names: made.map((m) => m.name), tag: meta[first.name].tags.join(" "), description: meta[first.name].description, source };
 }
 
 export async function removeFromLibrary(dataDir, clientId, name) {
   if (!SAFE.test(name)) return false;
-  await fs.rm(path.join(libraryDir(dataDir, clientId), name), { force: true });
+  for (const f of [name, companion(name, "wide"), companion(name, "still")]) await fs.rm(path.join(libraryDir(dataDir, clientId), f), { force: true });
   const meta = await readMeta(dataDir, clientId);
   if (meta[name]) { delete meta[name]; await writeMeta(dataDir, clientId, meta); }
   return true;
+}
+
+// The wide (16:9) or still version of a library item, when there is one.
+export function libraryVersion(dataDir, clientId, name, kind) {
+  const f = path.join(libraryDir(dataDir, clientId), companion(name, kind));
+  return existsSync(f) ? f : "";
 }
 
 // ---------- online stock footage ----------
@@ -199,6 +305,7 @@ async function download(link, fetchImpl, dest) {
 
 // ---------- choosing footage for a reel ----------
 export const sceneQueries = (card) => {
+  if (Array.isArray(card.queries)) return card.queries.map((q) => String(q || card.title || "")); // one per scene, as given
   if (Array.isArray(card.beats)) { // any-topic video: hook, one per beat, ending
     const q = card.beats.slice(0, 6).map((b) => b.query || b.text || "");
     return [q[0] || card.title || "", ...q, q[q.length - 1] || card.title || ""];
@@ -213,12 +320,61 @@ const score = (item, q) => { const t = new Set(words(item.tag + " " + item.descr
 
 // Returns one footage file (or null) per scene, trying to use a different clip for each scene.
 // mode: auto (library, then online, then any library clip), library, stock (online only), animated (none)
-export async function pickSceneFootage(card, { dataDir, clientId, mode = "auto", fetchImpl = fetch, scenes = 6 } = {}) {
+// How often each library item was used lately (shared with the motion style), so footage rests.
+export async function footageUsage(dataDir, clientId) {
+  try { const m = JSON.parse(await fs.readFile(path.join(dataDir, "clients", clientId, "motion-usage.json"), "utf8")); return Object.fromEntries(Object.entries(m.usage || {}).map(([k, v]) => [k, v.n || 0])); } catch { return {}; }
+}
+export async function noteFootage(dataDir, clientId, names) {
+  const f = path.join(dataDir, "clients", clientId, "motion-usage.json");
+  const m = JSON.parse(await fs.readFile(f, "utf8").catch(() => "{}"));
+  m.usage ||= {};
+  for (const n of names.filter(Boolean)) { const x = (m.usage[n] ||= { n: 0, at: [] }); x.n++; }
+  await fs.mkdir(path.dirname(f), { recursive: true }); await fs.writeFile(f, JSON.stringify(m));
+}
+
+// ai: { cfg (aiShotsConfig), place, log, fetchImpl, wait } turns on AI-generated shots (top video models).
+export async function pickSceneFootage(card, { dataDir, clientId, mode = "auto", fetchImpl = fetch, scenes = 6, editor = editFootage, texts = null, prefer = [], ai = null, vertical = true } = {}) {
   const out = Array(scenes).fill(null);
   if (mode === "animated") return out;
   const queries = sceneQueries(card).slice(0, scenes);
   const used = new Set();
   let lib = dataDir && clientId && mode !== "stock" ? await listLibrary(dataDir, clientId) : [];
+  // "make it from these clips": only the chosen footage
+  if (prefer.length) { const only = lib.filter((x) => prefer.includes(x.name)); if (only.length) lib = only; }
+  // the editor chooses from the brand's own footage first (meaning, quality, no repeats, no jump cuts)
+  if (lib.length && editor) {
+    const sc = queries.map((q, i) => ({ text: [texts?.[i], q].filter(Boolean).join(" · ") }));
+    const stockOn = (mode !== "library" && Boolean(process.env.PEXELS_API_KEY || process.env.PIXABAY_API_KEY)) || (ai && ai.cfg.mode !== "off" && !prefer.length);
+    const { picks } = await editor(sc, lib, { usage: await footageUsage(dataDir, clientId), title: card.title || card.word || "", fillAll: !stockOn || prefer.length > 0 }).catch(() => ({ picks: [] }));
+    picks.forEach((n, i) => { if (n && i < scenes) { out[i] = path.join(libraryDir(dataDir, clientId), n); used.add(n); } });
+    if (picks.some(Boolean)) await noteFootage(dataDir, clientId, picks).catch(() => {});
+  }
+  // AI-generated shots: for the gaps, the opening, or every scene; your chosen photos come to life (image-to-video)
+  if (ai && ai.cfg.mode !== "off" && dataDir && clientId && !prefer.length && mode !== "animated") {
+    const want = [];
+    const sceneText = (i) => [texts?.[i], queries[i]].filter(Boolean).join(" · ") || card.title || "";
+    for (let i = 0; i < scenes; i++) {
+      const item = out[i] && lib.find((x) => path.join(libraryDir(dataDir, clientId), x.name) === out[i]);
+      if (ai.cfg.mode === "all" || !out[i] || (ai.cfg.mode === "hook" && i === 0)) want.push({ i, image: "" });
+      else if (ai.cfg.animatePhotos && item?.kind === "photo" && item.source !== "ai") want.push({ i, image: libraryVersion(dataDir, clientId, item.name, "still") || "" });
+    }
+    if (want.length) {
+      const prompts = await writeShotPrompts(want.map((w) => sceneText(w.i)), { title: card.title || "", place: ai.place || "", vertical });
+      const work = path.join(libraryDir(dataDir, clientId), `.ai-${crypto.randomBytes(4).toString("hex")}`);
+      await fs.mkdir(work, { recursive: true });
+      try {
+        const files = await generateShots(want.map((w, k) => ({ prompt: prompts[k], image: w.image, vertical })), { dataDir, clientId, cfg: ai.cfg, workDir: work, fetchImpl: ai.fetchImpl || fetchImpl, wait: ai.wait, log: ai.log || (() => {}),
+          save: async (f, j) => {
+            const item = await addToLibrary(dataDir, clientId, f, sceneText(want[prompts.indexOf(j.prompt)]?.i ?? 0).slice(0, 60), { source: "ai", credit: `AI video (${ai.cfg.model})`, from: j.image ? "AI: your photo animated" : "AI-generated", autoTag: false, maxShots: 1, describe: null });
+            const meta = { description: j.prompt.slice(0, 200) };
+            await setLibraryMeta(dataDir, clientId, item.name, meta).catch(() => {});
+            return path.join(libraryDir(dataDir, clientId), item.name);
+          } });
+        files.forEach((f, k) => { if (f) { out[want[k].i] = f; used.add(path.basename(f)); } });
+        lib = await listLibrary(dataDir, clientId);
+      } finally { await fs.rm(work, { recursive: true, force: true }); }
+    }
+  }
   const pickLib = (q, anyOk, reuse = false) => {
     const ranked = lib.map((x) => [score(x, q), x]).filter(([s, x]) => (anyOk || s > 0) && (reuse || !used.has(x.name))).sort((a, b) => b[0] - a[0]);
     if (!ranked.length) return null;
@@ -231,6 +387,7 @@ export async function pickSceneFootage(card, { dataDir, clientId, mode = "auto",
   // the scenario's place is the most specific search, so it chooses first
   const order = queries.map((_, i) => i).sort((a, b) => (queries[b] !== queries[0]) - (queries[a] !== queries[0]) || a - b);
   for (const i of order) {
+    if (out[i]) continue;
     const q = queries[i];
     const hit = lib.length ? pickLib(q, false) : null;
     if (hit) { out[i] = take(hit); continue; }

@@ -2,6 +2,17 @@
   publish = "."
 
 # Demo: every batch and plan shows the sample videos made by the real engine.
+# Demo footage previews (drawn demo scenes, not anyone's real photos)
+[[redirects]]
+  from = "/api/clients/:id/broll/:name/still"
+  to = "/samples/foot/:name.jpg"
+  status = 200
+
+[[redirects]]
+  from = "/api/clients/:id/broll/:name/clip"
+  to = "/samples/foot/:name"
+  status = 200
+
 [[redirects]]
   from = "/files/:batch/:name"
   to = "/samples/:name"

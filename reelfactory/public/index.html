@@ -162,6 +162,21 @@ textarea{min-height:70px}
 .ph{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.ph h2{margin:0;font-size:26px}
 /* overview */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.quick{border:2px solid var(--brand,#7c3aed);border-radius:14px;padding:14px 16px;margin-bottom:16px;background:linear-gradient(135deg,rgba(124,58,237,.07),rgba(234,88,12,.05))}
+.quick h3{margin:0 0 8px}.quick .qrow{display:flex;gap:8px;flex-wrap:wrap}.quick .qrow input{flex:1;min-width:240px}
+.qst{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.qst button{border:1px solid var(--line);background:var(--card,#fff);color:inherit;border-radius:999px;padding:5px 11px;cursor:pointer;font:inherit;font-size:13px}
+.qst button.on{background:var(--brand,#7c3aed);color:#fff;border-color:transparent}
+.fcut label{display:block;margin-top:10px}.fcut textarea{width:100%}.fcut.final{border-color:#16a34a}
+.shots{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.shot{position:relative;flex:0 0 54px;height:84px;border:2px solid var(--line);border-radius:8px;overflow:hidden;padding:0;background:#111;cursor:pointer}
+.shot img{width:100%;height:100%;object-fit:cover}.shot span{font-size:22px;line-height:80px}.shot i{position:absolute;left:3px;bottom:2px;color:#fff;font:700 11px Inter,sans-serif;text-shadow:0 1px 2px #000}.shot.fixed{border-color:var(--brand,#7c3aed)}
+.picker{margin-top:8px;max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px}.picker .lc{padding:0;cursor:pointer;text-align:left}
+.fcheck{margin-top:10px;padding:10px;border-radius:10px;background:rgba(234,179,8,.08);border:1px solid rgba(234,179,8,.4)}.fcheck.good{background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.4)}
+.fcheck ul{margin:6px 0 0;padding-left:4px;list-style:none}.fcheck li{margin:4px 0}
+.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
+.lc{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card,#fff);position:relative;font-size:12px}
+.lc img,.lc video{width:100%;aspect-ratio:9/12;object-fit:cover;display:block;background:#111;cursor:pointer}.lc .lt{padding:6px 8px}
+.lc .lt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lc label{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;display:flex;gap:4px;align-items:center;cursor:pointer}
+.lc .badge{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px}.lc.sel{outline:3px solid var(--brand,#7c3aed)}
 .kpi{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--paper)}
 .kpi b{display:block;font-size:28px;letter-spacing:-.02em}.kpi span{font-size:13px;color:var(--mute);font-weight:600}
 .kpi.warn{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 10%,var(--paper))}.kpi.bad{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--paper))}
@@ -383,7 +398,8 @@ function learnedHtml(L) {
     <div class="bar"><span class="note">${L?.updated ? `From ${L.videos} videos · ✓ ${f.approved || 0} approved · ⏭ ${(f.skipped || 0) + (f.changed || 0)} ideas rejected · updated ${ago(L.updated)}` : "Not learned yet"}${L?.apply?.hour ? ` · best time ${String(L.apply.hour).padStart(2, "0")}:00` : ""}</span><button class="btn ghost small" data-learn>🧠 Learn now</button></div>`;
 }
 async function paneHome() {
-  $("#pane").innerHTML = `<div class="ph"><div><h2>🏠 ${esc(cur.name)}</h2><div class="note">Everything ReelDesk is doing for this page.</div></div><div class="bar" style="margin:0"><button class="btn" data-go="plan">📅 Open the autopilot</button></div></div><div id="home"><p class="note">Loading…</p></div>`;
+  $("#pane").innerHTML = `<div class="ph"><div><h2>🏠 ${esc(cur.name)}</h2><div class="note">Everything ReelDesk is doing for this page.</div></div><div class="bar" style="margin:0"><button class="btn" data-go="plan">📅 Open the autopilot</button></div></div>${quickBox()}<div id="home"><p class="note">Loading…</p></div>`;
+  quickWire();
   $$("[data-go]").forEach((b) => (b.onclick = () => { tab = b.dataset.go; showClient(); }));
   const [r, h, act, L] = await Promise.all([api("GET", `/api/clients/${cur.id}/results`), api("GET", `/api/clients/${cur.id}/health`).catch(() => null), api("GET", `/api/clients/${cur.id}/activity`).catch(() => []), api("GET", `/api/clients/${cur.id}/learned`).catch(() => null)]);
   if (tab !== "home" || !$("#home")) return;
@@ -491,6 +507,12 @@ function paneBrand() {
       <label for="f-logo">Logo (PNG or JPG, under 1 MB)</label><input id="f-logo" type="file" accept="image/png,image/jpeg,image/webp">
       <label for="f-topics">What your page is about (helps the AI)</label><input id="f-topics" value="${esc(c.topics)}" placeholder="life in Germany, student tips, visa news">
       <label>Cartoon characters</label><div class="seg" id="f-toon">${[["3d", "🧸 3D look (light, shadow, depth)"], ["2d", "✏️ Flat 2D drawing"]].map(([k, l]) => `<label class="chip"><input type="radio" name="toon" value="${k}" ${(b.toon || "3d") === k ? "checked" : ""}> ${l}</label>`).join(" ")}</div>
+      <label>🎬 AI video shots <span class="note">(Kling, Veo, Seedance, Hailuo, Wan: the models behind Higgsfield-style apps)</span></label>
+      ${st.aiVideo ? `<div class="r2"><div><select id="f-aimode">${Object.entries(st.aiModes || {}).map(([k, l]) => `<option value="${k}" ${(b.aiVideo?.mode || "off") === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+        <div><select id="f-aimodel">${Object.entries(st.aiModels || {}).map(([k, [l, pr, sec]]) => `<option value="${k}" ${(b.aiVideo?.model || "kling") === k ? "selected" : ""}>${esc(l)} · about $${pr} per ${sec}s shot</option>`).join("")}</select></div></div>
+        <div class="r2"><label class="chip"><input type="checkbox" id="f-aiphoto" ${b.aiVideo?.animatePhotos === false ? "" : "checked"}> Bring my photos to life (photo → moving shot)</label><div><label for="f-aibudget">Monthly limit (US$)</label><input id="f-aibudget" type="number" min="0" max="2000" value="${esc(b.aiVideo?.budget ?? 30)}"></div></div>
+        <p class="note" id="f-aispend"></p>`
+      : `<p class="note">Off. To use them, the person who runs the server adds one key: <b>FAL_KEY</b> (fal.ai, all models with one key) or <b>REPLICATE_API_TOKEN</b>. Every AI shot is saved in your footage library and reused, and a monthly limit keeps the cost under control.</p>`}
       <details class="looks"><summary>🎨 Design of each video type <span class="note">(fixed: every video of a type looks the same, so people know your series)</span></summary>
         <div class="looklist">${Object.entries(st.topics || {}).map(([k, t]) => { const own = b.looks?.[k] || "", def = st.looks?.[k] || "midnight", th = st.themes || {}; const sw = (n) => th[n] ? `background:linear-gradient(135deg,${th[n][1]} 60%,${th[n][2]} 60%)` : ""; return `<div class="lk"><i style="${sw(own || def)}"></i><span>${esc(t.e || "")} ${esc(t.label.replace(/ \(.*\)/, ""))}</span><select data-look="${esc(k)}" aria-label="Design for ${esc(t.label)}"><option value="">Fixed: ${esc(th[def]?.[0] || def)}</option>${Object.entries(th).filter(([n]) => n !== def).map(([n, x]) => `<option value="${n}" ${own === n ? "selected" : ""}>${esc(x[0])}</option>`).join("")}</select></div>`; }).join("")}</div></details>
       <div class="bar"><button class="btn" id="saveC">${c.id ? "Save" : "Create and continue →"}</button><span class="err" id="cErr"></span></div>
@@ -501,6 +523,7 @@ function paneBrand() {
     if (f.size > 1_000_000) { $("#cErr").textContent = "Logo must be under 1 MB."; return; }
     const r = new FileReader(); r.onload = () => { cur.brand.logo = r.result; preview(); }; r.readAsDataURL(f);
   };
+  if ($("#f-aispend") && c.id) api("GET", `/api/clients/${c.id}/ai-video`).then((a) => { if ($("#f-aispend")) $("#f-aispend").textContent = `This month: ${a.clips} AI shots, about $${a.spent} of $${a.budget}.`; }).catch(() => {});
   $("#saveC").onclick = async () => {
     $("#cErr").textContent = "";
     const body = { name: $("#f-name").value.trim(), pack: $("#f-pack").value, topics: $("#f-topics").value.trim(), brand: readBrand() };
@@ -513,7 +536,8 @@ function paneBrand() {
 function readBrand() {
   const looks = {}; $$("[data-look]").forEach((x) => { if (x.value) looks[x.dataset.look] = x.value; });
   return { name: $("#f-name").value.trim(), primary: $("#f-primary").value, secondary: $("#f-secondary").value, accent: $("#f-accent").value, contact: $("#f-contact").value.trim(), cta: $("#f-cta").value.trim(), logo: cur.brand.logo || "",
-    looks, toon: document.querySelector('input[name="toon"]:checked')?.value || "3d" };
+    looks, toon: document.querySelector('input[name="toon"]:checked')?.value || "3d",
+    ...($("#f-aimode") ? { aiVideo: { mode: $("#f-aimode").value, model: $("#f-aimodel").value, animatePhotos: $("#f-aiphoto").checked, budget: Number($("#f-aibudget").value) || 0 } } : cur.brand.aiVideo ? { aiVideo: cur.brand.aiVideo } : {}) };
 }
 function preview() {
   const b = readBrand(), p = $("#pv");
@@ -684,6 +708,9 @@ async function renderDay() {
   const it = pl.items[dayOpen.n]; if (!it) return closeDay(true);
   const [e] = KIND[it.topic] || ["🎥"];
   const canEdit = ["idea", "failed", "ready", "needs_review", "script"].includes(it.state), busy = ["writing", "making"].includes(it.state);
+  // while it is being made, the panel refreshes itself (also when opened from Home or the footage page)
+  clearTimeout(window.dayTimer);
+  if (busy) window.dayTimer = setTimeout(() => { if (dayOpen?.pid === pl.id && dayOpen.n === it.n) { plansCache = plansCache.filter((p) => p.id !== pl.id); renderDay(); } }, 3000);
   const vocab = it.topic.indexOf("vocab") === 0;
   const posts = Object.entries(it.posts || {}).map(([p, r]) => `<div>${PLAT[p]?.[0] || p} ${r.status === "posted" ? (r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">posted</a>` : "posted") : r.status === "not-connected" ? "not connected" : r.status === "simulated" ? "demo only, not really posted" : `<span class="err">${esc(r.status)}${r.error ? ": " + esc(r.error) : ""}</span>`}${r.at ? ` <span class="note">${esc(ago(r.at))}</span>` : ""}</div>`).join("");
   const stats = it.stats ? `<div class="note">👀 ${num(it.stats.views)} · ❤️ ${num(it.stats.likes)} · 💬 ${num(it.stats.comments)} <span>(${esc(ago(it.stats.at))})</span></div>` : "";
@@ -712,6 +739,7 @@ async function renderDay() {
             ${canEdit && !["long", "carousel", "image"].includes(it.style) && it.fromLong === undefined ? `<button class="btn ghost small" data-clip>🎥 Use my own clip instead</button>` : ""}</div></div>
         ${it.state === "needs_review" ? `<div class="sec review"><b>${it.video?.has_numbers ? "🔢" : "⚖️"} Check before posting${it.video?.has_numbers ? " (money/tax/law numbers)" : ""}:</b> ${esc(it.video?.review_note || "Check every rule and number.")}${(it.video?.sources || []).map((x) => `<br>🔗 <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || x.url)}</a>`).join("")}</div>` : ""}
         ${it.qa ? `<div class="sec qa ${it.qa.ok ? "good" : ""}">${it.qa.ok ? `✅ Quality check passed (${esc(it.qa.seconds)} s, vertical, sound)` : `⚠️ <b>Quality check:</b> ${it.qa.issues.map(esc).join("; ")}`}${it.qa.fixed?.length ? ` · <span>🛠 ${it.qa.fixed.map(esc).join("; ")}</span>` : ""}</div>` : ""}
+        ${it.file && !busy ? fcutHtml(pl, it) : ""}
         ${it.hooks?.length && !it.clip && !vocab ? `<div class="sec hooks"><h3>🪝 Hook <span class="note">${it.hooks.length} written, scored, best first</span></h3>
           ${it.hooks.map((h) => { const used = it.hook?.text === h.text; return `<div class="hk ${used ? "on" : ""}"><div class="grow"><b>${esc(h.text)}</b><div class="note">${esc(st.hooks?.[h.pattern]?.[0] || h.pattern)}${h.why ? " · " + esc(h.why) : ""}</div></div><span class="sc" title="Score out of 10">${esc(h.total)}</span>${used ? `<span class="ok">✓ used</span>` : canEdit ? `<button class="btn ghost small" data-hook="${esc(h.text)}" ${busy ? "disabled" : ""}>Use</button>` : ""}</div>`; }).join("")}
           ${it.hook?.pattern === "own" ? `<div class="hk on"><div class="grow"><b>${esc(it.hook.text)}</b><div class="note">your own hook</div></div><span class="ok">✓ used</span></div>` : ""}
@@ -743,6 +771,57 @@ async function renderDay() {
           <input type="file" accept="video/*" data-clipfile><div class="bar"><button class="btn small" data-clipgo>⬆ Upload & edit</button><span class="note" data-clipmsg></span></div></div>
         <div class="sec"><h3>📝 Caption</h3><div class="note" style="white-space:pre-wrap">${esc(it.caption || "Written when the video is made.")}</div></div>
       </div></div>`;
+}
+
+// 🎬 Final cut: change the finished video, check it again, save it as final.
+function fcutHtml(pl, it) {
+  const F = it.final, ch = it.check, slides = it.images?.length;
+  const checkHtml = ch ? `<div class="fcheck ${ch.ok ? "good" : ""}"><b>${ch.ok ? "✅" : "🔎"} Score ${esc(ch.score)}/10</b> <span class="note">${ch.by === "ai" ? "AI editor + rules" : "rules (add an AI key for spelling and facts)"} · ${esc(ago(ch.at))}</span>
+      ${ch.items.length ? `<ul>${ch.items.map((x, k) => `<li class="${x.level}">${x.level === "fix" ? "🔧" : "💡"} ${esc(x.text)}${x.from ? ` <span class="note">“${esc(x.from)}” → “${esc(x.to)}”</span>${F ? "" : ` <button class="btn ghost small" data-fcapply="${k}">Apply</button>`}` : ""}</li>`).join("")}</ul>` : `<div class="note">Nothing to fix. 👌</div>`}
+      ${!F && ch.items.filter((x) => x.from).length > 1 ? `<div class="bar"><button class="btn small" data-fcapplyall>🛠 Apply all ${ch.items.filter((x) => x.from).length} corrections</button></div>` : ""}</div>` : "";
+  if (F) return `<div class="sec fcut final"><h3>🔒 Final version</h3><div class="note">Saved ${esc(ago(F.at))} by ${esc(F.by)}${F.score ? ` · score ${esc(F.score)}/10` : ""}. Nothing changes it by itself; it is posted as it is.</div>${checkHtml}
+    <div class="bar"><button class="btn ghost small" data-fccheck>🔍 Check again</button><button class="btn ghost small" data-fcunlock>🔓 Unlock to change</button></div></div>`;
+  const shots = (it.shots || []).map((n, i) => [n, i]).filter(([n]) => n);
+  return `<div class="sec fcut"><h3>🎬 Final cut <span class="note">fix anything, check, then save as final</span></h3>
+    ${shots.length ? `<label>Shots <span class="note">(click one to swap it)</span></label><div class="shots">${(it.shots || []).map((n, i) => `<button type="button" class="shot ${it.shotFix?.[i] ? "fixed" : ""}" data-fcshot="${i}" title="Scene ${i + 1}: ${esc(n || "designed background")}">${n ? `<img loading="lazy" alt="" src="/api/clients/${cur.id}/broll/${encodeURIComponent(n)}/still">` : "<span>🎨</span>"}<i>${i + 1}</i></button>`).join("")}</div><div class="picker" id="fcpick" hidden></div>` : ""}
+    ${slides ? "" : `<div class="r2"><div><label for="fc-a">✂️ Cut from the start (s)</label><input id="fc-a" data-fcin type="number" min="0" max="30" step="0.1" value="${esc(it.trim?.start || 0)}"></div><div><label for="fc-z">✂️ Cut from the end (s)</label><input id="fc-z" data-fcin type="number" min="0" max="60" step="0.1" value="${esc(it.trim?.end || 0)}"></div></div>
+    <div class="bar"><button class="btn ghost small" data-fctrim>✂️ Apply cut</button><span class="note">${it.seconds ? `now ${esc(it.seconds)} s` : ""}</span></div>`}
+    <label>🔤 Correct a word or sentence everywhere <span class="note">(on screen, voice, caption)</span></label>
+    <div class="recbar"><input data-fcin id="fc-from" placeholder="wrong text" style="flex:1"><span>→</span><input data-fcin id="fc-to" placeholder="right text" style="flex:1"><button class="btn ghost small" data-fcfix>Fix</button></div>
+    <label for="fc-cap">📝 Caption (what is posted under the video)</label><textarea id="fc-cap" data-fcin rows="5">${esc(it.caption || "")}</textarea>
+    <div class="bar"><button class="btn ghost small" data-fccap>💾 Save caption</button>${it.ownCaption ? `<button class="btn ghost small" data-fccapreset>↩ AI caption</button>` : ""}</div>
+    ${checkHtml}
+    <div class="bar"><button class="btn ghost" data-fccheck>🔍 Check everything again</button><button class="btn green" data-fcfinal>🔒 Save as final</button></div>
+    ${it.cuts?.length ? `<div class="note">Changes: ${it.cuts.slice(-4).map((x) => esc(x.changed.join(", "))).join(" · ")}</div>` : ""}</div>`;
+}
+async function fcutAction(t, pid, n) {
+  const cut = (body) => api("POST", `/api/plans/${pid}/items/${n}/cut`, body);
+  const done = () => { editing = false; plansCache = plansCache.filter((p) => p.id !== pid); renderDay(); if (tab === "plan") loadPlans(); };
+  const pl = plansCache.find((p) => p.id === pid) || await api("GET", `/api/plans/${pid}`), it = pl.items[n];
+  if (t.closest("[data-fcshot]")) {
+    const i = Number(t.closest("[data-fcshot]").dataset.fcshot), box = $("#fcpick");
+    const lib = await api("GET", `/api/clients/${cur.id}/broll`);
+    box.hidden = false; editing = true;
+    box.innerHTML = `<div class="note">Scene ${i + 1}: choose another shot${it.shotFix?.[i] ? ` · <a href="#" data-fcpick="">↩ let the editor choose</a>` : ""} · <a href="#" data-fcpickclose>close</a></div><div class="libgrid">${lib.map((x) => `<button type="button" class="lc" data-fcpick="${esc(x.name)}" data-fci="${i}" title="${esc(x.description || x.tag)}"><img loading="lazy" alt="" src="/api/clients/${cur.id}/broll/${encodeURIComponent(x.name)}/still"><div class="lt"><b>${esc(x.from || x.tag)}</b></div></button>`).join("")}</div>`;
+    box.dataset.i = i; return true;
+  }
+  if (t.closest("[data-fcpickclose]")) { $("#fcpick").hidden = true; editing = false; return true; }
+  if (t.closest("[data-fcpick]")) { const name = t.closest("[data-fcpick]").dataset.fcpick; await cut({ shot: { i: Number($("#fcpick").dataset.i), name } }); done(); return true; }
+  if (t.closest("[data-fctrim]")) { await cut({ trim: { start: Number($("#fc-a").value) || 0, end: Number($("#fc-z").value) || 0 } }); done(); return true; }
+  if (t.closest("[data-fcfix]")) { const from = $("#fc-from").value, to = $("#fc-to").value; if (!from) return true; await cut({ fixes: [{ from, to }] }); done(); return true; }
+  if (t.closest("[data-fccap]")) { await cut({ caption: $("#fc-cap").value }); done(); return true; }
+  if (t.closest("[data-fccapreset]")) { await cut({ caption: null }); done(); return true; }
+  if (t.closest("[data-fcapply]")) { const x = it.check.items[Number(t.closest("[data-fcapply]").dataset.fcapply)]; await cut({ fixes: [{ from: x.from, to: x.to }] }); done(); return true; }
+  if (t.closest("[data-fcapplyall]")) { await cut({ fixes: it.check.items.filter((x) => x.from).map(({ from, to }) => ({ from, to })) }); done(); return true; }
+  if (t.closest("[data-fccheck]")) { const b = t.closest("[data-fccheck]"); b.disabled = true; b.textContent = "🔍 Checking…"; await api("POST", `/api/plans/${pid}/items/${n}/recheck`); done(); return true; }
+  if (t.closest("[data-fcunlock]")) { await api("POST", `/api/plans/${pid}/items/${n}/final`, { on: false }); done(); return true; }
+  if (t.closest("[data-fcfinal]")) {
+    const b = t.closest("[data-fcfinal]");
+    try { await api("POST", `/api/plans/${pid}/items/${n}/final`, { anyway: b.dataset.sure === "1" }); }
+    catch (e) { b.dataset.sure = "1"; b.textContent = "🔒 Save as final anyway"; alertIn(b, e.message); return true; }
+    done(); return true;
+  }
+  return false;
 }
 
 // Record the whole voiceover in one go, with a level meter and the current line highlighted.
@@ -839,14 +918,60 @@ function paneWords() {
   loadBatches();
 }
 
+// ---------- ⚡ quick video ----------
+const QUICK = [["motion", "✨ Reel"], ["overlay", "🎞️ Footage reel"], ["classic", "📝 Text reel"], ["cartoon", "🧸 Cartoon"], ["carousel", "🖼️ Carousel"], ["image", "🟪 Image post"], ["long", "▶️ YouTube long"]];
+let quickStyle = "motion";
+function quickBox(clips = 0) {
+  return `<div class="quick" id="quick"><h3>⚡ Quick video</h3>
+    <div class="note" style="margin-bottom:8px">Type an idea and press the button. The AI writes it, picks a hook, chooses the best shots from your own footage like an editor, adds voice and music. Ready in a few minutes; it waits for your OK before posting.</div>
+    <div class="qrow"><input id="q-idea" maxlength="300" aria-label="What is the video about" placeholder="e.g. 3 mistakes Bangladeshi students make in their first month in Germany"><button class="btn" id="q-go">⚡ Make it</button></div>
+    <div class="qst">${QUICK.map(([k, l]) => `<button type="button" data-qs="${k}" class="${k === quickStyle ? "on" : ""}">${l}</button>`).join("")}</div>
+    ${clips ? `<p class="note" id="q-clips"></p>` : ""}
+    <details style="margin-top:8px"><summary class="note">✍️ I have my own words (optional)</summary><textarea id="q-words" rows="3" style="width:100%;margin-top:6px" placeholder="Paste your script. The AI keeps your words and only times them to the pictures."></textarea></details>
+    <div class="note" id="q-st" aria-live="polite"></div></div>`;
+}
+function quickWire(getClips = () => []) {
+  $$("[data-qs]").forEach((b) => (b.onclick = () => { quickStyle = b.dataset.qs; $$("[data-qs]").forEach((x) => x.classList.toggle("on", x === b)); }));
+  const go = $("#q-go"); if (!go) return;
+  $("#q-idea").onkeydown = (e) => { if (e.key === "Enter") go.click(); };
+  go.onclick = async () => {
+    const idea = $("#q-idea").value.trim(), clips = getClips();
+    if (idea.length < 3 && !clips.length) { $("#q-st").textContent = "Write what the video is about."; return; }
+    go.disabled = true; $("#q-st").textContent = "⏳ Starting…";
+    try {
+      const r = await api("POST", `/api/clients/${cur.id}/quick`, { idea: idea || "A video from my chosen clips", style: quickStyle, clips, words: $("#q-words")?.value || "" });
+      $("#q-idea").value = ""; if ($("#q-words")) $("#q-words").value = "";
+      quickWatch(r.plan, r.n, go);
+    } catch (e) { $("#q-st").textContent = e.message; go.disabled = false; }
+  };
+}
+async function quickWatch(pid, n, go, t0 = Date.now()) {
+  const pl = await api("GET", `/api/plans/${pid}`).catch(() => null), it = pl?.items[n];
+  if (!$("#q-st")) return;
+  if (!it) { go.disabled = false; return; }
+  const sec = Math.round((Date.now() - t0) / 1000);
+  if (["writing", "making", "idea", "script"].includes(it.state)) {
+    $("#q-st").textContent = `⏳ ${it.state === "writing" || it.state === "idea" ? "Writing the script and choosing the hook" : "Editing: picking your shots, voice, music"}… ${sec}s`;
+    return setTimeout(() => quickWatch(pid, n, go, t0), 3000);
+  }
+  go.disabled = false;
+  plansCache = plansCache.filter((p) => p.id !== pid);
+  if (it.state === "failed") { $("#q-st").textContent = `⚠️ ${it.error || "It did not work"}: open the Quick videos plan to try again.`; return; }
+  $("#q-st").innerHTML = `✅ Ready in ${sec}s: <a href="#" id="q-open">watch “${esc(it.title)}”</a>${it.footage?.length ? ` · ${it.footage.length} of your shots used` : ""}`;
+  $("#q-open").onclick = (e) => { e.preventDefault(); openDay(pid, n); };
+  openDay(pid, n);
+}
+
 // ---------- 4 footage ----------
 function paneFootage() {
   $("#pane").innerHTML = `<div class="ph"><h2>🎞️ Footage library</h2></div>${howto("<b>Footage.</b> Upload your own videos and photos (your city, classroom, characters). AI tags each one and uses the best match in every scene. Without footage, ReelDesk uses free stock footage or animated colours.")}
-    <div class="box"><div class="r2"><div><label for="l-file">Videos or pictures (several at once)</label><input id="l-file" type="file" multiple accept="video/*,image/png,image/jpeg,image/webp"></div><div><label for="l-tag">Extra tag words (optional)</label><input id="l-tag" placeholder="berlin street"></div></div>
+    <div class="box"><div class="r2"><div><label for="l-file">Videos or pictures (several at once)</label><input id="l-file" type="file" multiple accept="video/*,image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif,.mov"></div><div><label for="l-tag">Extra tag words (optional)</label><input id="l-tag" placeholder="berlin street"></div></div>
     <div class="bar"><button class="btn" id="l-up">⬆ Upload</button><span class="note" id="l-st"></span></div></div>
     <div class="box"><h3>🔍 AI footage detection</h3><p class="note">The AI looks at 3 moments of every clip and photo: place, objects, people, mood, quality, and whether it has burned-in text or a watermark. The script writer then picks the clip that fits each scene's topic. New uploads and Drive files are scanned by themselves.</p>
       <div class="bar"><button class="btn" id="l-scan">🔍 Scan clips not checked yet</button><button class="btn ghost" id="l-scanall">Scan all again</button><span class="note" id="l-scanst"></span></div></div>
+    ${quickBox(1)}
     <div id="lib" style="margin-top:12px"></div>`;
+  quickWire(() => [...libSel]);
   const scan = async (all) => { try { await api("POST", `/api/clients/${cur.id}/broll/scan${all ? "?all=1" : ""}`); scanWatch(); } catch (e) { $("#l-scanst").textContent = e.message; } };
   $("#l-scan").onclick = () => scan(false); $("#l-scanall").onclick = () => scan(true);
   $("#l-up").onclick = async () => {
@@ -856,7 +981,7 @@ function paneFootage() {
       $("#l-st").textContent = `Uploading and tagging ${k + 1} of ${files.length}: ${f.name}…`;
       try {
         const tag = $("#l-tag").value || f.name.replace(/\.[^.]+$/, "");
-        const r = await fetch(`/api/clients/${cur.id}/broll?tag=${encodeURIComponent(tag)}`, { method: "POST", headers: { "content-type": f.type || "application/octet-stream" }, body: f });
+        const r = await fetch(`/api/clients/${cur.id}/broll?tag=${encodeURIComponent(tag)}&name=${encodeURIComponent(f.name)}`, { method: "POST", headers: { "content-type": f.type || "application/octet-stream" }, body: f });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || "Upload failed");
         ok++;
@@ -872,9 +997,21 @@ async function scanWatch() {
   $("#l-scanst").textContent = s.state === "running" ? `Looking at clip ${Math.min(s.done + 1, s.total)} of ${s.total}…` : s.state === "done" ? `✓ Checked ${s.scanned} clips${s.failed ? `, ${s.failed} failed` : ""}` : s.state === "failed" ? s.error : "";
   if (s.state === "running") setTimeout(scanWatch, 2500); else if (s.state === "done") loadLib();
 }
+const libSel = new Set();
+function libCount() {
+  if ($("#q-clips")) $("#q-clips").innerHTML = libSel.size ? `🎯 Made only from the <b>${libSel.size}</b> shots you ticked below. <a href="#" id="q-clr">Clear</a>` : "Tip: tick shots below to make a video from exactly those. Without ticks the editor chooses from all your footage.";
+  if ($("#q-clr")) $("#q-clr").onclick = (e) => { e.preventDefault(); libSel.clear(); $$("[data-lsel]").forEach((c) => { c.checked = false; c.closest(".lc").classList.remove("sel"); }); libCount(); };
+}
 async function loadLib() {
   const lib = await api("GET", `/api/clients/${cur.id}/broll`);
-  $("#lib").innerHTML = lib.length ? `<b>${lib.length} clips</b>` + lib.map((x) => `<div class="row"><span class="pill" style="background:${x.source === "upload" ? "#ea580c" : "#2563eb"}">${esc(x.source.toUpperCase())}</span><span style="flex:1">${esc(x.description || x.tag)}<br><span class="note">${esc(x.tag)}${x.credit ? ` · by ${esc(x.credit)}` : ""}</span>${x.ai ? `<br><span class="note">🔍 ${x.ai.good_for?.length ? "good for " + esc(x.ai.good_for.join(", ")) + " · " : ""}${"★".repeat(x.ai.quality)}${x.ai.people ? " · 👥 people" : ""}${x.ai.has_text ? " · ⚠️ text on screen" : ""}${x.ai.watermark ? " · ⚠️ watermark" : ""}</span>` : `<br><span class="note">🔍 not checked by AI yet</span>`}</span><button class="btn ghost small" data-dl="${esc(x.name)}">Remove</button></div>`).join("") : `<p class="note">No footage yet.</p>`;
+  for (const n of [...libSel]) if (!lib.some((x) => x.name === n)) libSel.delete(n);
+  const own = lib.filter((x) => x.source !== "pexels" && x.source !== "pixabay");
+  const from = new Set(own.map((x) => x.from).filter(Boolean));
+  const grid = own.length ? `<h3 style="margin-top:6px">📸 Your footage <span class="note">${own.length} shots${from.size ? ` from ${from.size} files` : ""} · ${own.filter((x) => x.kind === "photo").length} photos</span></h3><div class="libgrid">${own.map((x) => `<div class="lc ${libSel.has(x.name) ? "sel" : ""}"><img loading="lazy" alt="${esc(x.description || x.tag)}" src="/api/clients/${cur.id}/broll/${encodeURIComponent(x.name)}/still" data-lplay="${esc(x.name)}" onerror="this.style.visibility='hidden'"><label><input type="checkbox" data-lsel="${esc(x.name)}" ${libSel.has(x.name) ? "checked" : ""}> use</label><span class="badge">${x.kind === "photo" ? "🖼️ photo" : `🎞️ ${Math.round(x.seconds || 0)}s`}${x.shots > 1 ? ` · ${x.shot}/${x.shots}` : ""}</span><div class="lt"><b title="${esc(x.from || x.tag)}">${esc(x.from || x.tag)}</b><span class="note">${esc((x.description || x.tag).slice(0, 70))}</span></div></div>`).join("")}</div>` : "";
+  $("#lib").innerHTML = grid + (!lib.length ? `<p class="note">No footage yet.</p>` : `<details ${own.length ? "" : "open"} style="margin-top:12px"><summary><b>All ${lib.length} clips (details, remove)</b></summary>` + lib.map((x) => `<div class="row"><span class="pill" style="background:${x.source === "upload" ? "#ea580c" : "#2563eb"}">${esc(x.source.toUpperCase())}</span><span style="flex:1">${esc(x.description || x.tag)}<br><span class="note">${esc(x.tag)}${x.credit ? ` · by ${esc(x.credit)}` : ""}</span>${x.ai ? `<br><span class="note">🔍 ${x.ai.good_for?.length ? "good for " + esc(x.ai.good_for.join(", ")) + " · " : ""}${"★".repeat(x.ai.quality)}${x.ai.people ? " · 👥 people" : ""}${x.ai.has_text ? " · ⚠️ text on screen" : ""}${x.ai.watermark ? " · ⚠️ watermark" : ""}</span>` : `<br><span class="note">🔍 not checked by AI yet</span>`}</span><button class="btn ghost small" data-dl="${esc(x.name)}">Remove</button></div>`).join("") + `</details>`);
+  $$("#lib [data-lsel]").forEach((c) => (c.onchange = () => { c.checked ? libSel.add(c.dataset.lsel) : libSel.delete(c.dataset.lsel); c.closest(".lc").classList.toggle("sel", c.checked); libCount(); }));
+  $$("#lib [data-lplay]").forEach((im) => (im.onclick = () => { const v = document.createElement("video"); v.src = `/api/clients/${cur.id}/broll/${encodeURIComponent(im.dataset.lplay)}/clip`; v.controls = true; v.autoplay = true; v.muted = true; v.playsInline = true; im.replaceWith(v); }));
+  libCount();
   $$("#lib [data-dl]").forEach((b) => (b.onclick = async () => { await api("DELETE", `/api/clients/${cur.id}/broll/${encodeURIComponent(b.dataset.dl)}`); loadLib(); }));
   if ($("#l-scanst") && !$("#l-scanst").textContent) scanWatch();
 }
@@ -1041,6 +1178,7 @@ document.addEventListener("click", async (e) => {
     if (t.closest("[data-hook]")) { await api("PUT", `/api/plans/${pid}/items/${n}`, { hook: t.closest("[data-hook]").dataset.hook }); await api("POST", `/api/plans/${pid}/items/${n}/script`); return loadPlans(); }
     if (t.closest("[data-ownhookgo]")) { const v = $("#dbody [data-ownhook]").value.trim(); if (!v) return; editing = false; await api("PUT", `/api/plans/${pid}/items/${n}`, { hook: v }); await api("POST", `/api/plans/${pid}/items/${n}/script`); return loadPlans(); }
     if (t.closest("[data-mytextgo]")) { editing = false; await api("PUT", `/api/plans/${pid}/items/${n}`, { myText: $("#dbody [data-mytext]").value }); return loadPlans(); }
+    if (t.closest("[data-fcshot],[data-fcpick],[data-fcpickclose],[data-fctrim],[data-fcfix],[data-fccap],[data-fccapreset],[data-fcapply],[data-fcapplyall],[data-fccheck],[data-fcunlock],[data-fcfinal]")) { if (t.closest("a")) e.preventDefault(); return void (await fcutAction(t, pid, Number(n))); }
     if (t.closest("[data-skip]")) { await api("PUT", `/api/plans/${pid}/items/${n}`, { skip: t.closest("[data-skip]").dataset.skip === "1" }); return loadPlans(); }
     if (t.closest("[data-edit]")) {
       const b = t.closest("[data-edit]"), ti = $("#dbody [data-title]");
@@ -1050,7 +1188,7 @@ document.addEventListener("click", async (e) => {
   } catch (err) { alertIn(t, err.message); }
 });
 // typing in a box on the day panel: don't redraw it under your fingers
-document.addEventListener("focusin", (e) => { if (e.target.closest?.("[data-ownhook],[data-mytext]")) editing = true; });
+document.addEventListener("focusin", (e) => { if (e.target.closest?.("[data-ownhook],[data-mytext],[data-fcin]")) editing = true; });
 document.addEventListener("change", async (e) => {
   const at = e.target.closest("[data-autotime]");
   if (at) { try { await api("PUT", `/api/plans/${at.closest("[data-plan]").dataset.plan}`, { autoTime: at.checked }); loadPlans(); } catch (err) { at.checked = !at.checked; alertIn(at.parentElement, err.message); } return; }

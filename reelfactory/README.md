@@ -101,6 +101,31 @@ the description with chapter stamps; `renderThumb` 1280×720 (frame from the rec
 up to 3 Shorts (centre crop, or blurred fit for slides) as new plan items (`fromLong`). QA checks 1920×1080 up to 60 min.
 `postYouTube` with `post.long`: no #Shorts, youtu.be link, `thumbnails.set`. Long items post to YouTube only (`platsFor`).
 
+**Your own footage, like a video editor** (`src/broll.js`, `src/editor.js`): every photo and video from Google Drive or an
+upload goes into the library. iPhone HEIC photos are decoded in JavaScript (`heic-convert`); videos get one upright proxy
+(rotation read, HDR tone-mapped), are split into shots at scene changes (`findShots`, up to 8 per file, 2-8 s each), and
+every shot is kept three ways: vertical 9:16 (`NAME.mp4`), wide 16:9 with a blurred fill (`NAME.wide.mp4`) and a still
+(`NAME.still.jpg`). Photos become a 12 s slow zoom. `editFootage` chooses a shot per scene: one AI call over the best
+candidates (what the AI saw, quality, text/watermark, used lately), else the same rules locally (`editLocally`): meaning
+first, no shot twice, no two shots of the same original file back to back, overused shots rest. Used by every reel style
+(motion fills `scene.clip`), carousel covers and quote slides (stills), YouTube long videos (wide shots behind see-through
+chapter slides; cutaways over your camera recording after each chapter card). `it.useClips` = make it only from ticked shots.
+
+**⚡ Quick video** (`POST /api/clients/:id/quick {idea, style, clips?, words?}`): one idea → a finished video at once, in
+the brand's "Quick videos" plan (`pl.quick`). Button on Home and in the footage library (tick shots to use only those).
+
+**AI video shots** (`src/genvideo.js`): the top video models (Kling 2.1, Veo 3 Fast, Seedance, Hailuo 02, Wan 2.2) through
+fal.ai (`FAL_KEY`) or Replicate (`REPLICATE_API_TOKEN`). Per brand (`brand.aiVideo`): off / only gaps your footage doesn't
+cover / gaps + an AI opening shot / every scene; "bring my photos to life" (image-to-video); a monthly US$ limit
+(`reserveSpend`, `data/clients/<id>/ai-video.json`). `writeShotPrompts` turns scene lines into camera prompts. Every AI
+shot is saved in the library (`source: "ai"`), so it is paid once and reused.
+
+**🎬 Final cut** (`POST /api/plans/:id/items/:n/cut|recheck|final`, `src/finalcheck.js`): swap the shot of any scene
+(`it.shotFix`, made again with the same look), cut seconds from the start/end without a re-render (`applyTrim`, kept
+through remakes from `NAME.full.mp4`), correct a word everywhere (screen, voice, caption: `replaceAll`), own caption
+(`ownCaption`). "Check again" = quality check + rules (repeated words, limits, call to action) + an AI editor review
+with one-click corrections. "Save as final" approves and locks the video (`it.final`): no edits or automatic remakes until unlocked.
+
 **40+ video types** in groups (`TOPICS`/`GROUPS` in `src/formats.js`) plus the owner's own types (`/api/topics`, saved in
 `data/custom-topics.json`), plan notes, and per-day own words (`myText`).
 

@@ -41,6 +41,9 @@ export function cleanBrand(b = {}) {
     // the fixed design of each kind of video the brand changed (type id → theme), and how characters are drawn
     looks: Object.fromEntries(Object.entries(b.looks && typeof b.looks === "object" ? b.looks : {}).filter(([k, v]) => /^[a-z0-9_]{2,40}$/.test(k) && LOOK_THEMES.includes(v)).slice(0, 80)),
     toon: b.toon === "2d" ? "2d" : "3d",
+    // AI-generated shots (top video models): when, which model, animate my photos, monthly limit in US$
+    aiVideo: { mode: ["off", "gaps", "hook", "all"].includes(b.aiVideo?.mode) ? b.aiVideo.mode : "off", model: ["kling", "seedance", "hailuo", "veo", "wan"].includes(b.aiVideo?.model) ? b.aiVideo.model : "kling",
+      animatePhotos: b.aiVideo?.animatePhotos !== false, budget: Math.max(0, Math.min(2000, Math.round(Number(b.aiVideo?.budget ?? 30)) || 0)) },
   };
 }
 

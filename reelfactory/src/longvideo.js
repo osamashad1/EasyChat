@@ -128,21 +128,23 @@ export async function renderCards(v, dir, { brand, theme = "midnight" } = {}) {
 }
 
 // Slides for the version without you: one per part (hook, chapters, ending).
-export async function renderSlides(v, dir, { brand, theme = "midnight" } = {}) {
+export async function renderSlides(v, dir, { brand, theme = "midnight", over = [] } = {}) {
   const b = cleanBrand(brand), th = THEMES[theme] || THEMES.midnight;
   const parts = [{ title: v.title, points: [], kick: b.name }, ...v.chapters.map((c, i) => ({ title: c.title, points: c.points || [], kick: `Chapter ${i + 1}` })), { title: "Subscribe for more", points: [v.cta.split(/[.!?।]/)[0]], kick: b.name }];
   const files = [];
   await page(async (br) => {
     const p = await br.newPage({ viewport: { width: W, height: H } });
     for (const [i, s] of parts.entries()) {
+      const glass = Boolean(over[i]); // a see-through slide that sits on your footage
       await p.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css(th, b)}
-.s{position:relative;width:${W}px;height:${H}px;overflow:hidden;background:linear-gradient(150deg,${th.bg[0]},${th.bg[1]});color:${th.ink}}
+.s{position:relative;width:${W}px;height:${H}px;overflow:hidden;background:${glass ? "linear-gradient(90deg,rgba(6,6,18,.84) 0%,rgba(6,6,18,.6) 48%,rgba(6,6,18,.12) 100%)" : `linear-gradient(150deg,${th.bg[0]},${th.bg[1]})`};color:${th.ink}}
 .s::after{content:"";position:absolute;width:1100px;height:1100px;right:-380px;top:-420px;border-radius:50%;background:radial-gradient(circle,${th.hl}44,transparent 65%)}
 .k{font:800 34px Inter,NotoBn;letter-spacing:5px;text-transform:uppercase;color:${th.hl}}h1{font:900 104px/1.08 Inter,NotoBn;margin:20px 0 40px;max-width:1500px}
 .in{position:absolute;left:140px;top:170px;right:140px}ul{list-style:none;padding:0;display:flex;flex-direction:column;align-items:flex-start;gap:22px}li{font:700 50px Inter,NotoBn;background:${th.card};padding:20px 34px;border-radius:20px;display:inline-block}
 .brand{position:absolute;left:140px;bottom:70px}</style></head><body><div class="s"><div class="in"><div class="k">${esc(s.kick)}</div><h1>${esc(s.title)}</h1><ul>${s.points.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div><div class="brand"><b></b>${esc(b.name)}</div></div></body></html>`, { waitUntil: "load" });
       await p.evaluate(() => document.fonts.ready);
-      const f = path.join(dir, `slide-${i}.jpg`); await p.screenshot({ path: f, type: "jpeg", quality: 90 }); files.push(f);
+      const f = path.join(dir, glass ? `slide-${i}.png` : `slide-${i}.jpg`);
+      await p.screenshot(glass ? { path: f, omitBackground: true } : { path: f, type: "jpeg", quality: 90 }); files.push(f);
     }
   });
   return files;
@@ -181,7 +183,9 @@ export function shortSegments(v, starts, seconds) {
 
 // ---------- 1. your recording ----------
 // Cleans and edits the recording, adds the cards. Returns { file, seconds, starts, retakes, fillers, cut, words }.
-export async function editRecording(video, v, out, { brand, theme, lang = "bn", hear, workDir }) {
+// cutaways: one footage file (16:9) or "" per chapter: shown full screen for a few seconds after the chapter card
+// while you keep talking (B-roll over the voice, like an editor would cut it).
+export async function editRecording(video, v, out, { brand, theme, lang = "bn", hear, workDir, cutaways = [] }) {
   const dir = workDir; await fs.mkdir(dir, { recursive: true });
   const wav = path.join(dir, "rec.wav");
   // the sound, cleaned but in time with the picture
@@ -202,18 +206,33 @@ export async function editRecording(video, v, out, { brand, theme, lang = "bn", 
   const show = [["intro", 0.4, 5], ...v.chapters.map((_, i) => [`ch${i}`, starts[i] + 0.3, starts[i] + 4.8]), ["end", Math.max(0, seconds - 7), seconds]];
   const inputs = show.flatMap(([k]) => ["-loop", "1", "-i", cards[k]]);
   let g = `[0:v]select='${sel}',setpts=N/FRAME_RATE/TB,scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[v0];[1:a]aselect='${sel}',asetpts=N/SR/TB[a]`;
-  show.forEach(([, a, b], i) => { g += `;[${i + 2}:v]format=rgba,fade=t=in:st=${a.toFixed(2)}:d=0.35:alpha=1,fade=t=out:st=${(b - 0.35).toFixed(2)}:d=0.35:alpha=1[c${i}];[v${i}][c${i}]overlay=0:0:shortest=1:enable='between(t,${a.toFixed(2)},${b.toFixed(2)})'[v${i + 1}]`; });
-  await run("ffmpeg", ["-v", "error", "-y", "-i", video, "-i", clean, ...inputs, "-filter_complex", g, "-map", `[v${show.length}]`, "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+  // B-roll windows: 5 s after a chapter starts, about 4 s, never into the next chapter or the ending
+  const cuts = [];
+  v.chapters.forEach((_, i) => { if (!cutaways[i]) return; const a = starts[i] + 5.2, b = Math.min(a + 4, (starts[i + 1] ?? seconds - 8) - 1.5); if (b - a >= 2.5) cuts.push([cutaways[i], a, b]); });
+  let last = "v0";
+  cuts.forEach(([, a, b], k) => {
+    const n = show.length + 2 + k;
+    g += `;[${n}:v]trim=0:${(b - a + 0.5).toFixed(2)},setpts=PTS-STARTPTS+${a.toFixed(2)}/TB,scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,format=yuva420p,fade=t=in:st=${a.toFixed(2)}:d=0.3:alpha=1,fade=t=out:st=${(b - 0.3).toFixed(2)}:d=0.3:alpha=1[x${k}];[${last}][x${k}]overlay=0:0:eof_action=pass:enable='between(t,${a.toFixed(2)},${b.toFixed(2)})'[w${k}]`;
+    last = `w${k}`;
+  });
+  show.forEach(([, a, b], i) => { g += `;[${i + 2}:v]format=rgba,fade=t=in:st=${a.toFixed(2)}:d=0.35:alpha=1,fade=t=out:st=${(b - 0.35).toFixed(2)}:d=0.35:alpha=1[c${i}];[${i ? `v${i}` : last}][c${i}]overlay=0:0:shortest=1:enable='between(t,${a.toFixed(2)},${b.toFixed(2)})'[v${i + 1}]`; });
+  await run("ffmpeg", ["-v", "error", "-y", "-i", video, "-i", clean, ...inputs, ...cuts.flatMap(([f]) => ["-stream_loop", "-1", "-i", f]), "-filter_complex", g, "-map", `[v${show.length}]`, "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "160k", "-t", seconds.toFixed(2), "-movflags", "+faststart", out], { maxBuffer: 1 << 26 });
-  return { file: out, seconds: await duration(out), before, starts, words: plan.words, retakes: stats.retakes, fillers: stats.fillers, cut: Math.max(0, before - seconds), isolated };
+  return { file: out, seconds: await duration(out), before, starts, words: plan.words, retakes: stats.retakes, fillers: stats.fillers, cut: Math.max(0, before - seconds), isolated, cutaways: cuts.length };
 }
 
 // ---------- 2. without you: AI voice + slides ----------
+// One part of the picture: the slide alone (slow push-in), or the see-through slide on a shot of your footage.
+function partVideo(slide, clip, seconds) {
+  if (clip) return { inputs: ["-stream_loop", "-1", "-i", clip, "-loop", "1", "-i", slide], graph: `[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=30[b];[1:v]format=rgba[s];[b][s]overlay=0:0,format=yuv420p[v]`, next: 2 };
+  return { inputs: ["-loop", "1", "-i", slide], graph: `[0:v]scale=2304:1296,zoompan=z='min(1+0.0004*on,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=30,format=yuv420p[v]`, next: 1 };
+}
 const chunks = (text) => { const out = []; let cur = ""; for (const s of String(text).split(/(?<=[.!?।])\s+/)) { if ((cur + " " + s).length > 480 && cur) { out.push(cur); cur = s; } else cur = cur ? cur + " " + s : s; } if (cur) out.push(cur); return out; };
-export async function renderFaceless(v, out, { brand, theme = "midnight", lang = "bn", voiceId = "", workDir, say = speak, voiceFile = "", words = [] }) {
+// broll: one footage file (16:9) or "" per part (title, each chapter, ending), chosen by the editor.
+export async function renderFaceless(v, out, { brand, theme = "midnight", lang = "bn", voiceId = "", workDir, say = speak, voiceFile = "", words = [], broll = [] }) {
   const dir = workDir; await fs.mkdir(dir, { recursive: true });
-  const slides = await renderSlides(v, dir, { brand, theme });
-  if (voiceFile) return yourVoiceOverSlides(v, out, { slides, dir, theme, voiceFile, words });
+  const slides = await renderSlides(v, dir, { brand, theme, over: broll });
+  if (voiceFile) return yourVoiceOverSlides(v, out, { slides, dir, theme, voiceFile, words, broll });
   const parts = longLines(v);
   const segs = [], lens = [];
   for (const [i, text] of parts.entries()) {
@@ -224,8 +243,9 @@ export async function renderFaceless(v, out, { brand, theme = "midnight", lang =
     await run("ffmpeg", ["-v", "error", "-y", ...pieces.flatMap((f) => ["-i", f]), "-filter_complex", `${pieces.map((_, k) => `[${k}:a]aresample=24000,apad=pad_dur=0.25[p${k}]`).join(";")};${pieces.map((_, k) => `[p${k}]`).join("")}concat=n=${pieces.length}:v=0:a=1[a]`, "-map", "[a]", "-ar", "24000", "-ac", "1", wav]);
     const d = (await duration(wav)) + 0.6;
     const seg = path.join(dir, `seg-${i}.mp4`);
-    // slow push-in on the slide while the voice speaks
-    await run("ffmpeg", ["-v", "error", "-y", "-loop", "1", "-i", slides[i], "-i", wav, "-filter_complex", `[0:v]scale=2304:1296,zoompan=z='min(1+0.0004*on,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=30,format=yuv420p[v];[1:a]apad[a]`,
+    // the slide (alone or on your footage) while the voice speaks
+    const pv = partVideo(slides[i], broll[i], d);
+    await run("ffmpeg", ["-v", "error", "-y", ...pv.inputs, "-i", wav, "-filter_complex", `${pv.graph};[${pv.next}:a]apad[a]`,
       "-map", "[v]", "-map", "[a]", "-t", d.toFixed(2), "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-c:a", "aac", "-ar", "48000", "-ac", "2", seg]);
     segs.push(seg); lens.push(d);
   }
@@ -240,14 +260,15 @@ export async function renderFaceless(v, out, { brand, theme = "midnight", lang =
 }
 
 // Your own recorded voice (the whole script read in one go) under the slides, each slide shown while its part is read.
-async function yourVoiceOverSlides(v, out, { slides, dir, theme, voiceFile, words }) {
+async function yourVoiceOverSlides(v, out, { slides, dir, theme, voiceFile, words, broll = [] }) {
   const total = await duration(voiceFile);
   const starts = chapterTimes(v, words, total);
   const cuts = [0, ...starts, Math.max(starts.at(-1) + 3, total - Math.min(20, total * 0.08)), total];
   const segs = [];
   for (let i = 0; i < slides.length; i++) {
     const d = Math.max(1, cuts[i + 1] - cuts[i]), seg = path.join(dir, `vseg-${i}.mp4`);
-    await run("ffmpeg", ["-v", "error", "-y", "-loop", "1", "-i", slides[i], "-filter_complex", `[0:v]scale=2304:1296,zoompan=z='min(1+0.0004*on,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=30,format=yuv420p[v]`,
+    const pv = partVideo(slides[i], broll[i], d);
+    await run("ffmpeg", ["-v", "error", "-y", ...pv.inputs, "-filter_complex", pv.graph,
       "-map", "[v]", "-t", d.toFixed(2), "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", seg]);
     segs.push(seg);
   }

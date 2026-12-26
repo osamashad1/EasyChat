@@ -104,8 +104,11 @@
       ["What I would do today", "I would ask for help earlier. Five minutes of someone else's experience can save you weeks."]].map(([t, s]) => ({ title: t, say: s, points: [] })),
     cta: "Start early, check the official source, keep copies. Subscribe, and watch the next video where I show my exact checklist." });
   const longLines = (v) => [v.hook, ...v.chapters.map((c) => c.say), v.cta];
+  const FOOT = [{"name": "demo-river-evening.mp4", "tag": "river", "description": "calm river at sunset with trees", "source": "drive", "credit": "", "kind": "video", "from": "Demo footage 1.MOV", "seconds": 4, "portrait": true, "shot": 1, "shots": 1, "ai": {"good_for": ["nature", "weekend", "calm"], "quality": 4, "people": false, "has_text": false, "watermark": false, "mood": "calm"}}, {"name": "demo-city-night.mp4", "tag": "city", "description": "city skyline at night with lit windows", "source": "drive", "credit": "", "kind": "video", "from": "Demo footage 2.MOV", "seconds": 4, "portrait": true, "shot": 1, "shots": 1, "ai": {"good_for": ["city", "night", "Germany"], "quality": 4, "people": false, "has_text": false, "watermark": false, "mood": "calm"}}, {"name": "demo-train-station.mp4", "tag": "train", "description": "train platform with an arriving train", "source": "drive", "credit": "", "kind": "video", "from": "Demo footage 3.MOV", "seconds": 4, "portrait": true, "shot": 1, "shots": 1, "ai": {"good_for": ["travel", "train", "station"], "quality": 4, "people": false, "has_text": false, "watermark": false, "mood": "calm"}}, {"name": "demo-park-walk.mp4", "tag": "park", "description": "green park path on a sunny day", "source": "drive", "credit": "", "kind": "video", "from": "Demo footage 4.MOV", "seconds": 4, "portrait": true, "shot": 1, "shots": 1, "ai": {"good_for": ["weekend", "walk", "nature"], "quality": 4, "people": false, "has_text": false, "watermark": false, "mood": "calm"}}, {"name": "demo-desk-study.mp4", "tag": "desk", "description": "student desk with laptop and notes", "source": "drive", "credit": "", "kind": "video", "from": "Demo footage 5.MOV", "seconds": 4, "portrait": true, "shot": 1, "shots": 1, "ai": {"good_for": ["study", "university", "work"], "quality": 4, "people": false, "has_text": false, "watermark": false, "mood": "calm"}}, {"name": "demo-market-street.mp4", "tag": "market", "description": "old town street with market stalls", "source": "drive", "credit": "", "kind": "video", "from": "Demo footage 6.MOV", "seconds": 4, "portrait": true, "shot": 1, "shots": 1, "ai": {"good_for": ["shopping", "food", "city"], "quality": 4, "people": false, "has_text": false, "watermark": false, "mood": "calm"}}, {"name": "demo-snow-street.mp4", "tag": "winter", "description": "snowy street with lamps in winter", "source": "drive", "credit": "", "kind": "video", "from": "Demo footage 7.MOV", "seconds": 4, "portrait": true, "shot": 1, "shots": 1, "ai": {"good_for": ["winter", "cold", "Germany"], "quality": 4, "people": false, "has_text": false, "watermark": false, "mood": "calm"}}, {"name": "demo-office-paper.mp4", "tag": "documents", "description": "documents and a pen on a table", "source": "drive", "credit": "", "kind": "video", "from": "Demo footage 8.MOV", "seconds": 4, "portrait": true, "shot": 1, "shots": 1, "ai": {"good_for": ["bureaucracy", "forms", "bank", "visa"], "quality": 4, "people": false, "has_text": false, "watermark": false, "mood": "calm"}}];
+  const shotsFor = (it) => { const k = [...String(it.title)].reduce((a, c) => a + c.charCodeAt(0), 0); return [0, 1, 2, 3, 4, 5].map((i) => FOOT[(k + i * 3) % FOOT.length].name); };
   function finishItem(it, pl) {
     giveHooks(it);
+    if (!["carousel", "image", "long"].includes(it.style) && !it.clip) { it.shots = shotsFor(it); for (const [i, n] of Object.entries(it.shotFix || {})) it.shots[i] = n; it.footage = it.shots.map((name, part) => ({ part, name })); }
     if (it.style === "carousel" || it.style === "image") {
       it.qa = { ok: true, issues: [], fixed: [], seconds: 16 };
       it.file = "carousel.mp4"; it.images = it.style === "image" ? ["car_3.jpg"] : [1, 2, 3, 4, 5, 6].map((k) => `car_${k}.jpg`);
@@ -241,7 +244,8 @@
       if (pw.length < 8) return json({ error: "Password needs at least 8 characters" }, 400);
       user.password = pw; save(); return json({ ok: true });
     }
-    if (p === "/api/status") return json({ styles: { mix: "Mix all styles", motion: "Motion graphics + my footage", cartoon: "Cartoon story (characters)", overlay: "Headline + list style", classic: "Animated cards style", carousel: "Carousel post (swipe slides)", image: "Single image post", long: "YouTube long video (8-15 min)" }, hooks: HOOK_INFO, groups: DT.groups, formats: DT.formats, themes: DT.themes, looks: DT.looks, langs: { bn: "বাংলা", en: "English", de: "Deutsch" }, stt: "azure", demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: allTopics(), platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin", enVoices: EN_VOICES, demoSite: true });
+    if (p === "/api/status") return json({ aiVideo: "fal", aiModes: { off: "Off", gaps: "Only where my footage has no good shot", hook: "Gaps + always an AI opening shot", all: "Every scene AI-made" },
+      aiModels: { kling: ["Kling 2.1 (realistic people & motion)", 0.3, 5], seedance: ["Seedance (fast, cheap, cinematic)", 0.2, 5], hailuo: ["MiniMax Hailuo 02 (strong physics)", 0.3, 6], veo: ["Google Veo 3 Fast (top quality, costly)", 1.6, 8], wan: ["Wan 2.2 (open model, cheapest)", 0.1, 5] }, styles: { mix: "Mix all styles", motion: "Motion graphics + my footage", cartoon: "Cartoon story (characters)", overlay: "Headline + list style", classic: "Animated cards style", carousel: "Carousel post (swipe slides)", image: "Single image post", long: "YouTube long video (8-15 min)" }, hooks: HOOK_INFO, groups: DT.groups, formats: DT.formats, themes: DT.themes, looks: DT.looks, langs: { bn: "বাংলা", en: "English", de: "Deutsch" }, stt: "azure", demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: allTopics(), platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin", enVoices: EN_VOICES, demoSite: true });
     if (p === "/api/users") {
       if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
       if (method === "GET") return json(S.users.map(pub));
@@ -274,6 +278,40 @@
       });
       const pl = { id: rid(), client: r[1], created: new Date().toISOString(), plannedAt: now(), status: "planning", topics, days, start, time, style: b.style || "mix", lang: b.lang || "bn", dm: b.dm !== false, platforms: b.platforms || [], series: String(b.series || "").trim(), notes: String(b.notes || "").slice(0, 800), auto: false, items, aiVoice: EN_VOICES[b.aiVoice] ? b.aiVoice : "uk-f", continuous: !!b.continuous };
       S.plans.push(pl); log(r[1], `Planned ${days} days from ${start}${driveOn(r[1]) ? " (about half the ideas from your Drive files)" : ""}`, "plan"); save(); return json(planView(pl), 202);
+    }
+    if ((r = m(/^\/api\/plans\/([^/]+)\/items\/(\d+)\/(cut|recheck|final)$/)) && method === "POST") {
+      const pl = S.plans.find((x) => x.id === r[1]), it = pl?.items[Number(r[2])], b = body_();
+      // the demo computes "made" from the time: keep the made state on the stored day before changing it
+      if (it && !it.file) { const v = planView(pl).items[it.n]; if (v.file) { Object.assign(it, v); delete it.clipAt; delete it.remakeAt; } }
+      if (it && it.remakeAt && now() - it.remakeAt > 4000) { it.state = "ready"; delete it.remakeAt; }
+      if (!it) return json({ error: "not found" }, 404);
+      if (!it.file) return json({ error: "Make the video first" }, 400);
+      if (r[3] === "final") {
+        if (b.on === false) { delete it.final; log(pl.client, `🔓 Day ${it.n + 1} unlocked for changes`, "make"); save(); return json({ item: it }); }
+        it.final = { at: new Date().toISOString(), by: user.username, score: it.check?.score ?? 9 }; it.state = "ready"; it.approvedAt = it.final.at;
+        log(pl.client, `🔒 Day ${it.n + 1} saved as final`, "make"); save(); return json({ item: it });
+      }
+      if (r[3] === "recheck") {
+        const items = [];
+        const all = [it.title, ...(it.script || []), it.caption || ""].join(" ");
+        const dup = all.match(/\b(\p{L}+)\s+\1\b/iu); if (dup) items.push({ level: "fix", text: `Repeated word: “${dup[0]}”`, from: dup[0], to: dup[1] });
+        if (!/follow|save|comment|subscribe|ফলো|সেভ|কমেন্ট/i.test(all)) items.push({ level: "tip", text: "No call to action at the end (follow, save, comment, link)." });
+        if (/germany/.test(it.caption || "") && !/Germany/.test(it.caption || "")) items.push({ level: "fix", text: "Spelling: country names start with a capital letter", by: "ai", from: "germany ", to: "Germany " });
+        items.push({ level: "tip", by: "ai", text: "Demo: on your own server the AI editor also checks spelling, facts and the hook, with one-click corrections." });
+        it.check = { at: new Date().toISOString(), ok: !items.some((x) => x.level === "fix"), score: 10 - items.filter((x) => x.level === "fix").length * 2 - 1, by: "ai", items };
+        it.qa = { ...(it.qa || {}), ok: true, issues: [] }; save(); return json({ item: it, check: it.check });
+      }
+      if (it.final) return json({ error: "This video is saved as final: unlock it first" }, 409);
+      const changed = []; let remake = false;
+      if (typeof b.caption === "string" && b.caption.trim()) { it.caption = it.ownCaption = b.caption.trim(); changed.push("caption"); }
+      if (b.caption === null) { delete it.ownCaption; changed.push("caption reset"); }
+      if (b.trim) { it.trim = { start: Number(b.trim.start) || 0, end: Number(b.trim.end) || 0 }; it.seconds = Math.max(3, (it.qa?.seconds || 28) - it.trim.start - it.trim.end); changed.push("trim"); }
+      if (b.shot) { it.shotFix ||= {}; if (b.shot.name) it.shotFix[b.shot.i] = b.shot.name; else delete it.shotFix[b.shot.i]; if (it.shots) it.shots[b.shot.i] = b.shot.name || shotsFor(it)[b.shot.i]; remake = true; changed.push(`shot ${b.shot.i + 1}`); }
+      for (const f of b.fixes || []) { if (!f.from) continue; const rp = (x) => (typeof x === "string" ? x.split(f.from).join(f.to) : x); it.title = rp(it.title); it.caption = rp(it.caption); if (it.ownCaption) it.ownCaption = rp(it.ownCaption); it.script = (it.script || []).map(rp); if (it.video) it.video.title = rp(it.video.title); remake = true; changed.push(`“${f.from}” → “${f.to}”`); }
+      delete it.check; it.cuts = [...(it.cuts || []), { at: new Date().toISOString(), by: user.username, changed }];
+      if (remake) { it.state = "making"; it.remakeAt = now(); }
+      log(pl.client, `🎬 Day ${it.n + 1} final cut: ${changed.join(", ")}`, "make"); save();
+      return json({ item: it, remake, changed });
     }
     if ((r = m(/^\/api\/plans\/([^/]+)(\/.*)?$/))) {
       const pl = S.plans.find((x) => x.id === r[1]); if (!pl) return json({ error: "not found" }, 404);
@@ -434,11 +472,26 @@
       const b = body_(); if (b.remove) delete S.notify[r[1]]; else if (String(b.botToken || "").length > 8 && String(b.chatId || "").length > 3) S.notify[r[1]] = { chat: String(b.chatId).replace(/.(?=.{3})/g, "•") }; else if (!S.notify[r[1]]) return json({ error: "Paste the bot token and the chat ID" }, 400);
       save(); const c = S.clients.find((x) => x.id === r[1]); return json({ ...c, connected: { ...(S.social[r[1]] || {}), telegram: !!S.notify[r[1]] }, notifyChat: S.notify[r[1]]?.chat || "" });
     }
+    if ((r = m(/^\/api\/clients\/([^/]+)\/ai-video$/))) { const b = S.clients.find((x) => x.id === r[1])?.brand?.aiVideo || {}; return json({ mode: b.mode || "off", provider: "fal", model: b.model || "kling", budget: b.budget ?? 30, month: "demo", spent: 0, clips: 0 }); }
+    if ((r = m(/^\/api\/clients\/([^/]+)\/quick$/)) && method === "POST") {
+      const b = body_(), idea = String(b.idea || "").trim();
+      if (idea.length < 3) return json({ error: "Write what the video is about" }, 400);
+      const c = S.clients.find((x) => x.id === r[1]);
+      let pl = S.plans.find((x) => x.client === r[1] && x.quick);
+      const today = new Date().toISOString().slice(0, 10);
+      if (!pl) { pl = { id: rid(), client: r[1], created: new Date().toISOString(), by: user.username, quick: true, status: "scheduled", progress: "Quick videos: made one by one", topics: ["life_hacks"], days: 0, start: today, time: "19:00", platforms: [], lang: "bn", style: "motion", dm: true, voice: "ai", background: "auto", items: [] }; S.plans.unshift(pl); }
+      const style = ["motion", "overlay", "classic", "cartoon", "carousel", "image", "long"].includes(b.style) ? b.style : "motion";
+      const it = { n: pl.items.length, date: today, time: pl.time, topic: "life_hacks", title: idea.slice(0, 90), angle: "", state: "writing", posts: {}, style, quick: true, clipAt: now(), ...(Array.isArray(b.clips) && b.clips.length ? { useClips: b.clips } : {}) };
+      pl.items.push(it); pl.days = pl.items.length; log(r[1], `⚡ Quick video: "${it.title}"`, "make"); save();
+      return json({ plan: pl.id, n: it.n, item: it }, 202);
+    }
     if ((r = m(/^\/api\/clients\/([^/]+)\/broll$/))) {
-      const list = (S.broll[r[1]] ||= []);
+      const list = (S.broll[r[1]] ||= FOOT.map((x) => ({ ...x })));
       if (method === "GET") return json(list);
       const tag = (u.searchParams.get("tag") || "clip").toLowerCase();
-      const item = { name: `${tag.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "clip"}-${rid().slice(0, 8)}.mp4`, tag, description: "Demo: in the real version AI watches the clip and tags it", source: "upload", credit: "" };
+      const pick = FOOT[list.length % FOOT.length];
+      const item = { ...pick, name: pick.name, tag, from: u.searchParams.get("name") || "upload", description: "Demo: on your own server your file is cut into its best shots and the AI describes each one", source: "upload", credit: "" };
+      if (list.some((x) => x.name === item.name)) return json(item, 201);
       list.push(item); save(); return json(item, 201);
     }
     if ((r = m(/^\/api\/clients\/([^/]+)\/broll\/(.+)$/)) && method === "DELETE") {

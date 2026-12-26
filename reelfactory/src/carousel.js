@@ -75,7 +75,7 @@ Big words only, no paragraphs. Every number must be true; set has_numbers and a 
 }
 
 // ---------- design ----------
-function slideHtml(s, i, n, th, b) {
+function slideHtml(s, i, n, th, b, bg = "") {
   const big = (t) => `<h1>${hl(t, s.hl)}</h1>`;
   let inner = "";
   switch (s.type) {
@@ -88,10 +88,11 @@ function slideHtml(s, i, n, th, b) {
     case "quote": inner = `<div class="qm">“</div><h1 class="q">${hl(s.title, s.hl)}</h1>${s.body ? `<p class="sub">${esc(s.body)}</p>` : ""}`; break;
     case "cta": inner = `${big(s.title)}${s.body ? `<p>${esc(s.body)}</p>` : ""}${s.keyword ? `<div class="kw">${esc(s.keyword)}</div>` : ""}<div class="acts"><span>💾 Save</span><span>↗ Share</span><span>💬 Comment</span></div>`; break;
   }
-  return `<section class="slide ${s.type}">${th.grid ? `<div class="grid"></div>` : ""}<div class="blob"></div><div class="in">${inner}</div>
+  return `<section class="slide ${s.type}${bg ? " photo" : ""}">${bg ? `<div class="ph" style="background-image:url('${bg}')"></div><div class="shade"></div>` : ""}${th.grid && !bg ? `<div class="grid"></div>` : ""}<div class="blob"></div><div class="in">${inner}</div>
     <footer>${b.logo ? `<img src="${b.logo}">` : `<b class="dot"></b>`}<span>${esc(b.name)}${b.contact ? ` · ${esc(b.contact)}` : ""}</span>${n > 1 ? `<em>${i + 1}/${n}</em>` : ""}</footer></section>`;
 }
-export function carouselHtml(v, { brand, theme = "midnight" } = {}) {
+// bgs: a picture (data: URI) or "" per slide: your own photo behind the text
+export function carouselHtml(v, { brand, theme = "midnight", bgs = [] } = {}) {
   const b = cleanBrand(brand), th = THEMES[theme] || THEMES.midnight, n = v.slides.length;
   const css = `${FONTS}*{box-sizing:border-box;margin:0}body{background:#000}
 .slide{position:relative;width:${SLIDE_W}px;height:${SLIDE_H}px;overflow:hidden;background:linear-gradient(160deg,${th.bg[0]},${th.bg[1]});color:${th.ink};font-family:Inter,NotoBn,sans-serif}
@@ -113,12 +114,15 @@ li b{width:56px;height:56px;flex:none;border-radius:50%;background:${th.hl};colo
 .kw{align-self:flex-start;font:900 96px Inter;background:${th.hl};color:#111;padding:14px 46px;border-radius:24px;transform:rotate(-2deg)}
 .acts{display:flex;gap:18px}.acts span{background:${th.card};padding:18px 28px;border-radius:40px;font:800 34px Inter,NotoBn}
 footer{position:absolute;left:96px;right:96px;bottom:70px;display:flex;align-items:center;gap:18px;font:700 30px Inter,NotoBn;color:${th.soft}}
+.ph{position:absolute;inset:0;background-size:cover;background-position:center}.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,.55) 45%,rgba(0,0,0,.88) 100%)}
+.photo .in{justify-content:flex-end}.photo h1,.photo p{color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.5)}.photo .blob{display:none}
 footer img{height:64px;max-width:200px;object-fit:contain}footer .dot{width:22px;height:22px;border-radius:50%;background:${b.primary};box-shadow:0 0 0 6px ${th.card}}footer em{margin-left:auto;font-style:normal;color:${th.ink}}`;
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${v.slides.map((s, i) => slideHtml(s, i, n, th, b)).join("")}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${v.slides.map((s, i) => slideHtml(s, i, n, th, b, /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(bgs[i] || "") ? bgs[i] : "")).join("")}</body></html>`;
 }
 
 // Pictures (one JPEG per slide) + a vertical swipe video with music. Returns { images, file, seconds }.
-export async function renderCarousel(v, outBase, { brand, theme = "midnight", workDir, video = true } = {}) {
+// photos: a JPEG file or "" per slide (chosen by the editor from your own footage)
+export async function renderCarousel(v, outBase, { brand, theme = "midnight", workDir, video = true, photos = [] } = {}) {
   const { chromium } = require("playwright");
   const dir = workDir || (await fs.mkdtemp(path.join(path.dirname(outBase), ".car-")));
   await fs.mkdir(dir, { recursive: true });
@@ -126,7 +130,9 @@ export async function renderCarousel(v, outBase, { brand, theme = "midnight", wo
   const images = [];
   try {
     const page = await browser.newPage({ viewport: { width: SLIDE_W, height: SLIDE_H } });
-    await page.setContent(carouselHtml(v, { brand, theme }), { waitUntil: "load" });
+    const bgs = [];
+    for (const f of photos) bgs.push(f ? `data:image/jpeg;base64,${(await fs.readFile(f)).toString("base64")}` : "");
+    await page.setContent(carouselHtml(v, { brand, theme, bgs }), { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
     const els = await page.$$(".slide");
     for (const [i, el] of els.entries()) { const f = `${outBase}-${i + 1}.jpg`; await el.screenshot({ path: f, type: "jpeg", quality: 92 }); images.push(f); }

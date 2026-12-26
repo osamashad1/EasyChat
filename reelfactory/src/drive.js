@@ -31,7 +31,7 @@ export function kindOf(f) {
   if (/officedocument\.wordprocessingml|msword/.test(m) || /\.docx$/i.test(n)) return "doc";
   if (/^text\//.test(m) || TEXTISH.test(n)) return "doc";
   if (/^video\//.test(m) || /\.(mp4|mov|m4v|webm|mkv)$/i.test(n)) return "video";
-  if (/^image\//.test(m) && !/svg/.test(m)) return "image";
+  if ((/^image\//.test(m) && !/svg/.test(m)) || /\.(jpe?g|png|webp|heic|heif|gif|bmp|tiff?)$/i.test(n)) return "image";
   return "skip";
 }
 
@@ -206,7 +206,7 @@ export async function syncDrive(dataDir, cid, { link, apiKey = process.env.GOOGL
   const folderId = folderIdFrom(link ?? k.link);
   if (!folderId) throw new Error("Paste a Google Drive folder link (drive.google.com/drive/folders/…)");
   if (k.folderId && k.folderId !== folderId) { // a different folder: forget the old one
-    for (const f of k.files) { if (f.library) await removeMedia?.(f.library).catch(() => {}); await fs.rm(path.join(kDir(dataDir, cid), `${f.id}.txt`), { force: true }); }
+    for (const f of k.files) { for (const n of f.shots || (f.library ? [f.library] : [])) await removeMedia?.(n).catch(() => {}); await fs.rm(path.join(kDir(dataDir, cid), `${f.id}.txt`), { force: true }); }
     k.files = [];
   }
   k.link = String(link ?? k.link); k.folderId = folderId;
@@ -238,11 +238,11 @@ export async function syncDrive(dataDir, cid, { link, apiKey = process.env.GOOGL
           await fs.writeFile(path.join(kDir(dataDir, cid), `${f.id}.txt`), text);
           rec.chars = text.length;
         } else {
-          if (was?.library) await removeMedia?.(was.library).catch(() => {});
+          for (const n of was?.shots || (was?.library ? [was.library] : [])) await removeMedia?.(n).catch(() => {});
           await download(f, dest, { apiKey, fetchImpl, maxMb: MAX_MEDIA_MB });
           const tag = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 60);
           const item = await addMedia(dest, { image: kind === "image", tag, name: f.name });
-          rec.library = item?.name || "";
+          rec.library = item?.name || ""; rec.shots = item?.names || (item?.name ? [item.name] : []);
         }
         added++; newNames.push(f.path);
       } catch (e) { rec.state = "failed"; rec.error = String(e.message || e).slice(0, 200); failed++; }
@@ -250,7 +250,7 @@ export async function syncDrive(dataDir, cid, { link, apiKey = process.env.GOOGL
       files.push(rec);
     }
     // files removed from the folder
-    for (const f of old.values()) { if (f.library) await removeMedia?.(f.library).catch(() => {}); await fs.rm(path.join(kDir(dataDir, cid), `${f.id}.txt`), { force: true }); }
+    for (const f of old.values()) { for (const n of f.shots || (f.library ? [f.library] : [])) await removeMedia?.(n).catch(() => {}); await fs.rm(path.join(kDir(dataDir, cid), `${f.id}.txt`), { force: true }); }
   } finally { await fs.rm(tmp, { recursive: true, force: true }); }
   Object.assign(k, { files, syncedAt: new Date().toISOString(), status: "ok", error: "" });
   await saveKnowledge(dataDir, cid, k);

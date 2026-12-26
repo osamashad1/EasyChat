@@ -106,3 +106,35 @@ In an open day: **← →** previous/next day · **A** approve · **R** start/st
 - Keys are stored on your server only; the page shows just the last 4 characters. *Remove* goes back to the server's `.env` value.
 - The **System check** shows whether each key works and how many ElevenLabs characters are left this month
   (one reel uses about 400–700).
+
+## Your photos and videos (Google Drive) as B-roll
+
+1. Put your photos and videos in one Google Drive folder, share it as **Anyone with the link (Viewer)**.
+2. ReelDesk → your brand → **📁 Google Drive** → paste the link → **Connect folder**.
+3. Every video is cut into its best shots (scene changes), turned upright, and kept as vertical, wide and photo versions.
+   iPhone photos (HEIC) work. Open **🎞️ Footage** to see them all.
+4. From now on the AI editor picks the right shot for every sentence of every video, never the same shot twice in one
+   video and not the same shots every day. With the Anthropic key it also "looks" at each shot (place, people, quality).
+
+## ⚡ Quick video (one button)
+
+On **Home** (or in **Footage**): type the idea, choose the kind (Reel, Footage reel, Carousel, YouTube long…), press
+**⚡ Make it**. A few minutes later the video opens. In Footage you can tick shots first: then it is made only from those.
+
+## AI video shots (Kling, Veo, Seedance…)
+
+When your footage has no shot for a sentence, ReelDesk can have a top AI video model make one, or bring your photos to
+life. The server needs one key (`FAL_KEY` from fal.ai, or `REPLICATE_API_TOKEN`). Then: **Brand → 🎬 AI video shots**:
+choose when (only gaps / gaps + AI opening / every scene), the model, and a monthly limit in US$. Each AI shot costs
+about $0.10-$1.60 and is saved to your library, so it is never paid twice.
+
+## 🎬 Final cut: fix, check, save as final
+
+Open a day with a finished video → **🎬 Final cut**:
+- **Shots**: click a scene's picture to swap it for another shot.
+- **✂️ Cut** seconds from the start or the end.
+- **🔤 Correct** a wrong word or sentence everywhere (on screen, in the voice, in the caption).
+- **📝 Caption**: write your own.
+- **🔍 Check everything again**: picture and sound check, plus spelling, limits and call to action (with the AI key an AI
+  editor too). Corrections have an **Apply** button.
+- **🔒 Save as final**: approved and locked. It is posted exactly like this; nothing changes it until you press **Unlock**.

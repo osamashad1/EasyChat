@@ -13,7 +13,8 @@ process.env.REEL_DEMO = "1";
 const run = promisify(execFile);
 const { guessTopicLocally } = await import("../src/topicguess.js");
 const { TOPICS } = await import("../src/formats.js");
-const { proBrief, playbookLook } = await import("../src/playbook.js");
+const { proBrief } = await import("../src/playbook.js");
+const { THEMES } = await import("../src/motion.js");
 const { ruleCheck } = await import("../src/finalcheck.js");
 const { createApp, lookOf } = await import("../src/server.js");
 
@@ -31,8 +32,10 @@ test("the kind of video is guessed from the idea", () => {
 test("each niche gets a pro recipe and a look, and the writer must stay on the headline", () => {
   const b = proBrief("europe_travel", "3 cheap weekend trips from Duisburg");
   for (const k of ["Hook:", "Structure:", "Pacing:", "On-screen design:", "Shots:", "Ending:", "TikTok", "STAY ON THE HEADLINE", "3 cheap weekend trips from Duisburg"]) assert.ok(b.includes(k), k);
-  assert.equal(playbookLook("money_tips"), "gold");
-  assert.equal(lookOf({}, "cooking").theme, "pop");
+  // every kind gets its own generated look (not one template): different colours per topic
+  const looks = ["money_tips", "europe_travel", "ai_tools", "cooking", "jobs_abroad", "germany_life"].map((t) => lookOf({}, t).theme);
+  assert.ok(looks.every((x) => x.startsWith("x_") && THEMES[x]));
+  assert.equal(new Set(looks.map((x) => THEMES[x].hl + THEMES[x].bg[0])).size, looks.length, "no two kinds share colours");
   assert.equal(lookOf({ looks: { cooking: "midnight" } }, "cooking").theme, "midnight", "the brand's own choice wins");
   for (const t of Object.keys(TOPICS)) assert.ok(!proBrief(t).includes("undefined"), t);
 });

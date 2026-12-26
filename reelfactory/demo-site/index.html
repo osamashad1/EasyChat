@@ -168,10 +168,12 @@ textarea{min-height:70px}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .quick{border:2px solid var(--brand,#7c3aed);border-radius:14px;padding:14px 16px;margin-bottom:16px;background:linear-gradient(135deg,rgba(124,58,237,.07),rgba(234,88,12,.05))}
 .quick h3{margin:0 0 8px}.quick .qrow{display:flex;gap:8px;flex-wrap:wrap}.quick .qrow input{flex:1;min-width:240px}
+.mkt{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:rgba(255,120,40,.05)}.mfmts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px}.mf{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card,#fff)}
+.idea .vs{align-self:flex-start;width:auto;flex:none}.vs{display:inline-block;font-size:12px;font-weight:800;color:#b45309;background:#fff3e0;border-radius:20px;padding:1px 8px;margin-left:4px}
 .idealist{display:flex;flex-direction:column;gap:6px}.idea{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff);cursor:pointer}
 .idea{margin:0;font-size:14px;font-weight:400;color:var(--ink)}.idea input[type=checkbox]{width:20px;height:20px;flex:0 0 20px;padding:0;margin:0}.idea b{font-size:15px;color:var(--ink)}
 #ideaBar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}#ideaBar[hidden]{display:none}#ideaBar select{width:auto}#ideaBar .chip{display:inline-flex;gap:6px;align-items:center;margin:0}#ideaBar .chip input{width:auto}
-.idea.on{border-color:#16a34a;background:rgba(22,163,74,.06)}.idea .grow{display:flex;flex-direction:column;flex:1;min-width:0}.idea b{outline:none;border-radius:4px}.idea b:focus{background:rgba(124,58,237,.08)}.idea select{max-width:150px}
+.idea.on{border-color:#16a34a;background:rgba(22,163,74,.06)}.idea .grow{display:flex;flex-direction:column;flex:1;min-width:0}.idea b{outline:none;border-radius:4px}.idea b:focus{background:rgba(124,58,237,.08)}.idea select{max-width:175px;width:175px}
 .qst{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.qst button{border:1px solid var(--line);background:var(--card,#fff);color:inherit;border-radius:999px;padding:5px 11px;cursor:pointer;font:inherit;font-size:13px}
 .qst button.on{background:var(--brand,#7c3aed);color:#fff;border-color:transparent}
 .fcut label{display:block;margin-top:10px}.fcut textarea{width:100%}.fcut.final{border-color:#16a34a}
@@ -407,7 +409,7 @@ function learnedHtml(L) {
 }
 async function paneHome() {
   $("#pane").innerHTML = `<div class="ph"><div><h2>🏠 ${esc(cur.name)}</h2><div class="note">Everything ReelDesk is doing for this page.</div></div><div class="bar" style="margin:0"><button class="btn" data-go="plan">📅 Open the autopilot</button></div></div>${ideasBox()}${quickBox()}<div id="home"><p class="note">Loading…</p></div>`;
-  quickWire(); ideasLoad();
+  quickWire(); ideasLoad(); mktLoad(); $("#mktGo").onclick = () => mktLoad(true);
   $$("[data-go]").forEach((b) => (b.onclick = () => { tab = b.dataset.go; showClient(); }));
   const [r, h, act, L] = await Promise.all([api("GET", `/api/clients/${cur.id}/results`), api("GET", `/api/clients/${cur.id}/health`).catch(() => null), api("GET", `/api/clients/${cur.id}/activity`).catch(() => []), api("GET", `/api/clients/${cur.id}/learned`).catch(() => null)]);
   if (tab !== "home" || !$("#home")) return;
@@ -511,6 +513,8 @@ function paneBrand() {
       <div class="r2"><div><label for="f-name">Page or client name</label><input id="f-name" value="${esc(c.name)}" placeholder="Bangla Abroad"></div>
       <div><label for="f-pack">Language for word reels</label><select id="f-pack">${Object.entries(packs).map(([k, l]) => `<option value="${k}" ${c.pack === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div></div>
       <div class="r3"><div><label for="f-primary">Main colour</label><input type="color" id="f-primary" value="${esc(b.primary)}"></div><div><label for="f-secondary">Second colour</label><input type="color" id="f-secondary" value="${esc(b.secondary)}"></div><div><label for="f-accent">Highlight</label><input type="color" id="f-accent" value="${esc(b.accent)}"></div></div>
+      <div class="r2"><div><label for="f-improunds">🔁 Self-improve: AI watches each video and remakes it with fixes</label><select id="f-improunds">${[[0, "Off"], [1, "Up to 1 extra round"], [2, "Up to 2 extra rounds (recommended)"], [3, "Up to 3 extra rounds (best, slower)"]].map(([v, l]) => `<option value="${v}" ${(b.improve?.rounds ?? 2) === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div><label for="f-imptarget">Good enough at score</label><select id="f-imptarget">${[7, 7.5, 8, 8.5, 9].map((v) => `<option value="${v}" ${(b.improve?.target ?? 8) === v ? "selected" : ""}>${v}/10</option>`).join("")}</select></div></div>
       <div class="r2"><div><label for="f-contact">Contact line on every video</label><input id="f-contact" value="${esc(b.contact)}" placeholder="@banglaabroad · 01711-000000"></div><div><label for="f-cta">Follow button text</label><input id="f-cta" value="${esc(b.cta)}"></div></div>
       <label for="f-logo">Logo (PNG or JPG, under 1 MB)</label><input id="f-logo" type="file" accept="image/png,image/jpeg,image/webp">
       <label for="f-topics">What your page is about (helps the AI)</label><input id="f-topics" value="${esc(c.topics)}" placeholder="life in Germany, student tips, visa news">
@@ -519,10 +523,11 @@ function paneBrand() {
       ${st.aiVideo ? `<div class="r2"><div><select id="f-aimode">${Object.entries(st.aiModes || {}).map(([k, l]) => `<option value="${k}" ${(b.aiVideo?.mode || "off") === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
         <div><select id="f-aimodel">${Object.entries(st.aiModels || {}).map(([k, [l, pr, sec]]) => `<option value="${k}" ${(b.aiVideo?.model || "kling") === k ? "selected" : ""}>${esc(l)} · about $${pr} per ${sec}s shot</option>`).join("")}</select></div></div>
         <div class="r2"><label class="chip"><input type="checkbox" id="f-aiphoto" ${b.aiVideo?.animatePhotos === false ? "" : "checked"}> Bring my photos to life (photo → moving shot)</label><div><label for="f-aibudget">Monthly limit (US$)</label><input id="f-aibudget" type="number" min="0" max="2000" value="${esc(b.aiVideo?.budget ?? 30)}"></div></div>
+        <label class="chip"><input type="checkbox" id="f-aikey" ${b.aiVideo?.keyframe === false ? "" : "checked"}> 🍌 Picture first: Nano Banana makes a sharp still, then the video model brings it to life (Higgsfield-style quality, +$0.04 a shot)</label>
         <p class="note" id="f-aispend"></p>`
       : `<p class="note">Off. To use them, the person who runs the server adds one key: <b>FAL_KEY</b> (fal.ai, all models with one key) or <b>REPLICATE_API_TOKEN</b>. Every AI shot is saved in your footage library and reused, and a monthly limit keeps the cost under control.</p>`}
       <details class="looks"><summary>🎨 Design of each video type <span class="note">(fixed: every video of a type looks the same, so people know your series)</span></summary>
-        <div class="looklist">${Object.entries(st.topics || {}).map(([k, t]) => { const own = b.looks?.[k] || "", def = st.looks?.[k] || "midnight", th = st.themes || {}; const sw = (n) => th[n] ? `background:linear-gradient(135deg,${th[n][1]} 60%,${th[n][2]} 60%)` : ""; return `<div class="lk"><i style="${sw(own || def)}"></i><span>${esc(t.e || "")} ${esc(t.label.replace(/ \(.*\)/, ""))}</span><select data-look="${esc(k)}" aria-label="Design for ${esc(t.label)}"><option value="">Fixed: ${esc(th[def]?.[0] || def)}</option>${Object.entries(th).filter(([n]) => n !== def).map(([n, x]) => `<option value="${n}" ${own === n ? "selected" : ""}>${esc(x[0])}</option>`).join("")}</select></div>`; }).join("")}</div></details>
+        <div class="looklist">${Object.entries(st.topics || {}).map(([k, t]) => { const own = b.looks?.[k] || "", def = st.looks?.[k] || "midnight", th = st.themes || {}; const sw = (n) => th[n] ? `background:linear-gradient(135deg,${th[n][1]} 60%,${th[n][2]} 60%)` : ""; return `<div class="lk"><i style="${sw(own || def)}"></i><span>${esc(t.e || "")} ${esc(t.label.replace(/ \(.*\)/, ""))}</span><select data-look="${esc(k)}" aria-label="Design for ${esc(t.label)}"><option value="">${def.startsWith("x_") ? "✨ Its own look (made for this kind)" : `Fixed: ${esc(th[def]?.[0] || def)}`}</option>${Object.entries(th).filter(([n]) => n !== def && !n.startsWith("x_")).map(([n, x]) => `<option value="${n}" ${own === n ? "selected" : ""}>${esc(x[0])}</option>`).join("")}</select></div>`; }).join("")}</div></details>
       <div class="bar"><button class="btn" id="saveC">${c.id ? "Save" : "Create and continue →"}</button><span class="err" id="cErr"></span></div>
     </div><div><div class="phone" id="pv"></div><p class="note" style="text-align:center">Live preview</p></div></div>`;
   ["f-name", "f-primary", "f-secondary", "f-accent", "f-contact"].forEach((i) => $("#" + i).addEventListener("input", preview));
@@ -543,9 +548,9 @@ function paneBrand() {
 }
 function readBrand() {
   const looks = {}; $$("[data-look]").forEach((x) => { if (x.value) looks[x.dataset.look] = x.value; });
-  return { name: $("#f-name").value.trim(), primary: $("#f-primary").value, secondary: $("#f-secondary").value, accent: $("#f-accent").value, contact: $("#f-contact").value.trim(), cta: $("#f-cta").value.trim(), logo: cur.brand.logo || "",
+  return { name: $("#f-name").value.trim(), primary: $("#f-primary").value, secondary: $("#f-secondary").value, accent: $("#f-accent").value, contact: $("#f-contact").value.trim(), improve: { rounds: Number($("#f-improunds").value), target: Number($("#f-imptarget").value) }, cta: $("#f-cta").value.trim(), logo: cur.brand.logo || "",
     looks, toon: document.querySelector('input[name="toon"]:checked')?.value || "3d",
-    ...($("#f-aimode") ? { aiVideo: { mode: $("#f-aimode").value, model: $("#f-aimodel").value, animatePhotos: $("#f-aiphoto").checked, budget: Number($("#f-aibudget").value) || 0 } } : cur.brand.aiVideo ? { aiVideo: cur.brand.aiVideo } : {}) };
+    ...($("#f-aimode") ? { aiVideo: { mode: $("#f-aimode").value, model: $("#f-aimodel").value, animatePhotos: $("#f-aiphoto").checked, keyframe: $("#f-aikey").checked, budget: Number($("#f-aibudget").value) || 0 } } : cur.brand.aiVideo ? { aiVideo: cur.brand.aiVideo } : {}) };
 }
 function preview() {
   const b = readBrand(), p = $("#pv");
@@ -791,7 +796,10 @@ function fcutHtml(pl, it) {
   if (F) return `<div class="sec fcut final"><h3>🔒 Final version</h3><div class="note">Saved ${esc(ago(F.at))} by ${esc(F.by)}${F.score ? ` · score ${esc(F.score)}/10` : ""}. Nothing changes it by itself; it is posted as it is.</div>${checkHtml}
     <div class="bar"><button class="btn ghost small" data-fccheck>🔍 Check again</button><button class="btn ghost small" data-fcunlock>🔓 Unlock to change</button></div></div>`;
   const shots = (it.shots || []).map((n, i) => [n, i]).filter(([n]) => n);
-  return `<div class="sec fcut"><h3>🎬 Final cut <span class="note">fix anything, check, then save as final</span></h3>
+  const rv = it.review, P = { hook: "Hook", readability: "Text", design: "Design", headline_match: "On topic", pacing: "Pace" };
+  const reviewHtml = rv ? `<div class="fcheck ${rv.score >= 8 ? "good" : ""}"><b>🔁 AI editor watched it: ${esc(rv.score)}/10</b> <span class="note">${rv.rounds?.length > 1 ? `improved by itself ${rv.rounds.map((r) => r.score).join(" → ")}, best kept` : "first version was good enough"}</span>
+    <div class="note">${Object.entries(P).map(([k, l]) => `${l} ${esc(rv.parts?.[k] ?? "–")}`).join(" · ")}</div>${rv.issues?.length ? `<ul>${rv.issues.map((x) => `<li>💡 ${esc(x)}</li>`).join("")}</ul>` : ""}</div>` : "";
+  return `<div class="sec fcut"><h3>🎬 Final cut <span class="note">fix anything, check, then save as final</span></h3>${reviewHtml}
     ${shots.length ? `<label>Shots <span class="note">(click one to swap it)</span></label><div class="shots">${(it.shots || []).map((n, i) => `<button type="button" class="shot ${it.shotFix?.[i] ? "fixed" : ""}" data-fcshot="${i}" title="Scene ${i + 1}: ${esc(n || "designed background")}">${n ? `<img loading="lazy" alt="" src="/api/clients/${cur.id}/broll/${encodeURIComponent(n)}/still">` : "<span>🎨</span>"}<i>${i + 1}</i></button>`).join("")}</div><div class="picker" id="fcpick" hidden></div>` : ""}
     ${slides ? "" : `<div class="r2"><div><label for="fc-a">✂️ Cut from the start (s)</label><input id="fc-a" data-fcin type="number" min="0" max="30" step="0.1" value="${esc(it.trim?.start || 0)}"></div><div><label for="fc-z">✂️ Cut from the end (s)</label><input id="fc-z" data-fcin type="number" min="0" max="60" step="0.1" value="${esc(it.trim?.end || 0)}"></div></div>
     <div class="bar"><button class="btn ghost small" data-fctrim>✂️ Apply cut</button><span class="note">${it.seconds ? `now ${esc(it.seconds)} s` : ""}</span></div>`}
@@ -932,12 +940,32 @@ const QSTYLE = { motion: "✨ Reel", overlay: "🎞️ Footage reel", classic: "
 function ideasBox() {
   return `<div class="quick ideas" id="ideas"><h3>💡 Ideas for you <span class="note">the AI suggests, you tick and approve</span></h3>
     <div class="note" style="margin-bottom:8px">From your kinds of videos, your Google Drive notes, your own footage and what worked best on your page. Never an idea you already made.</div>
+    <div class="bar" style="margin:0 0 10px"><button class="btn small" id="mktGo">🔥 Scan the market: what gets the most views now</button></div>
+    <div id="mkt"></div>
     <div id="ideaList"><p class="note">Loading…</p></div>
     <div class="bar" id="ideaBar" hidden><button class="btn green" id="ideaGo">✅ Approve & make <span id="ideaN"></span></button>
       <select id="ideaWhen" aria-label="When to post"><option value="daily">One per day from tomorrow</option><option value="today">All today</option></select>
       <label class="chip"><input type="checkbox" id="ideaAuto"> 🚀 Post automatically</label>
       <button class="btn ghost small" id="ideaMore">🔄 Show other ideas</button></div>
     <div class="note" id="ideaSt" aria-live="polite"></div></div>`;
+}
+function mktHtml(d) {
+  if (!d?.formats?.length) return "";
+  const by = { "youtube+web+ai": "YouTube's most-viewed shorts (30 days) + a web search of TikTok/Reels trends + AI", "web+ai": "a web search of TikTok/Reels/Shorts trends + AI (add a Google API key for YouTube view data)", youtube: "YouTube's most-viewed shorts (30 days)", "built-in": "the built-in list of proven formats (add an AI key for a live scan)" }[d.by] || d.by;
+  return `<div class="mkt"><b>🔥 Working best now</b> <span class="note">from ${esc(by)} · ${esc(new Date(d.at).toLocaleString())}</span>
+    <div class="mfmts">${d.formats.map((f) => `<div class="mf"><div><b>${esc(f.name)}</b> <span class="vs">${Number(f.score).toFixed(1)}</span></div><div class="note">${esc(f.why)}</div>${f.evidence ? `<div class="note"><i>${esc(f.evidence)}</i></div>` : ""}</div>`).join("")}</div>
+    ${d.videos?.length ? `<details><summary class="note">Top videos it looked at (${d.videos.length})</summary>${d.videos.map((v) => `<div class="note">${esc(v.title)} · ${esc(v.channel)} · <b>${Number(v.views).toLocaleString()}</b> views · <a href="${esc(v.url)}" target="_blank" rel="noopener">open</a></div>`).join("")}</details>` : ""}
+    <div class="note" style="margin-top:6px">Its ideas are at the top of the list below (🔥 + score). Tick the ones you like.</div></div>`;
+}
+async function mktLoad(run = false) {
+  const box = $("#mkt"); if (!box) return;
+  try {
+    if (run) { box.innerHTML = `<p class="note">🔎 Scanning YouTube, TikTok and Reels trends for your niches… (30-90 s)</p>`; $("#mktGo").disabled = true; }
+    const d = run ? await api("POST", `/api/clients/${cur.id}/market`, { count: 10 }) : await api("GET", `/api/clients/${cur.id}/market`);
+    box.innerHTML = mktHtml(d);
+    if (run) ideasLoad();
+  } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  if ($("#mktGo")) $("#mktGo").disabled = false;
 }
 async function ideasLoad(make = false, fresh = false) {
   const box = $("#ideaList"); if (!box) return;
@@ -949,7 +977,7 @@ async function ideasLoad(make = false, fresh = false) {
   if (!$("#ideaList")) return;
   if (!d.ideas?.length) { box.innerHTML = `<div class="bar" style="margin:0"><button class="btn" id="ideaFirst">💡 Suggest 10 ideas</button></div>`; $("#ideaFirst").onclick = () => ideasLoad(true); $("#ideaBar").hidden = true; return; }
   box.innerHTML = `<div class="idealist">${d.ideas.map((x) => `<label class="idea"><input type="checkbox" data-idea="${esc(x.id)}">
-      <span class="grow"><b contenteditable="true" spellcheck="true" data-ideatitle="${esc(x.id)}" title="Click to change the words">${esc(x.title)}</b>
+      <span class="grow"><b contenteditable="true" spellcheck="true" data-ideatitle="${esc(x.id)}" title="Click to change the words">${esc(x.title)}</b>${x.score ? ` <span class="vs" title="Expected views compared with your other ideas">🔥 ${Number(x.score).toFixed(1)}</span>` : ""}
       <span class="note">${KIND[x.topic]?.[0] || ""} ${esc(st.topics?.[x.topic]?.label.replace(/ \(.*\)/, "") || x.topic)}${x.angle && x.angle !== "Demo idea" ? ` · ${esc(x.angle)}` : ""} · <i>${esc(x.why || "")}</i></span></span>
       <select data-ideastyle="${esc(x.id)}" aria-label="Kind of post">${Object.entries(QSTYLE).map(([k, l]) => `<option value="${k}" ${k === x.style ? "selected" : ""}>${l}</option>`).join("")}</select></label>`).join("")}</div>`;
   $("#ideaBar").hidden = false;

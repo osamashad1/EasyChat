@@ -136,6 +136,12 @@ with one-click corrections. "Save as final" approves and locks the video (`it.fi
 - **Headline check**: Final cut's check flags a script that doesn't talk about its headline.
 - The online demo shows the sample video that fits the idea best and says when it is only the closest sample.
 
+## Own look per niche, viral market scan, picture-first AI shots, self-improve
+- **Own look per kind of video** (`topicStyle` in `src/playbook.js`, `makeTheme`/`topicTheme` in `src/motion.js`): every topic gets its own generated colours (golden-angle hues), background style, captions and transition, so no two kinds look alike. Built from editing *elements* studied in top Bangla creator reels, never their colours or layouts: two-colour headlines, series header with chapter progress line, keyword tapes, "? + ? + ?" open-loop cards (`locked`), count-up stat with glass bar chart (`stat`), sound wave (`wave`), word-by-word kinetic text (`kinetic`), 2×2 showcase grid (`grid`), karaoke pill captions. The AI writer picks the elements per scene. A look chosen in Brand look still wins.
+- **🔥 Market scan** (`src/trends.js`, `POST /api/clients/:id/market`): YouTube's most-viewed shorts of the last 30 days per niche (views per day; uses `GOOGLE_API_KEY` or `YOUTUBE_API_KEY` with YouTube Data API v3 enabled) + a Claude web search of TikTok/Reels/Shorts trends → the formats getting the most views now and scored ideas that go to the top of Ideas for you. Without keys: a built-in list of proven viral formats.
+- **🍌 Picture first** (`generateImage` in `src/genvideo.js`): every AI shot first gets a sharp still from Google's Nano Banana (via fal.ai or Replicate), which the video model (Kling, Veo, Seedance, Hailuo, Wan) then animates — the Higgsfield-style way to better shots. +$0.04 a shot, switch in Brand look.
+- **🔁 Self-improve** (`src/selfreview.js`): after a video is made, Claude watches 6 frames with the script, scores hook, text, design, on-topic and pace, writes fixes; the video is rewritten and remade with them until it reaches the target score (default 2 extra rounds, 8/10). The best version is kept, never a worse one. Score and rounds show in Final cut. Not used on videos voiced with your own recording.
+
 ## The full harness
 
 - **Laptop and phone dashboard**: side menu (Overview, Autopilot, Google Drive sources, Word reels, Footage, Brand, Accounts & alerts, System check); each day opens in a panel with the video, the script and a recorder.

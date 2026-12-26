@@ -60,7 +60,7 @@ test("AI video models: settings, fal.ai and Replicate calls, photos brought to l
   // in a video: the gaps your footage doesn't cover are filled with AI shots, saved to the library; the limit holds
   const calls2 = [];
   const files = await B.pickSceneFootage({ title: "Weekend in Duisburg", queries: ["river", "old harbour", "train station", "food market"] },
-    { dataDir: dir, clientId: "c9", mode: "library", scenes: 4, ai: { cfg: { ...cfg, budget: 0.6 }, fetchImpl: fakeFal(calls2), wait: 1 } });
+    { dataDir: dir, clientId: "c9", mode: "library", scenes: 4, ai: { cfg: { ...cfg, budget: 0.6, keyframe: false }, fetchImpl: fakeFal(calls2), wait: 1 } });
   assert.equal(files.filter(Boolean).length, 4, "every scene has a shot (the 4th reuses one: the limit allows 3 new ones)");
   const lib = await B.listLibrary(dir, "c9");
   assert.equal(lib.length, 3); assert.ok(lib.every((x) => x.source === "ai"));

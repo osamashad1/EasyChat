@@ -148,3 +148,21 @@ Tick the ideas you like (click a headline to change its words, pick Reel / Foota
 - The writer gets a **pro recipe for that niche**: the hook, structure, pacing, on-screen design, shots and ending that top creators use for it on YouTube Shorts, TikTok and Instagram Reels. The design look (colours, motion) also follows the niche, unless you chose your own look in Brand look.
 - The writer must stay on the exact headline (if it says 3 trips, it shows 3 trips).
 - **Final cut → Check again** warns you if a video still talks about something other than its headline.
+
+## 🎨 Every kind of video has its own look
+- Money videos, travel videos, AI-tool videos, recipes… each gets its own colours, background and style of captions, made for it. They are not copies of anyone's reels: ReelDesk uses the editing tricks top creators use (big number with a chart, "? + ? + ?" secret cards, keyword tapes, sound wave, 2×2 grid, word-by-word text, series header with a progress line) and puts them together its own way for each topic.
+- Want one fixed look? Choose it in **Brand look**.
+
+## 🔥 What goes viral now (market scan)
+- **Overview → 💡 Ideas for you → 🔥 Scan the market.** ReelDesk checks which videos in your niches get the most views right now (YouTube Shorts view counts, plus a web search of TikTok and Reels trends) and shows the formats that work best, with the reason.
+- Its ideas appear at the top of the list with a 🔥 score. Tick the ones you like and press **Approve & make**.
+- For YouTube view numbers, add a Google API key in **Keys & voices** and switch on "YouTube Data API v3" for it in Google Cloud. Without keys you get the built-in list of proven formats.
+
+## 🍌 Higgsfield-style AI shots (picture first)
+- With an AI video key (fal.ai or Replicate), every AI shot is made in two steps: **Nano Banana** makes a sharp, well-lit picture, then the video model brings it to life. Sharper faces, better light, fewer strange frames. Switch it in **Brand look → AI shots** (+$0.04 a shot).
+
+## 🔁 The AI makes every video better by itself
+- After a video is made, the AI editor watches it and scores it out of 10 (hook, text, design, on topic, pace). Below your target, it writes what to fix and makes the video again — up to 2 extra times — and keeps the best version.
+- You see the score and how it improved (for example 7.4 → 9.3) in the video's **Final cut** box.
+- Set it in **Brand look → Self-improve** (off, 1, 2 or 3 extra rounds; good enough at 7–9/10).
+

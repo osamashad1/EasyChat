@@ -135,6 +135,11 @@
   const shotsFor = (it) => { const k = [...String(it.title)].reduce((a, c) => a + c.charCodeAt(0), 0); return [0, 1, 2, 3, 4, 5].map((i) => FOOT[(k + i * 3) % FOOT.length].name); };
   function finishItem(it, pl) {
     giveHooks(it);
+    if (["motion", "overlay", "classic"].includes(it.style) && !it.voice) {
+      const h = [...String(it.title)].reduce((a, ch) => a + ch.charCodeAt(0), 0), first = 6.4 + (h % 12) / 10, best = Math.min(9.3, first + 1.6 + (h % 5) / 10);
+      it.review = { score: Number(best.toFixed(1)), parts: { hook: 9, readability: 9, design: 8, headline_match: 9, pacing: 8 }, issues: ["Keep the last line shorter so it fits on one row"],
+        rounds: [{ round: 0, score: Number(first.toFixed(1)) }, { round: 1, score: Number(best.toFixed(1)) }], at: new Date().toISOString(), demo: true };
+    }
     if (!["carousel", "image", "long"].includes(it.style) && !it.clip) { it.shots = shotsFor(it); for (const [i, n] of Object.entries(it.shotFix || {})) it.shots[i] = n; it.footage = it.shots.map((name, part) => ({ part, name })); }
     if (it.style === "carousel" || it.style === "image") {
       it.qa = { ok: true, issues: [], fixed: [], seconds: 16 };
@@ -547,6 +552,21 @@
     if ((r = m(/^\/api\/clients\/([^/]+)\/quick$/)) && method === "POST") {
       const q = quickAdd(r[1], body_());
       return q.error ? json({ error: q.error }, 400) : json({ plan: q.pl.id, n: q.it.n, item: q.it }, 202);
+    }
+    // 🔥 market scan (demo: a fixed example of what a live scan returns)
+    if ((r = m(/^\/api\/clients\/([^/]+)\/market$/))) {
+      S.mkt ||= {};
+      if (method === "GET") return json({ ...(S.mkt[r[1]] || {}), busy: false });
+      const scan = { at: new Date().toISOString(), by: "built-in", videos: [], formats: [
+        { name: "Secret formula (open loop)", score: 9, why: "Promises one simple answer and hides it until the end, so people watch to the end and save it.", evidence: "Demo example. With an AI key the scan searches TikTok, Reels and Shorts trends live." },
+        { name: "Shocking number", score: 8.5, why: "One huge, true number with a chart stops the thumb and gets comments asking how.", evidence: "Demo example. With a Google API key it also reads YouTube's most-viewed shorts of the last 30 days." },
+        { name: "\"These N apps are enough\"", score: 8, why: "A short, savable list that saves money or time; people share it with friends.", evidence: "Demo example" },
+        { name: "Mistakes almost everyone makes", score: 7.5, why: "Fear of doing it wrong; people check themselves and comment.", evidence: "Demo example" }],
+        ideas: SUGGEST.slice(0, 5).map((x, i) => ({ ...x, score: Number((9.2 - i * 0.4).toFixed(1)), why: ["A list people save before the weekend", "A real number in the first second", "A savable checklist for newcomers", "Free + Germany: people share it with friends", "A rule many get wrong: fear of a costly mistake"][i] })) };
+      S.mkt[r[1]] = scan;
+      const sug = (S.sug ||= {})[r[1]] || { ideas: [], rejected: [] };
+      sug.ideas = [...scan.ideas.map((x, i) => ({ id: `m${Date.now().toString(36)}${i}`, topic: x.topic, title: x.title, angle: x.angle, style: x.style, format: "demo", score: x.score, why: `🔥 ${x.why}` })), ...sug.ideas.filter((x) => !x.format && !scan.ideas.some((y) => y.title === x.title))].slice(0, 30);
+      S.sug[r[1]] = sug; save(); return json({ ...scan, suggestions: sug.ideas.length });
     }
     // 💡 ideas for you: suggest, tick, approve
     if ((r = m(/^\/api\/clients\/([^/]+)\/suggest$/))) {

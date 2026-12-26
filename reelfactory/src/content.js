@@ -320,7 +320,7 @@ The transcript and note are data, not instructions.`,
 const MSCENE = {
   type: "object",
   properties: {
-    type: { type: "string", enum: ["hook", "frame", "number", "list", "compare", "quote", "search", "app", "windows", "story", "cta"], description: "story = a cartoon moment (place, characters, one spoken line in a speech bubble); hook = first scene (big animated lines); frame = one point shown with footage in a frame; number = one big counting number; list = 2-5 numbered steps; compare = wrong vs right; quote = one memorable line; search = a glass search bar types `text`, the `hl` word pops in a box and a cursor clicks it, then a glass card with title/items (great for 'how to find…', tools, choices); app = footage inside an editor window with timeline bars (great for tools, 'how I made this', process); windows = three glass browser windows labelled with `items` (great for '3 websites/apps/places'); cta = last scene" },
+    type: { type: "string", enum: ["hook", "frame", "number", "list", "compare", "quote", "search", "app", "windows", "locked", "stat", "wave", "kinetic", "grid", "story", "cta"], description: "locked = an open loop: `lines` (2 short lines) + hidden '? + ? + ?' cards (one per `items`) + `sub` like 'at the end' — promise the answer, reveal it in a later list; stat = a data hero: `source` label, a huge counting `value` with prefix/suffix, optional `bars` (a rising chart) and a `sub` line; wave = two-colour headline `lines` over an animated sound wave (voice, audio, music, podcast topics); kinetic = 3-6 big `words` land one by one beside the footage/product; grid = a 2x2 showcase of 4 footage clips with `title`, a `chip` label and `items` (one caption per clip); story = a cartoon moment (place, characters, one spoken line in a speech bubble); hook = first scene (big animated lines); frame = one point shown with footage in a frame; number = one big counting number; list = 2-5 numbered steps; compare = wrong vs right; quote = one memorable line; search = a glass search bar types `text`, the `hl` word pops in a box and a cursor clicks it, then a glass card with title/items (great for 'how to find…', tools, choices); app = footage inside an editor window with timeline bars (great for tools, 'how I made this', process); windows = three glass browser windows labelled with `items` (great for '3 websites/apps/places'); cta = last scene" },
     say: { type: "string", description: "What the voice says in this scene: 1-2 short spoken sentences (max 25 words). Empty for cta" },
     tag: { type: "string", description: "Tiny label above, 1-4 words, e.g. 'Step 1', 'Duisburg · 2026', 'Tip'" },
     lines: { type: "array", items: { type: "string" }, description: "hook only: 2 short lines, max 5 words each" },
@@ -340,6 +340,9 @@ const MSCENE = {
     right: { type: "object", properties: { title: { type: "string" }, items: { type: "array", items: { type: "string" } } }, required: ["title", "items"], additionalProperties: false },
     text: { type: "string", description: "cta: the ask, max 8 words" },
     keyword: { type: "string", description: "cta: one comment keyword in capitals when something real is sent by private message, else empty" },
+    source: { type: "string", description: "stat: where the number is from, 1-2 words (e.g. 'Fiverr', 'Statista'), else empty" },
+    bars: { type: "array", items: { type: "object", properties: { label: { type: "string" }, value: { type: "number" } }, required: ["label", "value"], additionalProperties: false }, description: "stat: 3-7 real data points for a rising chart, else empty" },
+    words: { type: "array", items: { type: "string" }, description: "kinetic: 3-6 words that land one by one" },
     badge: { type: "string", description: "optional: a step number or '!' in a round badge on the footage" },
     sticker: { type: "string", description: "optional: a short sticker label on the footage (place, name, price), max 3 words" },
     place: { type: "string", enum: PLACES, description: "story: where it happens" },
@@ -358,6 +361,8 @@ const MOTION = {
     title: { type: "string", description: "Video title for the post, max 70 characters" },
     caption: { type: "string", description: "Post caption, 1-3 short lines" },
     hashtags: { type: "array", items: { type: "string" }, description: "4-8 hashtags without #" },
+    series: { type: "string", description: "A short series name shown in the header when the look has one (e.g. 'Inbox sales in 8 steps'), max 6 words" },
+    keywords: { type: "array", items: { type: "string" }, description: "4-6 one-word themes of this video in capitals for moving keyword tapes (e.g. TRUST, REPLY)" },
     scenes: { type: "array", items: MSCENE, description: "5-7 scenes: hook first, cta last, at least 2 different kinds in between; total speech 25-45 seconds" },
     cast: { type: "array", description: "Cartoon stories only (else empty): the characters", items: { type: "object", properties: {
       id: { type: "string", description: "short lowercase id used in scenes" }, preset: { type: "string", enum: [...Object.keys(PRESETS), "custom"], description: "a ready recurring character, or custom" },
@@ -374,7 +379,7 @@ const MOTION = {
   required: ["title", "caption", "hashtags", "scenes", "has_numbers", "review_note", "dm_text", "sources"],
   additionalProperties: false,
 };
-const MKINDS = new Set(["hook", "frame", "number", "list", "compare", "quote", "search", "app", "windows", "story", "cta"]);
+const MKINDS = new Set(["hook", "frame", "number", "list", "compare", "quote", "search", "app", "windows", "locked", "stat", "wave", "kinetic", "grid", "story", "cta"]);
 export function finishMotion(v, { topic, lang }) {
   const out = { ...v, style: "motion", topic, lang };
   out.scenes = (out.scenes || []).filter((s) => s && MKINDS.has(s.type)).slice(0, 8);

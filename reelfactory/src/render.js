@@ -43,7 +43,9 @@ export function cleanBrand(b = {}) {
     toon: b.toon === "2d" ? "2d" : "3d",
     // AI-generated shots (top video models): when, which model, animate my photos, monthly limit in US$
     aiVideo: { mode: ["off", "gaps", "hook", "all"].includes(b.aiVideo?.mode) ? b.aiVideo.mode : "off", model: ["kling", "seedance", "hailuo", "veo", "wan"].includes(b.aiVideo?.model) ? b.aiVideo.model : "kling",
-      animatePhotos: b.aiVideo?.animatePhotos !== false, budget: Math.max(0, Math.min(2000, Math.round(Number(b.aiVideo?.budget ?? 30)) || 0)) },
+      animatePhotos: b.aiVideo?.animatePhotos !== false, keyframe: b.aiVideo?.keyframe !== false, budget: Math.max(0, Math.min(2000, Math.round(Number(b.aiVideo?.budget ?? 30)) || 0)) },
+    // self-improve: the AI watches every finished video, scores it and remakes it with fixes until it reaches the target
+    improve: { rounds: Math.max(0, Math.min(3, Math.round(Number(b.improve?.rounds ?? 2)))), target: Math.max(5, Math.min(10, Number(b.improve?.target ?? 8))) },
   };
 }
 

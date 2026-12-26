@@ -38,6 +38,24 @@ export const THEMES = {
 };
 THEMES.paper.hlStyle = "box";
 THEMES.neon.hlStyle = "box";
+// Topic looks: every kind of video gets its own colours and its own set of editing elements
+// (keyword tapes, series header, karaoke pill captions, two-colour headlines, stars, glow curve, flat studio colour…),
+// made from a small spec, so no two kinds of video share a template. Registered in THEMES as "x_<topic>".
+const hsl = (h, sat, l) => { h = ((h % 360) + 360) % 360; sat /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = sat * Math.min(l, 1 - l);
+  const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, "0"); return `#${f(0)}${f(8)}${f(4)}`; };
+export function makeTheme({ hue = 220, accent = 40, mode = "dark", deco = "", cap = "", twoTone = false, chrome = false, grid = false, transition = "wipe" } = {}) {
+  const h = hue, a = accent;
+  const th = mode === "light" ? { bg: [hsl(h, 45, 96), hsl(h, 38, 89)], ink: hsl(h, 35, 11), soft: hsl(h, 18, 38), hl: hsl(a, 85, 44), hl2: hsl(a + 160, 70, 38), card: "rgba(255,255,255,.92)", line: `${hsl(h, 30, 40)}33`, dark: false, hlStyle: "box" }
+    : mode === "solid" ? { bg: [hsl(h, 82, 56), hsl(h, 84, 51)], ink: "#141414", soft: hsl(h, 60, 20), hl: "#141414", hl2: "#ffffff", card: "rgba(255,255,255,.35)", line: "rgba(0,0,0,.18)", dark: false, hlStyle: "box" }
+    : { bg: [hsl(h, 45, 4), hsl(h, 50, 13)], ink: "#ffffff", soft: hsl(h, 25, 76), hl: hsl(a, 92, 60), hl2: hsl(a + 25, 95, 75), card: `${hsl(h, 40, 12)}e0`, line: `${hsl(a, 90, 60)}55`, dark: true };
+  return { ...th, grade: mode === "dark" ? "eq=contrast=1.08:saturation=0.95" : "eq=contrast=1.04:saturation=1.05", grid, deco, capStyle: cap, twoTone, chrome, transition, made: true };
+}
+export function topicTheme(topic, spec) {
+  const key = `x_${topic}`;
+  if (!THEMES[key]) { THEMES[key] = makeTheme(spec); THEME_INFO[key] = [`Own look for this kind`, THEMES[key].bg[1], THEMES[key].hl, THEMES[key].transition]; }
+  return key;
+}
+export const PRO_LOOKS = [];
 export const TRANSITION_KINDS = ["streak", "pixel", "wipe"];
 // Where footage can sit. Each is a list of holes the graphics leave open.
 export const FRAMES = {
@@ -49,6 +67,9 @@ export const FRAMES = {
   duo: () => [{ x: 70, y: 560, w: 460, h: 720, r: 30 }, { x: 550, y: 660, w: 460, h: 720, r: 30 }],
   photo: () => [{ x: 170, y: 580, w: 740, h: 760, r: 6 }],
   app: () => [{ x: 126, y: 650, w: 828, h: 470, r: 18 }],
+  plain: () => [],
+  side: () => [{ x: 560, y: 420, w: 520, h: 1080, r: 0 }],
+  grid4: () => [{ x: 70, y: 520, w: 460, h: 400, r: 18 }, { x: 550, y: 520, w: 460, h: 400, r: 18 }, { x: 70, y: 1010, w: 460, h: 400, r: 18 }, { x: 550, y: 1010, w: 460, h: 400, r: 18 }],
   // cartoon story framings: everything is drawn, no footage
   stage: () => [], feed: () => [], panel: () => [],
 };
@@ -57,6 +78,7 @@ const FITS = {
   hook: ["full", "split", "window", "app"], frame: ["window", "phone", "circle", "photo", "duo", "app"], number: ["full", "split"],
   list: ["full", "split"], compare: ["split", "full"], quote: ["photo", "circle", "duo", "full"], cta: ["full", "circle", "phone"],
   search: ["full", "split"], app: ["app"], windows: ["full", "split"],
+  locked: ["plain"], stat: ["plain"], wave: ["plain"], kinetic: ["side"], grid: ["grid4"],
   story: ["stage", "feed", "panel"],
 };
 
@@ -72,7 +94,7 @@ export const THEME_INFO = {
 };
 export function design(m, { seed = m.title || "", recent = [] } = {}) {
   const r = rnd(seed);
-  const names = Object.keys(THEMES);
+  const names = Object.keys(THEMES).filter((n) => !THEMES[n].made);
   const lastThemes = recent.map((x) => x.theme);
   let pool = names.filter((t) => !lastThemes.slice(-2).includes(t));
   if (!pool.length) pool = names;
@@ -173,6 +195,15 @@ function decoSvg(th, i, frame) {
   if (th.deco === "aurora") {
     return `<g filter="url(#b${i})" opacity=".85"><ellipse cx="200" cy="260" rx="420" ry="150" fill="#8b3dff"/><ellipse cx="640" cy="200" rx="380" ry="120" fill="#2f7bff"/><ellipse cx="980" cy="330" rx="330" ry="140" fill="#ff4fd8"/><ellipse cx="500" cy="1700" rx="520" ry="160" fill="#3b2dbf"/></g>`;
   }
+  if (th.deco === "stars") {
+    const r = rnd(`stars${i}`);
+    return `<g filter="url(#b${i})" opacity=".7"><ellipse cx="900" cy="1500" rx="520" ry="360" fill="${th.hl}" opacity=".6"/><ellipse cx="120" cy="400" rx="300" ry="220" fill="${th.hl2}" opacity=".4"/></g>` +
+      Array.from({ length: 90 }, () => `<circle cx="${Math.round(r() * W)}" cy="${Math.round(r() * H)}" r="${(r() * 2.6 + 0.6).toFixed(1)}" fill="#fff" opacity="${(r() * 0.6 + 0.3).toFixed(2)}"/>`).join("");
+  }
+  if (th.deco === "curve") {
+    return `<g filter="url(#b${i})" opacity=".55"><ellipse cx="980" cy="1250" rx="420" ry="260" fill="${th.hl}"/></g><path d="M-40,1560 C380,1540 700,1380 1140,1080" stroke="${th.hl2}" stroke-width="5" fill="none" opacity=".9"/><path d="M-40,1560 C380,1540 700,1380 1140,1080" stroke="${th.hl}" stroke-width="26" fill="none" opacity=".25"/>`;
+  }
+  if (th.deco === "ribbons") return `<g filter="url(#b${i})" opacity=".35"><ellipse cx="760" cy="1280" rx="460" ry="380" fill="${th.hl}"/></g>`;
   if (th.deco === "diagonal") {
     return `<path d="M${W * 0.58},0H${W}V${H}H${W * 0.18}Z" fill="rgba(255,255,255,.07)"/><path d="M${W * 0.62},0L${W * 0.22},${H}" stroke="rgba(255,255,255,.16)" stroke-width="3"/>`;
   }
@@ -187,10 +218,15 @@ function shapesHtml(i, a, th) {
 }
 
 // The graphics of one scene. a(..) = an animated element: data-in = seconds after scene start, data-fx = animation.
+// a headline in two colours: first line white, second line in the accent (lines, else title + sub)
+function twoTone(s, a) {
+  const lines = s.lines?.length ? s.lines : [s.title || ""];
+  return lines.slice(0, 3).map((l, k) => a(`big tt l${k % 2}`, hl(l, s.hl), 0.15 + k * 0.3, k % 2 ? "blur" : "pop")).join("");
+}
 function sceneHtml(s, frame, holes, th, b, i) {
   const a = (cls, html, inn, fx = "up", extra = "") => `<div class="a ${cls}" data-in="${inn}" data-fx="${fx}" ${extra}>${html}</div>`;
   const framed = frame !== "full" && frame !== "split";
-  const textTop = frame === "split" ? 1010 : frame === "full" ? 0 : frame === "app" ? 90 : 120;
+  const textTop = frame === "split" ? 1010 : frame === "full" ? (th.chrome ? 330 : 0) : frame === "app" ? 90 : frame === "plain" ? (th.chrome ? 380 : 160) : 120;
   const parts = [];
   // background with holes for the footage
   if (frame !== "full") {
@@ -207,6 +243,11 @@ function sceneHtml(s, frame, holes, th, b, i) {
       <g clip-path="url(#k${i})">${decoSvg(th, i, frame)}${frame === "app" ? holes.map((h) => `<rect x="${h.x - 36}" y="${h.y - 86}" width="${h.w + 72}" height="${h.h + 330}" rx="30" fill="${th.card}"/>`).join("") : ""}</g></svg>`);
     if (!th.deco) parts.push(`<div class="glow" style="left:-200px;top:${frame === "split" ? 1100 : 120}px"></div><div class="glow g2" style="right:-260px;top:1380px"></div>`);
     if (th.deco === "pop") parts.push(shapesHtml(i, a, th));
+    if (th.deco === "ribbons") {
+      const kw = (b.keywords?.length ? b.keywords : ["SAVE", "SHARE", "FOLLOW", "LEARN"]).map((x) => esc(String(x).toUpperCase())).join(" • ");
+      const tape = (top, rot, op) => `<div class="tape" style="top:${top}px;transform:rotate(${rot}deg);opacity:${op}">${(kw + " • ").repeat(6)}</div>`;
+      parts.push(tape(560 + (i % 2) * 60, -12, 0.55), tape(1300 - (i % 2) * 40, 7, 0.35));
+    }
     for (const [k, h] of holes.entries()) {
       const style = `left:${h.x}px;top:${h.y}px;width:${h.w}px;height:${h.h}px;border-radius:${h.r}px`;
       parts.push(a("hole", `<div class="shutter" style="border-radius:${h.r}px"></div>`, 0, "none", `style="${style}"`));
@@ -237,12 +278,12 @@ function sceneHtml(s, frame, holes, th, b, i) {
     if (s.badge) parts.push(a("badge", esc(String(s.badge).slice(0, 3)), 0.3, "pop", 'style="left:60px;top:200px"'));
     if (s.sticker) parts.push(a("sticker", esc(s.sticker), 0.55, "pop", 'style="right:60px;top:220px"'));
   }
-  const box = (html) => `<div class="box" style="top:${textTop}px;${frame === "split" ? `height:${H - textTop - 380}px` : frame === "full" ? "height:1540px" : frame === "app" ? "height:390px" : "height:340px"}">${html}</div>`;
+  const box = (html) => `<div class="box" style="top:${textTop}px;${frame === "split" ? `height:${H - textTop - 380}px` : frame === "full" || frame === "plain" ? `height:${1500 - textTop}px` : frame === "app" ? "height:390px" : "height:340px"}">${html}</div>`;
   const under = (html) => `<div class="box under" style="top:${(holes[0]?.y || 0) + (holes[0]?.h || 0) + (frame === "photo" ? 150 : frame === "duo" ? 160 : frame === "phone" ? 70 : frame === "app" ? 300 : 60)}px">${html}</div>`;
   const tag = s.tag ? a("pill", `<span class="dot"></span>${esc(s.tag)}`, 0.05, "down") : "";
   switch (s.type) {
     case "hook": {
-      const lines = (s.lines || [s.text || ""]).map((l, k) => a("big", hl(l, s.hl), 0.15 + k * 0.35, k % 2 ? "blur" : "pop")).join("");
+      const lines = (s.lines || [s.text || ""]).map((l, k) => a(`big l${k % 2}`, hl(l, s.hl), 0.15 + k * 0.35, k % 2 ? "blur" : "pop")).join("");
       parts.push(frame === "full" || frame === "split" ? box(tag + lines) : box(tag + lines));
       break;
     }
@@ -297,6 +338,40 @@ function sceneHtml(s, frame, holes, th, b, i) {
       parts.push(box(tag + a("title sm", hl(s.title || "", s.hl), 0.1, "blur") + `<div class="gwins">${wins}</div>`));
       break;
     }
+    case "locked": {
+      // the open loop: the answer is promised but hidden ("? + ? + ? + ?  🔒 at the end")
+      const n = Math.min(5, Math.max(2, (s.items || []).length || 4));
+      const cards = Array.from({ length: n }, (_, k) => a("qcard", "?", 0.9 + k * 0.22, "pop") + (k < n - 1 ? a("qplus", "+", 1.0 + k * 0.22, "fade") : "")).join("");
+      parts.push(box(tag + twoTone(s, a) + `<div class="qrow">${cards}</div>` + a("lock", `🔒 ${esc(s.sub || "at the end of the video")}`, 1.2 + n * 0.22, "up")));
+      break;
+    }
+    case "stat": {
+      // data hero: source label, a huge counting number, a glass card with rising bars, a highlighted line under it
+      const val = Number(s.value) || 0;
+      const bars = (s.bars || []).slice(0, 7), max = Math.max(1, ...bars.map((x) => Number(x.value) || 0));
+      const chart = bars.length ? a("glass", `${s.label ? `<h5>${esc(s.label)}</h5>` : ""}<div class="bars">${bars.map((x, k) => `<div class="bcol"><div class="a bar" data-in="${0.9 + k * 0.12}" data-fx="rise" style="height:${Math.round(20 + 230 * (Number(x.value) || 0) / max)}px;${k === bars.length - 1 ? `background:${th.hl}` : ""}"></div><small>${esc(x.label || "")}</small></div>`).join("")}</div>`, 0.7, "right") : "";
+      const big = a("statnum", `<span class="pre">${esc(s.prefix || "")}</span><span class="cnt" data-to="${val}" data-dec="${String(s.value).includes(".") ? 1 : 0}">0</span><span class="pre">${esc(s.suffix || "")}</span>`, 0.2, "pop");
+      const sub = s.sub ? a("statsub", hl(s.sub, s.hl), 1.1, "up") : "";
+      parts.push(`<div class="statbox">${s.source ? a("srcpill", esc(s.source), 0.05, "down") : ""}${big}${chart}${sub}${s.note ? a("note", esc(s.note), 1.5, "fade") : ""}</div>`);
+      break;
+    }
+    case "wave": {
+      const bars = Array.from({ length: 46 }, (_, k) => `<span class="wv" style="--k:${k}"></span>`).join("");
+      parts.push(box(tag + twoTone(s, a) + a("wave", bars, 0.8, "fade", 'data-wave="1"') + (s.sub ? a("note", esc(s.sub), 1.3, "fade") : "")));
+      break;
+    }
+    case "kinetic": {
+      // words land one by one on the left, the product / footage on the right
+      const ws = (s.words?.length ? s.words : String(s.title || s.say || "").split(/\s+/)).slice(0, 6);
+      parts.push(`<div class="kin">${ws.map((w, k) => a("kword" + (w === s.hl ? " on" : ""), esc(w), 0.15 + k * 0.45, k % 2 ? "left" : "blur")).join("")}</div>`);
+      break;
+    }
+    case "grid": {
+      parts.push(`<div class="gridhead">${a("gtitle", `${b.logo ? `<img src="${b.logo}">` : "✦"}<span>${hl(s.title || "", s.hl)}</span>`, 0.1, "down")}</div>`);
+      if (s.chip) parts.push(a("glabel", esc(s.chip), 0.6, "pop", `style="top:${(holes[0]?.y || 520) + (holes[0]?.h || 400) + 8}px"`));
+      (s.items || []).slice(0, 4).forEach((x, k) => holes[k] && parts.push(a("gcap", esc(x), 0.5 + k * 0.2, "up", `style="left:${holes[k].x + 14}px;top:${holes[k].y + holes[k].h - 74}px;max-width:${holes[k].w - 28}px"`)));
+      break;
+    }
     default: parts.push(box(a("title", esc(s.title || s.text || ""), 0.1, "blur")));
   }
   return parts.join("");
@@ -304,6 +379,8 @@ function sceneHtml(s, frame, holes, th, b, i) {
 
 export function motionPage(m, plan, th, b) {
   const cast = castOf(m);
+  // keyword tapes + series name travel with the brand into every scene
+  b = { ...b, keywords: (m.keywords || []).slice(0, 6), series: m.series || "" };
   const story = (p, i) => {
     const bg = p.frame === "panel" ? `<svg class="bgsvg" width="${W}" height="${H}"><defs><linearGradient id="g${i}" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="${th.bg[0]}"/><stop offset="1" stop-color="${th.bg[1]}"/></linearGradient><pattern id="d${i}" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3.2" fill="rgba(255,255,255,.55)"/></pattern><pattern id="e${i}" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="2.2" fill="rgba(30,30,60,.12)"/></pattern><filter id="b${i}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="70"/></filter></defs><rect width="${W}" height="${H}" fill="url(#g${i})"/>${decoSvg(th, i, "panel")}</svg>` : "";
     return bg + storySceneHtml(p.scene, p.frame, cast, { d3: m.toon !== "2d", dur: p.e - p.s, i, title: p.scene.title ? (p.scene.hl2 && p.scene.title.includes(p.scene.hl2) ? hl(p.scene.title, p.scene.hl).replace(esc(p.scene.hl2), `<em>${esc(p.scene.hl2)}</em>`) : hl(p.scene.title, p.scene.hl)) : "" });
@@ -322,11 +399,19 @@ export function motionPage(m, plan, th, b) {
     if (!h) return 1560;
     if (p.frame === "full") return p.scene.type === "hook" || p.scene.type === "frame" || p.scene.type === "quote" ? 1330 : 1470;
     if (p.frame === "split") return 800;
+    if (p.frame === "grid4" || p.frame === "side") return Math.min(1640, Math.max(...p.holes.map((x) => x.y + x.h)) + 40);
     return h.y + h.h - 170;
   };
   const all = plan.flatMap((p) => p.caps.map((c) => [c, capTop(p), p.e]));
   const caps = all.map(([c, top, end], k) => `<div class="cap" style="top:${top}px" data-s="${c[0].s}" data-e="${Math.min(c[c.length - 1].e + 0.15, all[k + 1]?.[0][0].s ?? 1e9, end)}">${c.map((w) => `<span data-s="${w.s}">${esc(w.w)}</span>`).join(" ")}</div>`).join("");
   const cuts = plan.slice(1).map((p) => p.s);
+  // the series header: creator badge, the series name in two colours, a chapter line that fills up, chapter labels, a footer mark
+  const series = String(m.series || m.title || "").trim(), sw = series.split(/\s+/), cut = Math.max(1, Math.ceil(sw.length / 2));
+  const chapters = plan.map((p, k) => [p.s, p.e, p.scene.tag || (k === 0 ? "INTRO" : "")]);
+  const chrome = th.chrome ? `<div id="chrome"><div class="cbadge">${b.logo ? `<img src="${b.logo}">` : `<span>${esc((b.name || "?").slice(0, 1))}</span>`}<b>${esc(String(b.name || "").toUpperCase())}</b></div>
+    <div class="cseries"><div>${esc(sw.slice(0, cut).join(" "))}</div><div class="acc">${esc(sw.slice(cut).join(" "))}</div></div>
+    <div class="cline"><div id="cfill"></div></div><div class="clabels"><span id="cleft">INTRO</span><span>${esc(String((m.keywords || [])[0] || b.name || "").toUpperCase())}</span></div>
+    <div class="cfoot"><span>${esc(series.toUpperCase().slice(0, 34))}</span><span>${esc(String(b.name || "").toUpperCase())}</span></div></div>` : "";
   return `<!doctype html><meta charset="utf-8"><style>${FONTS}
 *{box-sizing:border-box;margin:0}
 html,body{width:${W}px;height:${H}px;background:transparent;overflow:hidden}
@@ -405,9 +490,35 @@ ${CARTOON_CSS}
 .gwin b{position:absolute;left:0;right:0;bottom:-74px;text-align:center;font:900 38px Inter,NotoBn;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6)}
 #pix{position:absolute;inset:0;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(16,1fr)}#pix div{background:${th.bg[1]};opacity:0}
 #wipe{position:absolute;top:-200px;bottom:-200px;width:700px;left:0;background:linear-gradient(90deg,${th.hl},${th.hl2});transform:translateX(-2000px) skewX(-14deg);opacity:.95}
-</style><body>${sc}${caps}<div id="flash"></div><div id="pix">${Array.from({ length: 144 }, () => "<div></div>").join("")}</div><div id="wipe"></div>
+.tape{position:absolute;left:-300px;width:1700px;white-space:nowrap;font:900 52px Inter,NotoBn;letter-spacing:.14em;color:${th.hl};background:${th.hl}12;border-top:2px solid ${th.line};border-bottom:2px solid ${th.line};padding:14px 0}
+.big.l1,.tt.l1{color:${th.twoTone ? th.hl : "inherit"}}
+.tt{font:900 96px/1.2 NotoBn,Inter,sans-serif;text-align:${th.chrome ? "left" : "center"};align-self:${th.chrome ? "flex-start" : "center"}}
+.qrow{display:flex;align-items:center;gap:22px;margin-top:40px}.qcard{width:150px;height:230px;border-radius:28px;background:${th.card};border:3px solid ${th.line};display:grid;place-items:center;font:900 96px Inter;color:#fff;box-shadow:0 20px 40px rgba(0,0,0,.4)}
+.qplus{font:900 56px Inter;color:${th.soft}}.lock{font:800 48px NotoBn,Inter;color:${th.hl}}
+.statbox{position:absolute;left:70px;right:70px;top:${th.chrome ? 400 : 260}px;bottom:420px;display:flex;flex-direction:column;justify-content:center;gap:34px}
+.srcpill{align-self:flex-start;font:900 64px Inter,NotoBn;color:#fff;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.2);border-radius:22px;padding:10px 34px;letter-spacing:-.02em}
+.statnum{font:900 300px/1 Inter;letter-spacing:-.04em;background:linear-gradient(180deg,${th.hl2},${th.hl});-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 10px 40px ${th.hl}55)}
+.statnum .pre{font-size:.6em}
+.glass{align-self:flex-end;width:560px;padding:30px 34px;border-radius:30px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 30px 60px rgba(0,0,0,.4)}
+.glass h5{font:800 36px Inter,NotoBn;color:#fff;margin-bottom:20px}.bars{display:flex;align-items:flex-end;gap:16px;height:290px}.bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;height:100%}
+.bar{width:100%;border-radius:12px 12px 4px 4px;background:${th.hl}99;transform-origin:bottom center}.bcol small{font:700 24px Inter;color:${th.soft}}
+.statsub{font:900 70px/1.3 NotoBn,Inter;color:#fff}
+${th.chrome || th.deco === "curve" ? `.statsub i,.tt i{display:inline-block;color:#111!important;background:${th.hl};padding:0 .22em;border-radius:.2em;text-shadow:none!important}` : ""}
+.wave{display:flex;align-items:center;justify-content:center;gap:9px;height:200px;margin-top:60px}.wv{width:10px;height:40px;border-radius:6px;background:linear-gradient(180deg,${th.hl2},${th.hl})}
+.kin{position:absolute;left:60px;top:520px;width:520px;display:flex;flex-direction:column;gap:18px}.kword{font:900 92px/1.15 NotoBn,Inter;color:${th.ink}}.kword.on{color:${th.hl2};text-shadow:0 4px 0 ${th.ink}}
+.gridhead{position:absolute;left:60px;right:60px;top:${th.chrome ? 380 : 250}px;display:flex;justify-content:center}.gtitle{display:flex;align-items:center;gap:22px;font:900 72px/1.2 NotoBn,Inter}.gtitle img{width:90px;height:90px;border-radius:22px}
+.glabel{position:absolute;left:50%;transform:translateX(-50%);font:900 40px Inter,NotoBn;color:#fff;background:#d7192f;padding:8px 26px;letter-spacing:.04em;white-space:nowrap}
+.gcap{position:absolute;font:900 34px/1.2 NotoBn,Inter;color:#fff;background:rgba(0,0,0,.6);padding:8px 16px;border-radius:12px}
+${th.capStyle === "pill" ? `.cap{background:rgba(10,10,10,.82);border:3px solid ${th.hl}88;border-radius:30px;padding:18px 26px;left:80px;right:80px}.cap span.on{background:${th.hl};color:#111;border-radius:14px}` : ""}
+#chrome{position:absolute;inset:0}.cbadge{position:absolute;left:50px;top:70px;display:flex;align-items:center;gap:16px}.cbadge img,.cbadge span{width:72px;height:72px;border-radius:50%;border:3px solid ${th.hl};object-fit:cover;display:grid;place-items:center;font:900 36px Inter;background:${th.card}}
+.cbadge b{font:900 34px Inter,NotoBn;letter-spacing:.08em;color:${th.soft}}
+.cseries{position:absolute;left:50px;right:50px;top:160px;font:900 54px/1.2 NotoBn,Inter;color:#fff}.cseries .acc{color:${th.hl}}
+.cline{position:absolute;left:50px;right:50px;top:300px;height:4px;background:rgba(255,255,255,.18)}#cfill{height:100%;width:0;background:${th.hl}}
+.clabels{position:absolute;left:50px;right:50px;top:330px;display:flex;justify-content:space-between;font:800 30px Inter,NotoBn;letter-spacing:.2em;color:${th.soft}}
+.cfoot{position:absolute;left:50px;right:50px;bottom:60px;display:flex;justify-content:space-between;font:700 26px ui-monospace,Menlo,monospace;letter-spacing:.3em;color:rgba(255,255,255,.28)}
+</style><body>${sc}${chrome}${caps}<div id="flash"></div><div id="pix">${Array.from({ length: 144 }, () => "<div></div>").join("")}</div><div id="wipe"></div>
 <script>
-const TOTAL=${plan[plan.length - 1].e}, CUTS=${JSON.stringify(cuts)}, TR=${JSON.stringify(plan.transition || "streak")};
+const TOTAL=${plan[plan.length - 1].e}, CH=${JSON.stringify(chapters)}, CUTS=${JSON.stringify(cuts)}, TR=${JSON.stringify(plan.transition || "streak")};
 let sd=11;const PIX=[...document.querySelectorAll('#pix div')].map(d=>{sd=(sd*16807)%2147483647;return{d,v:sd/2147483647}});
 const ease=(x)=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3), back=(x)=>{x=Math.min(1,Math.max(0,x));const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
 window.seek=(t)=>{
@@ -417,6 +528,7 @@ window.seek=(t)=>{
       else if(fx==='left')tr='translateX('+(-140*(1-ease(k)))+'px)';else if(fx==='right')tr='translateX('+(140*(1-ease(k)))+'px)';
       else if(fx==='pop')tr='scale('+(0.5+0.5*back(k))+')';else if(fx==='blur'){el.style.filter='blur('+(18*(1-ease(k)))+'px)';tr='scale('+(1.15-0.15*ease(k))+')'}
       else if(fx==='grow'){tr='scaleX('+ease(k)+')';o=k>0?1:0}
+      else if(fx==='rise'){tr='scaleY('+ease(k)+')';o=k>0?1:0}
       else if(fx==='spinpop')tr='rotate('+(-90*(1-ease(k)))+'deg) scale('+back(k)+')';
       else if(fx==='cursor'){tr='translate('+(260*(1-ease(k)))+'px,'+(340*(1-ease(k)))+'px)'+(k>1&&k<1.35?' scale(.85)':'')}
       else if(fx==='ripple'){const q=Math.min(1,Math.max(0,k));tr='scale('+(0.3+2.4*q)+')';o=k>0&&k<1?1-q:0}
@@ -432,11 +544,13 @@ window.seek=(t)=>{
     sc.querySelectorAll('[data-bob]').forEach((el,k)=>{el.style.transform='translateY('+(Math.round(Math.sin(lt*2.4+k*1.7)*2)*3)+'px)'});
     sc.querySelectorAll('[data-swing]').forEach(el=>{el.style.transform='rotate('+Math.round(Math.sin(lt*8)*(+el.dataset.swing))+'deg)'});
     sc.querySelectorAll('[data-zoom]').forEach(el=>{const q=Math.min(1,lt/Math.max(1,(+sc.dataset.e)-(+sc.dataset.s)));el.style.transformOrigin=Math.round(+el.dataset.zoom*100)+'% 75%';el.style.transform='scale('+(1+0.08*ease(q)).toFixed(3)+')'});
+    sc.querySelectorAll('[data-wave] .wv').forEach((el,k)=>{const v=Math.abs(Math.sin(lt*5.3+k*0.55)*Math.cos(lt*2.1+k*0.21));el.style.height=Math.round(24+170*v*(0.4+0.6*Math.abs(Math.sin(k*0.37))))+'px'});
     sc.querySelectorAll('.typed').forEach(el=>{const tx=el.dataset.text,n=Math.max(0,Math.min(tx.length,Math.floor((lt-(+el.dataset.in))*(+el.dataset.cps))));el.textContent=tx.slice(0,n)+(n<tx.length&&n>0?'|':'')});
   });
   document.querySelectorAll('.cap').forEach(c=>{const on=t>=+c.dataset.s&&t<+c.dataset.e;c.style.display=on?'block':'none';if(!on)return;
     const sp=[...c.children];sp.forEach((w,n)=>{const next=sp[n+1];w.className=(t>=+w.dataset.s&&(!next||t<+next.dataset.s))?'on':''});
     c.style.transform='scale('+(0.9+0.1*ease((t-+c.dataset.s)/0.15))+')'});
+  const cf=document.getElementById('cfill');if(cf){cf.style.width=(100*t/TOTAL).toFixed(1)+'%';const ch=CH.find(x=>t>=x[0]&&t<x[1]);const L=document.getElementById('cleft');const lab=String((ch&&ch[2])||'').toUpperCase();if(lab&&L.textContent!==lab)L.textContent=lab}
   let f=0,fx=0;for(const c of CUTS){const d=t-c+0.12;if(d>=0&&d<0.3){f=1-Math.abs(d-0.12)/0.18;fx=(d/0.3)*2-1}}
   const fl=document.getElementById('flash');fl.style.opacity=TR==='streak'?Math.max(0,f):0;fl.style.transform='translateX('+(fx*500)+'px)';
   const cov=TR==='pixel'?Math.max(0,f):0;PIX.forEach(p=>{p.d.style.opacity=p.v<cov*1.05?1:0});
@@ -568,7 +682,7 @@ export async function renderMotion(m, outFile, { brand, clips = [], usage = {}, 
   f.push(`${last}[${input}:v]overlay=0:0:format=auto[g]`);
   input++;
   args.push("-f", "lavfi", "-i", `color=c=${th.hl.replace("#", "0x")}:s=${W}x10:r=${FPS}:d=${total.toFixed(3)}`);
-  f.push(`[g][${input}:v]overlay=x='-${W}+${W}*t/${total.toFixed(3)}':y=0,format=yuv420p[v]`);
+  f.push(th.chrome ? `[g]null,format=yuv420p[v]` : `[g][${input}:v]overlay=x='-${W}+${W}*t/${total.toFixed(3)}':y=0,format=yuv420p[v]`);
   input++;
   const mix = [];
   plan.forEach((p, i) => {

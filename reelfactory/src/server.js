@@ -12,19 +12,22 @@ import { writeCards, demoMode, writeVideo, planMonth, writeOverlay, editTalk, wr
 import { learnFrom, lessonsText, learnedStyle, rows as learnRows } from "./learn.js";
 import { writeHooks, hookLine, HOOKS } from "./hooks.js";
 import { editFootage } from "./editor.js";
-import { guessTopic } from "./topicguess.js";
-import { playbookLook } from "./playbook.js";
+import { guessTopic, guessTopicLocally } from "./topicguess.js";
+import { scanMarket, VIRAL_FORMATS } from "./trends.js";
+import { reviewVideo, improveLoop } from "./selfreview.js";
+import { topicStyle } from "./playbook.js";
 import { finalCheck, replaceAll } from "./finalcheck.js";
 import { aiShotsConfig, aiSpend, VIDEO_MODELS, AI_MODES, videoProvider } from "./genvideo.js";
 import { writeCarousel, renderCarousel } from "./carousel.js";
 import * as longvid from "./longvideo.js";
-import { renderMotion, noteUsage, motionNarration, THEME_INFO } from "./motion.js";
+import { topicTheme, renderMotion, noteUsage, motionNarration, THEME_INFO } from "./motion.js";
 
 // The fixed look of each kind of video: by group, cartoon stories their own; the brand can change any of them.
 export const GROUP_LOOK = { "Abroad & Germany": "diagonal", "Money & career": "gold", "Tech & AI": "neon", Learning: "paper", "Stories & entertainment": "sunset", Life: "aurora", "For a business": "midnight", "My own types": "midnight" };
 export function lookOf(brand, topic) {
   const t = topicOf(topic), own = brand?.looks?.[topic];
-  const theme = THEME_INFO[own] ? own : t.format === "cartoon" ? "pop" : playbookLook(topic) || GROUP_LOOK[t.group] || Object.keys(THEME_INFO)[[...String(topic)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 8];
+  // the brand's own choice wins; else every kind of video has its own look (colours + editing elements)
+  const theme = THEME_INFO[own] ? own : t.format === "cartoon" ? "pop" : topicTheme(topic, topicStyle(topic));
   return { theme, transition: THEME_INFO[theme][3] };
 }
 import { transcribe as speechToText, transcribeProvider, listen, speechParts } from "./transcribe.js";
@@ -53,7 +56,7 @@ const id = () => crypto.randomBytes(8).toString("hex");
 // Cover picture for a video (phones show it before playing). Never fails the job.
 const thumb = (mp4, at = 2.5) => run("ffmpeg", ["-loglevel", "error", "-y", "-ss", String(at), "-i", mp4, "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", mp4.replace(/\.mp4$/, ".jpg")]).catch(() => {});
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, motions = writeMotion, motionRender = renderMotion, footageAI = undefined, talk = editTalk, stt = speechToText, hear = listen, polish = speakable, teach = teachLessons, hooker = writeHooks, editor = editFootage, aiFetch = fetch, aiWait, review, carousels = writeCarousel, carouselRender = renderCarousel, longs = longvid.writeLong, longKit = longvid, dmReply = replyToComments, qa = checkVideo, health = systemCheck, statsFn = updatePlanStats, notifier = telegram, driveFetch = fetch, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, motions = writeMotion, motionRender = renderMotion, footageAI = undefined, talk = editTalk, stt = speechToText, hear = listen, polish = speakable, teach = teachLessons, hooker = writeHooks, editor = editFootage, market = scanMarket, reviewer = reviewVideo, aiFetch = fetch, aiWait, review, carousels = writeCarousel, carouselRender = renderCarousel, longs = longvid.writeLong, longKit = longvid, dmReply = replyToComments, qa = checkVideo, health = systemCheck, statsFn = updatePlanStats, notifier = telegram, driveFetch = fetch, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
   const app = express();
   app.set("trust proxy", "loopback, uniquelocal"); // behind Caddy/HTTPS proxy: real client IP and https flag
   app.disable("x-powered-by");
@@ -648,7 +651,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const styleOf = (t) => (TOPICS[t]?.format === "cartoon" ? "cartoon" : learned?.apply?.style && STYLES[learned.apply.style] && !["mix"].includes(learned.apply.style) ? learned.apply.style : TOPICS[t]?.format === "explainer" ? "overlay" : "motion");
     const out = ideas.slice(0, count).map((x, i) => ({ id: `${Date.now().toString(36)}${i}`, topic: x.topic, title: String(x.title).slice(0, 90), angle: String(x.angle || "").slice(0, 200), style: styleOf(x.topic),
       why: best.includes(x.topic) ? "This kind did best on your page" : footage.length && footage.some((f) => String(x.title + " " + x.angle).toLowerCase().split(/\W+/).some((w) => w.length > 3 && f.toLowerCase().includes(w))) ? "Fits your own footage" : sources ? "From your Google Drive notes and your kinds of videos" : "Fits your kinds of videos" }));
-    const saved = { at: new Date().toISOString(), ideas: out, rejected: (old.rejected || []).slice(-200) };
+    const saved = { at: new Date().toISOString(), ideas: [...old.ideas.filter((x) => x.format), ...out].slice(0, 30), rejected: (old.rejected || []).slice(-200) };
     await fs.mkdir(path.dirname(suggestFile(c.id)), { recursive: true });
     await writeJson(suggestFile(c.id), saved);
     return saved;
@@ -668,6 +671,39 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     try { res.json(await suggestIdeas(c, Math.min(20, Math.max(3, Number(req.body?.count) || 10)))); }
     catch (e) { res.status(500).json({ error: `Could not suggest ideas: ${String(e.message || e).slice(0, 200)}` }); }
     finally { delete suggesting[c.id]; }
+  });
+  // 🔥 market scan: which kinds of videos get the most views now; its ideas join "Ideas for you", ranked by viral score
+  const marketFile = (cid) => path.join(dataDir, "clients", cid, "market.json");
+  const scanning = {};
+  app.get("/api/clients/:id/market", async (req, res) => {
+    if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(404).json({ error: "not found" });
+    res.json({ ...(await readJson(marketFile(req.params.id), {})), busy: Boolean(scanning[req.params.id]), formatsKnown: VIRAL_FORMATS.length });
+  });
+  app.post("/api/clients/:id/market", async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    if (scanning[c.id]) return res.status(409).json({ error: "The market scan is already running" });
+    scanning[c.id] = true;
+    try {
+      const plans = await clientPlans(c.id);
+      let topics = [...new Set(plans.flatMap((p) => p.topics || []).filter((t) => isTopic(t) && !t.startsWith("vocab")))];
+      const brandTopics = String(c.topics || "").split(/[,;\n]/).map((t) => guessTopicLocally(t, allTopics())).filter(Boolean);
+      topics = [...new Set([...topics, ...brandTopics])].slice(0, 6);
+      if (!topics.length) topics = ["life_hacks", "money_tips", "ai_tools", "germany_life"];
+      const sug = await readJson(suggestFile(c.id), { ideas: [], rejected: [] });
+      const avoid = [...(c.usedIdeas || []), ...plans.flatMap((p) => p.items.map((x) => x.title)), ...(sug.rejected || []), ...sug.ideas.map((x) => x.title)];
+      const scan = await market({ topics, audience: c.topics || "", lang: plans.find((p) => !p.quick)?.lang || "bn", count: Math.min(15, Math.max(4, Number(req.body?.count) || 10)), avoid, log: (m) => log(c.id, m, "error") });
+      await writeJson(marketFile(c.id), scan);
+      // the market's ideas go on top of the list to tick and approve
+      const styleOf = (f, t) => (TOPICS[t]?.format === "cartoon" ? "cartoon" : VIRAL_FORMATS.find((x) => x.id === f)?.style || "motion");
+      const fresh = scan.ideas.map((x, i) => ({ id: `m${Date.now().toString(36)}${i}`, topic: x.topic, title: String(x.title).slice(0, 90), angle: String(x.angle || "").slice(0, 200), style: styleOf(x.format, x.topic),
+        format: x.format, score: x.score, why: `🔥 ${x.why}` }));
+      sug.ideas = [...fresh, ...sug.ideas.filter((x) => !x.format)].slice(0, 30); sug.at = scan.at;
+      await writeJson(suggestFile(c.id), sug);
+      await log(c.id, `🔥 Market scan: ${scan.formats.slice(0, 3).map((f) => f.name).join(", ")} are working best (${scan.by})`, "plan");
+      res.json({ ...scan, suggestions: sug.ideas.length });
+    } catch (e) { res.status(500).json({ error: `Market scan failed: ${String(e.message || e).slice(0, 200)}` }); }
+    finally { delete scanning[c.id]; }
   });
   // body: { picks: [{ id, style?, title? }], when: "daily" | "today", auto: bool }
   app.post("/api/clients/:id/suggest/approve", async (req, res) => {
@@ -1037,7 +1073,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
         }
         it.hook = (it.hookPick && (it.hooks.find((h) => h.text === it.hookPick) || { pattern: "own", text: it.hookPick, total: 0 })) || it.hooks[0] || null;
       } else it.hook = null;
-      const args = { topic: it.topic, idea: `${it.title}. ${it.angle}${pl.notes ? `\nWhat the creator wants: ${pl.notes}` : ""}${taught ? `\n${taught}` : ""}${hookLine(it.hook, format)}${own}`, lang: pl.lang, series: pl.series, sources: src.text };
+      const args = { topic: it.topic, idea: `${it.title}. ${it.angle}${pl.notes ? `\nWhat the creator wants: ${pl.notes}` : ""}${taught ? `\n${taught}` : ""}${hookLine(it.hook, format)}${own}${it.fixNotes ? `\nAn editor watched the last version of this video. Make the new version better by fixing exactly this: ${it.fixNotes}` : ""}`, lang: pl.lang, series: pl.series, sources: src.text };
       if (it.style === "motion" || it.style === "cartoon") {
         const footage = (await listLibrary(dataDir, c.id).catch(() => [])).filter((x) => !it.useClips?.length || it.useClips.includes(x.name)).slice(0, 80).map((x) => ({ name: x.name, text: [x.description, x.tag, x.ai?.good_for?.length ? `good for ${x.ai.good_for.join(", ")}` : "", x.ai?.has_text ? "HAS ON-SCREEN TEXT" : "", x.ai?.watermark ? "HAS WATERMARK" : "", x.ai ? `quality ${x.ai.quality}/5, ${x.ai.mood}` : ""].filter(Boolean).join("; ").slice(0, 300) }));
         const cartoon = it.style === "cartoon" || t.format === "cartoon";
@@ -1323,6 +1359,35 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   });
 
   // Make one day again from its saved script (new voiceover or other AI voice). No new writing, no AI cost.
+  // 🔁 self-improve: watch, score, fix, remake; the best version stays at `file`
+  async function selfImprove(pl, c, it, file, badge, made) {
+    const cfg = c?.brand?.improve || { rounds: 2, target: 8 };
+    if (!["motion", "overlay", "classic"].includes(it.draft?.kind) || it.voice || it.final) return made;
+    const review = (f) => reviewer(f, { title: it.video?.title || it.title, script: scriptLines(pl, it), style: it.style, lang: pl.lang });
+    const tries = [];
+    try {
+      const { best, rounds } = await improveLoop({
+        first: { file, made, draft: it.draft, script: it.script, hook: it.hook }, rounds: cfg.rounds ?? 2, target: cfg.target ?? 8, review,
+        log: (m) => log(c.id, `Day ${it.n + 1}: ${m}`, "make").catch(() => {}),
+        make: async (k, notes) => {
+          const keep = { draft: it.draft, script: it.script, hook: it.hook };
+          it.fixNotes = notes.slice(0, 900); delete it.draft;
+          try {
+            await writeDraft(pl, c, it);
+            const f = file.replace(/\.mp4$/, `.try${k}.mp4`); tries.push(f);
+            return { file: f, made: await renderDraft(pl, c, it, f, badge), draft: it.draft, script: it.script, hook: it.hook };
+          } finally { delete it.fixNotes; Object.assign(it, keep); }
+        },
+      });
+      Object.assign(it, { draft: best.draft, script: best.script, hook: best.hook });
+      if (best.file !== file) await fs.rename(best.file, file);
+      it.review = { score: best.r.score, parts: { hook: best.r.hook, readability: best.r.readability, design: best.r.design, headline_match: best.r.headline_match, pacing: best.r.pacing }, issues: best.r.issues, rounds, at: new Date().toISOString() };
+      if (rounds.length > 1) await log(c.id, `Day ${it.n + 1}: self-improve ${rounds.map((r) => r.score).join(" → ")} /10, kept the best (${best.r.score})`, "make");
+      return best.made;
+    } catch (e) { await log(c.id, `Day ${it.n + 1}: self-review skipped: ${String(e.message || e).slice(0, 140)}`, "warn"); return made; }
+    finally { for (const f of tries) await fs.rm(f, { force: true }); }
+  }
+
   async function remakeOne(planId, n) {
     const pl = await loadPlan(planId), it = pl.items[n];
     if (it.final) { if (it.state === "making") { it.state = "ready"; await savePlan(pl); } return; } // a final video is never changed by itself
@@ -1331,7 +1396,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       if (!it.draft) await writeDraft(pl, c, it);
       const name = it.file ? it.file.replace(/\.mp4$/, "") : `${String(it.n + 1).padStart(2, "0")}-${slug(it.title).slice(0, 40) || "video"}`;
       const file = path.join(planDir(pl.id), `${name}.mp4`), badge = pl.series ? `${pl.series} · Day ${it.n + 1}` : "";
-      const made = await renderDraft(pl, c, it, file, badge);
+      let made = await renderDraft(pl, c, it, file, badge);
+      if (!it.approvedAt) made = await selfImprove(pl, c, it, file, badge, made);
       // same script, already approved: only the voice changed, so the approval stays (unless the quality check fails)
       await finishItem(pl, it, file, name, badge, made?.fit, Boolean(it.approvedAt));
     } catch (err) { it.state = "failed"; it.error = String(err.message || err).slice(0, 300); await log(c?.id, `Day ${it.n + 1} remake failed: ${it.error}`, "error"); }
@@ -1351,7 +1417,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
         const badge = pl.series ? `${pl.series} · Day ${it.n + 1}` : "";
         if (!it.draft) { pl.progress = `Writing ${k + 1} of ${todo.length}: ${it.title}`; it.state = "writing"; await savePlan(pl); await writeDraft(pl, c, it); }
         pl.progress = `Making video ${k + 1} of ${todo.length}${it.voice ? " with your voice" : ""}`; it.state = "making"; await savePlan(pl);
-        const made = await renderDraft(pl, c, it, file, badge);
+        let made = await renderDraft(pl, c, it, file, badge);
+        pl.progress = `Checking video ${k + 1} of ${todo.length} (AI review)`; await savePlan(pl);
+        made = await selfImprove(pl, c, it, file, badge, made);
         await finishItem(pl, it, file, name, badge, made?.fit);
       } catch (err) {
         it.state = "failed"; it.tries = (it.tries || 0) + 1; it.fails = (it.fails || 0) + 1; it.error = String(err.message || err).slice(0, 300); await log(c.id, `Day ${it.n + 1} failed: ${it.error}`, "error");

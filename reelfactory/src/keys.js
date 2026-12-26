@@ -12,7 +12,7 @@ export const KEYS = {
   AZURE_SPEECH_REGION: { label: "Azure Speech region (e.g. westeurope)", group: "voice", re: /^[a-z0-9]{3,30}$/ },
   PEXELS_API_KEY: { label: "Pexels – free stock footage", group: "footage", secret: true, url: "https://www.pexels.com/api/", re: /^[\w-]{20,200}$/ },
   PIXABAY_API_KEY: { label: "Pixabay – free stock footage", group: "footage", secret: true, url: "https://pixabay.com/api/docs/", re: /^[\w-]{10,200}$/ },
-  GOOGLE_API_KEY: { label: "Google API key – read big Google Drive folders", group: "footage", secret: true, url: "https://console.cloud.google.com/apis/credentials", re: /^[\w-]{20,200}$/ },
+  GOOGLE_API_KEY: { label: "Google API key – read big Google Drive folders + YouTube market scan (enable YouTube Data API v3)", group: "footage", secret: true, url: "https://console.cloud.google.com/apis/credentials", re: /^[\w-]{20,200}$/ },
   TELEGRAM_BOT_TOKEN: { label: "Telegram bot token – alerts for all brands", group: "alerts", secret: true, url: "https://t.me/BotFather", re: /^\d{5,15}:[\w-]{20,80}$/ },
 };
 

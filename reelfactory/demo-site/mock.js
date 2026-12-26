@@ -75,8 +75,65 @@
     story: { kw: "PART2", dm: "Part 2 is coming tomorrow 🙌", money: false, title: "My first day at the Bürgeramt (Part 1)" },
   };
   const MONEY = /[€$£৳%]|\b(euro|tax|salary|gross|net|rent|visa|fee|loan)\b|টাকা|বেতন/i;
-  const styleFor = (style, topic, i) => (topic.startsWith("vocab") ? "classic" : (TOPICS[topic] || {}).format === "cartoon" ? "cartoon" : ["classic", "overlay", "motion", "cartoon"].includes(style) ? style : ["motion", "overlay", "classic"][i % 3]);
+  const styleFor = (style, topic, i) => (topic.startsWith("vocab") ? "classic" : (TOPICS[topic] || {}).format === "cartoon" ? "cartoon" : ["classic", "overlay", "motion", "cartoon", "carousel", "image", "long"].includes(style) ? style : ["motion", "overlay", "classic"][i % 3]);
+  // ----- viral hooks (the same library as the real server; without AI the title is put into each pattern)
+  const HOOK_INFO = { curiosity: ["Curiosity gap", "Opens a question the brain wants closed"], mistake: ["Common mistake", "Fear of doing it wrong"], number: ["Number list", "Promises a clear, short payoff"], myth: ["Myth vs fact", "Corrects what people believe"],
+    pov: ["POV", "Puts the viewer in the scene"], question: ["Direct question", "Makes the viewer answer in their head"], warning: ["Warning", "Stops the thumb with risk"], regret: ["Regret", "Saves the viewer from your pain"], ranking: ["Ranking", "People want to see the order"],
+    quiz: ["Quiz", "A challenge people want to win"], hot_take: ["Hot take", "Disagreement makes people comment"], steps: ["Steps", "Feels easy and doable"], unexpected: ["Unexpected", "Breaks the pattern"] };
+  const HOOK_T = { curiosity: "{X}: nobody tells you this", mistake: "{X}: the mistake almost everyone makes", number: "{X}: 3 things that change everything", myth: "Myth or fact: {x}", pov: "POV: {x}", question: "{X}? Why does nobody talk about this",
+    warning: "{X}? Watch this first", regret: "I wish I knew this earlier: {x}", ranking: "{X}, ranked from worst to best", quiz: "{X}: only 1 in 10 gets this right", hot_take: "Unpopular opinion: {x}", steps: "{X} in 3 easy steps", unexpected: "{X}. It's not what you think" };
+  function hooksFor(it) {
+    const X = String(it.title).replace(/[.?!]+$/, ""), x = X.charAt(0).toLowerCase() + X.slice(1);
+    const ids = Object.keys(HOOK_T), seed = [...String(it.title)].reduce((a, c) => a + c.charCodeAt(0), 0);
+    const pick = [0, 1, 2, 3, 4].map((k) => ids[(seed + k * 3) % ids.length]).filter((v, i, a) => a.indexOf(v) === i);
+    if (!pick.includes("question")) pick.unshift("question"); // the demo brand learned that question hooks work best
+    return pick.slice(0, 5).map((p, i) => ({ pattern: p, text: HOOK_T[p].replace("{X}", X).replace("{x}", x), total: Number((8.4 - i * 0.45 - (seed % 3) * 0.1).toFixed(2)), why: HOOK_INFO[p][1] }));
+  }
+  function giveHooks(it) {
+    if (it.clip || it.fromLong !== undefined || String(it.topic).startsWith("vocab")) return;
+    if (!it.hooks || it.hooksFor !== it.title) { it.hooks = hooksFor(it); it.hooksFor = it.title; }
+    it.hook = (it.hookPick && (it.hooks.find((h) => h.text === it.hookPick) || { pattern: "own", text: it.hookPick, total: 0 })) || it.hooks[0];
+  }
+  // ----- a YouTube long video (sample script)
+  const LONG_V = (title) => ({ titles: [title, `${title}: the honest guide`, `I wish I knew this earlier: ${title}`], title, thumb: { text: "DON'T DO THIS", hl: "DON'T", emoji: "😱" },
+    hook: `${title}. In the next minutes I'll show you exactly how it works, the mistakes almost everyone makes, and what I would do today. Stay to the end: the last tip saves the most time.`,
+    chapters: [["Why this matters", "Most people only think about it when it is already late. If you understand the basics now, you save time, money and stress later."],
+      ["The basics in 2 minutes", "Know what you need before you go anywhere. Write it down. Check the official source, not a random comment."],
+      ["The 3 big mistakes", "Waiting until the last week. Trusting old information. Doing it alone when someone could check it in five minutes."],
+      ["Step by step", "Make a short list. Book the appointment early. Bring everything on your list. Keep a copy of every paper."],
+      ["What I would do today", "I would ask for help earlier. Five minutes of someone else's experience can save you weeks."]].map(([t, s]) => ({ title: t, say: s, points: [] })),
+    cta: "Start early, check the official source, keep copies. Subscribe, and watch the next video where I show my exact checklist." });
+  const longLines = (v) => [v.hook, ...v.chapters.map((c) => c.say), v.cta];
   function finishItem(it, pl) {
+    giveHooks(it);
+    if (it.style === "carousel" || it.style === "image") {
+      it.qa = { ok: true, issues: [], fixed: [], seconds: 16 };
+      it.file = "carousel.mp4"; it.images = it.style === "image" ? ["car_3.jpg"] : [1, 2, 3, 4, 5, 6].map((k) => `car_${k}.jpg`);
+      it.video = { title: it.title, style: it.style, has_numbers: false, review_note: "" };
+      it.script = ["Cover: " + (it.hook?.text || it.title), "Start with the basics", "Bring these with you: passport, proof of address, phone number", "Do this, not that", "Small steps every day beat one big push.", "Want the full checklist? Comment LIST"];
+      if (it.style === "carousel" && !it.dm) it.dm = { keyword: "LIST", text: "Here is the checklist you asked for ✅" };
+      it.caption = `${it.hook?.text || it.title}\n\nSwipe → for all the steps. Which one did you not know? 👇\n\n#germany #students #tips`;
+      it.state = "ready"; return;
+    }
+    if (it.style === "long") {
+      const v = it.draft?.v || LONG_V(it.title);
+      it.draft = { kind: "long", v }; it.script = longLines(v);
+      it.qa = { ok: true, issues: [], fixed: [], seconds: it.longRec ? 562 : 618 };
+      it.file = "long.mp4"; it.thumb = "long-thumb.jpg";
+      const at = it.longRec ? [24, 121, 236, 352, 470] : [27, 133, 258, 384, 512];
+      it.chapters = v.chapters.map((c, i) => ({ title: c.title, at: at[i] }));
+      const mm = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      it.video = { title: v.title, titles: v.titles, style: "long", has_numbers: false, review_note: "" };
+      it.caption = `${v.title}. The basics, the 3 big mistakes and a step-by-step plan.\n\nChapters:\n0:00 Intro\n${it.chapters.map((c) => `${mm(c.at)} ${c.title}`).join("\n")}\n\n#germany #guide #students`;
+      if (pl && !pl.items.some((x) => x.fromLong === it.n)) {
+        ["3 mistakes almost everyone makes", "Step by step in 30 seconds", "What I would do differently"].forEach((t, k) => {
+          const d = new Date(it.date + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + k + 1);
+          pl.items.push({ n: pl.items.length, fromLong: it.n, date: d.toISOString().slice(0, 10), time: it.time, topic: it.topic, title: t, angle: `Short from day ${it.n + 1}`, state: "ready", style: "overlay", posts: {},
+            file: "long_short.mp4", video: { title: t, style: "short", has_numbers: false, review_note: "" }, caption: `${t}\n\n▶ Full video on our channel: ${v.title}`, qa: { ok: true, issues: [], fixed: [], seconds: 21 }, script: [] });
+        });
+      }
+      it.state = "ready"; return;
+    }
     it.qa = { ok: true, issues: [], fixed: [], seconds: it.voice ? Math.max(12, Math.round(it.voice.seconds + 2)) : 28 };
     if (pl && driveOn(pl.client) && !it.clip && it.n % 2 === 0) it.sources = ["Offers & prices 2026.gdoc", "My Germany notes.pdf"].slice(0, 1 + (it.n % 4 ? 1 : 0));
     if (!it.clip && !it.script) it.script = scriptFor(it);
@@ -184,7 +241,7 @@
       if (pw.length < 8) return json({ error: "Password needs at least 8 characters" }, 400);
       user.password = pw; save(); return json({ ok: true });
     }
-    if (p === "/api/status") return json({ styles: { mix: "Mix all styles", motion: "Motion graphics + my footage", cartoon: "Cartoon story (characters)", overlay: "Headline + list style", classic: "Animated cards style" }, groups: DT.groups, formats: DT.formats, themes: DT.themes, looks: DT.looks, langs: { bn: "বাংলা", en: "English", de: "Deutsch" }, stt: "azure", demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: allTopics(), platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin", enVoices: EN_VOICES, demoSite: true });
+    if (p === "/api/status") return json({ styles: { mix: "Mix all styles", motion: "Motion graphics + my footage", cartoon: "Cartoon story (characters)", overlay: "Headline + list style", classic: "Animated cards style", carousel: "Carousel post (swipe slides)", image: "Single image post", long: "YouTube long video (8-15 min)" }, hooks: HOOK_INFO, groups: DT.groups, formats: DT.formats, themes: DT.themes, looks: DT.looks, langs: { bn: "বাংলা", en: "English", de: "Deutsch" }, stt: "azure", demo: false, voiceProvider: "azure", online: { pexels: true, pixabay: true }, packs: D.packs, topics: allTopics(), platforms: { youtube: "YouTube Shorts", facebook: "Facebook Reels", instagram: "Instagram Reels", tiktok: "TikTok (manual upload)" }, publicUrl: true, postTz: "Europe/Berlin", enVoices: EN_VOICES, demoSite: true });
     if (p === "/api/users") {
       if (user.role !== "owner") return json({ error: "only the owner can do this" }, 403);
       if (method === "GET") return json(S.users.map(pub));
@@ -234,7 +291,18 @@
         if (act === "/approve") { it.state = "ready"; it.approvedAt = new Date().toISOString(); log(pl.client, `Day ${it.n + 1} approved by ${user.username}`, "approve"); }
         else if (act === "/script") {
           if (it.clip) return json({ error: "This day uses your own clip" }, 400);
+          giveHooks(it);
+          if (it.style === "long" && !it.draft) { it.draft = { kind: "long", v: LONG_V(it.title) }; it.script = longLines(it.draft.v); }
           if (it.script && !body_().again) { /* already there */ } else { it.state = "writing"; it.scriptAt = now(); }
+        }
+        else if (act === "/recording") {
+          if (it.style !== "long") return json({ error: "This day is not a YouTube long video" }, 400);
+          if (method === "DELETE") { delete it.longRec; delete it.longEdit; log(pl.client, `Day ${it.n + 1}: back to the AI voice version`, "make"); }
+          else {
+            if (!(body instanceof Blob) || body.size < 2000) return json({ error: "The file is empty" }, 400);
+            it.longRec = "rec.upload"; it.longEdit = { before: 641, after: 562, retakes: 4, fillers: 11, isolated: true }; it.state = "making"; it.remakeAt = now();
+            log(pl.client, `Day ${it.n + 1}: your recording edited (10:41 → 9:22, 4 retakes and 11 “umm” removed)`, "make");
+          }
         }
         else if (act === "/voice") {
           if (method === "PUT") { const u = !!body_().useRaw; if (it.voice && u !== !!it.voice.useRaw) { it.voice.useRaw = u; if (it.file) { it.state = "making"; it.remakeAt = now(); } } }
@@ -272,7 +340,9 @@
           if (it.dm?.keyword && it.posts.instagram?.status === "simulated") { it.dm.log = [{ user: "anna.k", ok: true }, { user: "rafi_de", ok: true }, { user: "nusrat.b", ok: true }]; it.dm.checked = new Date().toISOString(); }
         } else { const b = body_();
           if (b.myText !== undefined) { it.myText = String(b.myText).slice(0, 4000); if (it.myText) it.script = it.myText.split(/(?<=[.!?।])\s+/).filter(Boolean).slice(0, 8); }
-          if (["overlay", "classic", "motion", "cartoon"].includes(b.style)) { if (it.style !== b.style && !it.clip) { it.style = b.style; if (it.file) { it.state = "idea"; delete it.file; delete it.video; } } }
+          if (["overlay", "classic", "motion", "cartoon", "carousel", "image", "long"].includes(b.style)) { if (it.style !== b.style && !it.clip) { it.style = b.style; delete it.draft; delete it.images; delete it.thumb; delete it.chapters; if (it.file) { it.state = "idea"; delete it.file; delete it.video; } } }
+          if (b.hook !== undefined && String(b.hook).trim()) { it.hookPick = String(b.hook).trim().slice(0, 120); giveHooks(it); if (it.file && it.state !== "posted") { it.state = "making"; it.remakeAt = now(); } }
+          if (b.videoTitle !== undefined && it.draft?.kind === "long" && it.draft.v.titles.includes(b.videoTitle)) { it.draft.v.title = b.videoTitle; if (it.video) it.video.title = b.videoTitle; }
           if (b.clipText !== undefined) it.clipText = String(b.clipText).slice(0, 5000);
           if (b.dm) { it.dm ||= {}; if (b.dm.text !== undefined) it.dm.text = String(b.dm.text).slice(0, 1000); if (b.dm.off !== undefined) it.dm.off = !!b.dm.off; }
           if (EN_VOICES[b.aiVoice] && b.aiVoice !== it.aiVoice) { it.aiVoice = b.aiVoice; if (it.file && !it.voice) { it.state = "making"; it.remakeAt = now(); } }

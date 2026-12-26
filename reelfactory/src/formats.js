@@ -148,7 +148,7 @@ export const DEMO_IDEAS = {
 // ---------------------------------------------------------------------------------------------
 // Info-reel style ("overlay"): headline that stays, rows that build up, captions word by word, "Comment X" ending.
 // Which layout suits which topic when the AI is free to choose.
-export const STYLES = { mix: "Mix all styles", motion: "Motion graphics + my footage", cartoon: "Cartoon story (characters)", overlay: "Headline + list/table style", classic: "Animated cards style" };
+export const STYLES = { mix: "Mix all styles", motion: "Motion graphics + my footage", cartoon: "Cartoon story (characters)", overlay: "Headline + list/table style", classic: "Animated cards style", carousel: "Carousel post (swipe slides)", image: "Single image post", long: "YouTube long video (8-15 min)" };
 export const LANGS = { bn: "বাংলা", en: "English", de: "Deutsch" };
 export const LAYOUT_HINT = {
   tips: "stack (label = 'Hack 1', one cell with the short result) or card",

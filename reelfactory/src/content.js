@@ -3,10 +3,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { packOf } from "./packs.js";
 
-const MODEL = () => process.env.REEL_MODEL || "claude-opus-5-5";
+export const MODEL = () => process.env.REEL_MODEL || "claude-opus-5-5";
 let client = null, clientKey = null;
 // One client per key: a key changed on the Keys page is used from the next video on, no restart.
-function aiClient() {
+export function aiClient() {
   const k = process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE || "";
   if (!client || k !== clientKey) { client = new Anthropic(); clientKey = k; }
   return client;

@@ -39,16 +39,22 @@ const shortsText = (post) => ({
   description: post.caption.slice(0, 4900),
 });
 
+// A long video: a normal YouTube video (no #Shorts), with its own thumbnail.
+const longText = (post) => ({ title: post.title.replace(/\s*#Shorts/gi, "").slice(0, 100), description: post.caption.slice(0, 4900) });
 export async function postYouTube(cfg, file, post, { fetchImpl = fetch } = {}) {
   const tok = await ok(await fetchImpl("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, refresh_token: cfg.refreshToken, grant_type: "refresh_token" }) }), "YouTube login");
   const data = await fs.readFile(file);
-  const meta = { snippet: { ...shortsText(post), tags: post.hashtags?.slice(0, 15), categoryId: "27" }, status: { privacyStatus: post.privacy || "public", selfDeclaredMadeForKids: false } };
+  const meta = { snippet: { ...(post.long ? longText(post) : shortsText(post)), tags: post.hashtags?.slice(0, 15), categoryId: "27" }, status: { privacyStatus: post.privacy || "public", selfDeclaredMadeForKids: false } };
   const start = await fetchImpl("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
     method: "POST", headers: { authorization: `Bearer ${tok.access_token}`, "content-type": "application/json; charset=UTF-8", "x-upload-content-type": "video/mp4", "x-upload-content-length": String(data.length) }, body: JSON.stringify(meta) });
   if (!start.ok) await ok(start, "YouTube upload start");
   const up = await ok(await fetchImpl(start.headers.get("location"), { method: "PUT", headers: { "content-type": "video/mp4" }, body: data }), "YouTube upload");
-  return { id: up.id, url: `https://youtube.com/shorts/${up.id}` };
+  if (post.long && post.thumb) {
+    // a custom thumbnail needs a verified channel: the video is up either way
+    try { await ok(await fetchImpl(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${up.id}`, { method: "POST", headers: { authorization: `Bearer ${tok.access_token}`, "content-type": "image/jpeg" }, body: await fs.readFile(post.thumb) }), "YouTube thumbnail"); } catch { /* keeps YouTube's own */ }
+  }
+  return { id: up.id, url: post.long ? `https://youtu.be/${up.id}` : `https://youtube.com/shorts/${up.id}` };
 }
 
 export async function postFacebook(cfg, file, post, { fetchImpl = fetch } = {}) {
@@ -78,7 +84,49 @@ export async function postInstagram(cfg, publicUrl, post, { fetchImpl = fetch, w
   return { id: p.id, url: "" };
 }
 
-export async function publishTo(platform, cfg, { file, publicUrl, post }, opts = {}) {
+// Carousels and image posts. Instagram fetches each picture from a temporary public link; Facebook gets the files.
+export async function postInstagramImages(cfg, urls, post, { fetchImpl = fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms)), tries = 20 } = {}) {
+  if (!urls?.length || urls.some((u) => !u)) throw new Error("Instagram needs PUBLIC_URL (your server's https address) to be set");
+  const q = (o) => new URLSearchParams({ ...o, access_token: cfg.pageToken });
+  const caption = post.caption.slice(0, 2200);
+  let id;
+  if (urls.length === 1) id = (await ok(await fetchImpl(`${GRAPH}/${cfg.igUserId}/media`, { method: "POST", body: q({ image_url: urls[0], caption }) }), "Instagram image")).id;
+  else {
+    const kids = [];
+    for (const u of urls.slice(0, 10)) kids.push((await ok(await fetchImpl(`${GRAPH}/${cfg.igUserId}/media`, { method: "POST", body: q({ image_url: u, is_carousel_item: "true" }) }), "Instagram slide")).id);
+    id = (await ok(await fetchImpl(`${GRAPH}/${cfg.igUserId}/media`, { method: "POST", body: q({ media_type: "CAROUSEL", children: kids.join(","), caption }) }), "Instagram carousel")).id;
+  }
+  for (let i = 0; i < tries; i++) {
+    const s = await ok(await fetchImpl(`${GRAPH}/${id}?${q({ fields: "status_code" })}`), "Instagram status");
+    if (!s.status_code || s.status_code === "FINISHED") break;
+    if (s.status_code === "ERROR" || s.status_code === "EXPIRED") throw new Error("Instagram could not process the pictures");
+    if (i === tries - 1) throw new Error("Instagram took too long to process the pictures");
+    await wait(5000);
+  }
+  const p = await ok(await fetchImpl(`${GRAPH}/${cfg.igUserId}/media_publish`, { method: "POST", body: q({ creation_id: id }) }), "Instagram publish");
+  return { id: p.id, url: "" };
+}
+export async function postFacebookImages(cfg, files, post, { fetchImpl = fetch } = {}) {
+  const upload = async (f, published, extra = {}) => {
+    const fd = new FormData();
+    fd.append("source", new Blob([await fs.readFile(f)], { type: "image/jpeg" }), "slide.jpg");
+    fd.append("published", String(published)); fd.append("access_token", cfg.pageToken);
+    for (const [k, v] of Object.entries(extra)) fd.append(k, v);
+    return ok(await fetchImpl(`${GRAPH}/${cfg.pageId}/photos`, { method: "POST", body: fd }), "Facebook photo");
+  };
+  const message = post.caption.slice(0, 5000);
+  if (files.length === 1) { const r = await upload(files[0], true, { caption: message }); return { id: r.post_id || r.id, url: `https://www.facebook.com/${r.post_id || r.id}` }; }
+  const ids = [];
+  for (const f of files.slice(0, 10)) ids.push((await upload(f, false)).id);
+  const body = new URLSearchParams({ message, access_token: cfg.pageToken });
+  ids.forEach((id, i) => body.append(`attached_media[${i}]`, JSON.stringify({ media_fbid: id })));
+  const r = await ok(await fetchImpl(`${GRAPH}/${cfg.pageId}/feed`, { method: "POST", body }), "Facebook post");
+  return { id: r.id, url: `https://www.facebook.com/${r.id}` };
+}
+
+export async function publishTo(platform, cfg, { file, publicUrl, post, images = null, imageUrls = null }, opts = {}) {
+  if (images?.length && platform === "instagram") return postInstagramImages(cfg, imageUrls, post, opts);
+  if (images?.length && platform === "facebook") return postFacebookImages(cfg, images, post, opts);
   if (platform === "youtube") return postYouTube(cfg, file, post, opts);
   if (platform === "facebook") return postFacebook(cfg, file, post, opts);
   if (platform === "instagram") return postInstagram(cfg, publicUrl, post, opts);

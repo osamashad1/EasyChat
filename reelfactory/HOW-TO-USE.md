@@ -47,6 +47,34 @@ style, transitions), so followers recognise your series: e.g. money videos black
 cartoon stories cartoon pop. Change any type's design there. **Cartoon characters**: *3D look* (light, shadow, depth,
 blurred background; the default) or *Flat 2D drawing*. Both are drawn by ReelDesk itself, at no extra cost.
 
+## Viral hooks (every post)
+The first second decides if people stay. For every day the AI writes **5 hooks in different proven patterns** (curiosity,
+mistake, myth vs fact, POV, number list, warning, quiz, hot take, ranking… 30 patterns in the library), scores each one
+(scroll-stop, curiosity, clarity, specific, fits the topic) and opens the video, carousel or YouTube video with the best.
+In the day: **🪝 Hook** shows all five with their score. **Use** another one, or write your own; the script is written
+again around it. The hook patterns that get *your* audience the most views get a higher score (see *It learns by itself*).
+
+## Carousels and image posts
+**Style → 🗂 Carousel posts** (or switch one day to **🗂 Carousel**): the AI writes 6-9 swipe slides (cover with the
+hook, then one idea per slide as points, lists, a big number, ✗ vs ✓, a quote, and a last slide "comment LIST").
+ReelDesk designs them in your brand look (1080×1350) and posts them as a **real carousel on Instagram and Facebook**
+(and as a short swipe video on YouTube Shorts). **🖼 Image posts**: one strong picture a day. The slides are on the
+day panel and in the download ZIP; the comment keyword still sends the private message.
+
+## YouTube long videos (8-15 min)
+**Style → ▶️ YouTube long videos** (or switch one day to **▶️ YouTube long**). For each video the AI writes 3 title
+options, a thumbnail idea, a hook for the first 30 seconds, 5-8 chapters (what to say, short sentences) and an ending.
+Three ways to make it:
+1. **You on camera** (best for growth): open the day, read the script with the **📜 teleprompter**, film yourself in one
+   take (just say a sentence again when you make a mistake) and **⬆ Upload & edit** in the *YouTube long video* box.
+   ReelDesk cleans the sound, keeps your last try of every sentence, cuts "umm" and long pauses, adds a title card,
+   a card at every chapter and a "Subscribe" end card, and makes the thumbnail from your face.
+2. **Only your voice**: record or upload it in **🎙 My voiceover**; your voice plays over designed slides.
+3. **Nothing**: the AI voice reads it over designed slides.
+Every long video gets a thumbnail (1280×720), the description with **chapter times** (YouTube shows them as chapters)
+and **3 Shorts cut from it** that become new days after it ("▶ Full video on our channel"). Long videos post to
+YouTube only (as normal videos, with the thumbnail; a custom thumbnail needs a verified YouTube channel).
+
 ## It learns by itself
 ReelDesk gets better every week without you doing anything. Every 6 hours it reads the views, likes and comments of
 your posted videos, and it notices what you do (approve, skip, change an idea, ask for a new script). From that it

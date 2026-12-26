@@ -149,7 +149,7 @@ function readTime(s) {
   return Math.min(9, Math.max(base, n * 0.32 + 1));
 }
 
-const FONTS = `@font-face{font-family:Inter;font-weight:400;src:url(${font("inter", "inter-latin-400-normal.woff2")})}
+export const FONTS = `@font-face{font-family:Inter;font-weight:400;src:url(${font("inter", "inter-latin-400-normal.woff2")})}
 @font-face{font-family:Inter;font-weight:800;src:url(${font("inter", "inter-latin-800-normal.woff2")})}
 @font-face{font-family:Inter;font-weight:900;src:url(${font("inter", "inter-latin-900-normal.woff2")})}
 @font-face{font-family:NotoBn;font-weight:400;src:url(${font("noto-sans-bengali", "noto-sans-bengali-bengali-400-normal.woff2")})}
@@ -157,7 +157,7 @@ const FONTS = `@font-face{font-family:Inter;font-weight:400;src:url(${font("inte
 @font-face{font-family:NotoBn;font-weight:900;src:url(${font("noto-sans-bengali", "noto-sans-bengali-bengali-900-normal.woff2")})}`;
 
 // Mark the highlighted part of a line: <i>…</i>
-function hl(text, word) {
+export function hl(text, word) {
   const t = esc(text);
   if (!word) return t;
   const w = esc(word);
@@ -448,7 +448,7 @@ window.seek=(t)=>{
 }
 
 // A soft synth music bed (no licence needed): a slow chord pad with a gentle pulse.
-async function musicBed(seconds, mood, file) {
+export async function musicBed(seconds, mood, file) {
   const roots = { midnight: 110, neon: 98, gold: 87.3, paper: 130.8, sunset: 116.5 };
   const f = roots[mood] || 110;
   const pad = [1, 1.2599, 1.4983, 2].map((k, n) => `${(0.09 / (n + 1)).toFixed(3)}*sin(2*PI*${(f * k).toFixed(2)}*t)*(0.6+0.4*sin(2*PI*0.25*t+${n}))`).join("+");

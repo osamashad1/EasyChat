@@ -30,13 +30,15 @@ async function blackSeconds(file) {
 }
 
 // fit = { shrunk: n, overflow: n } from the renderer. Returns { ok, issues: [text], fixed: [text], seconds }.
-export async function checkVideo(file, { fit = null, minSeconds = 5, maxSeconds = 180, expectSound = true } = {}) {
+export async function checkVideo(file, { fit = null, minSeconds = 5, maxSeconds = 180, expectSound = true, long = false } = {}) {
   const issues = [], fixed = [];
   let p;
   try { p = await probe(file); } catch { return { ok: false, issues: ["The video file can't be read"], fixed, seconds: 0 }; }
-  if (p.width !== 1080 || p.height !== 1920) issues.push(`Wrong size ${p.width}x${p.height} (needs 1080x1920)`);
+  // a YouTube long video is landscape 1920x1080 and may run up to an hour
+  const [W, H, max] = long ? [1920, 1080, 3600] : [1080, 1920, maxSeconds];
+  if (p.width !== W || p.height !== H) issues.push(`Wrong size ${p.width}x${p.height} (needs ${W}x${H})`);
   if (p.seconds < minSeconds) issues.push(`Too short (${p.seconds.toFixed(1)} s)`);
-  if (p.seconds > maxSeconds) issues.push(`Too long for Reels/Shorts (${Math.round(p.seconds)} s)`);
+  if (p.seconds > max) issues.push(long ? `Too long (${Math.round(p.seconds / 60)} min)` : `Too long for Reels/Shorts (${Math.round(p.seconds)} s)`);
   if (expectSound) {
     if (!p.audio) issues.push("No sound track");
     else if ((await loudness(file)) < -45) issues.push("The sound is silent");

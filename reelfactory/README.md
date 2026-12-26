@@ -79,6 +79,28 @@ fillers and long pauses cut → ffmpeg joins the parts with short fades. The ori
 for, people, on-screen text, watermark, quality, mood. The writer sees that list and names a clip per scene; `pickClips` prefers
 that clip, then matching words, and uses clips with text/watermark/low quality last.
 
+**Hooks** (`src/hooks.js`): a library of 30 hook patterns (name, template, why it works, which formats). `writeHooks`
+asks the AI for 5 hooks in different patterns, each scored 1-10 on scroll-stop, curiosity, clarity, specific and fit; the
+total is multiplied by the brand's learned lift for that pattern (0.6-1.5×). The best one (or `it.hookPick`) goes into
+the writer's idea as a fixed opening (`hookLine`). Posted videos record `it.hook.pattern`, which `src/learn.js` scores.
+Without an AI key, title-safe templates (no invented numbers).
+
+**Carousels / image posts** (`src/carousel.js`, styles `carousel` and `image`): `writeCarousel` (slide types cover, point,
+list, stat, compare, quote, cta), `carouselHtml` in the type's fixed theme, `renderCarousel` → `NN-title-K.jpg` per slide
+(1080×1350) + a 9:16 swipe video with music (`it.file`, so QA, ZIP and YouTube keep working). Posting: Instagram
+`is_carousel_item` containers → `CAROUSEL` → `media_publish` (pictures fetched from signed `/pub/` links, so `PUBLIC_URL`
+is needed); Facebook unpublished photos → `/feed` with `attached_media` (`src/publish.js`).
+
+**YouTube long videos** (`src/longvideo.js`, style `long`): `writeLong` (3 titles, thumbnail text, hook, 5-8 chapters
+with `say` + screen points, ending, description, tags, 3 Short candidates). The teleprompter shows `longLines`.
+`editRecording` (camera take uploaded to `POST /api/plans/:id/items/:n/recording`): clean sound (ElevenLabs isolation
+when set), speech-to-text, `editTake` + `planCuts` on the audio applied to the picture too (`select`/`aselect`), title,
+chapter and end cards as alpha overlays. `renderFaceless`: AI voice (or the recorded voiceover) over one designed slide per
+part with a slow push-in and music. `chapterTimes` finds each chapter's first words in the transcript; `describe` writes
+the description with chapter stamps; `renderThumb` 1280×720 (frame from the recording); `shortSegments` + `cutShort` make
+up to 3 Shorts (centre crop, or blurred fit for slides) as new plan items (`fromLong`). QA checks 1920×1080 up to 60 min.
+`postYouTube` with `post.long`: no #Shorts, youtu.be link, `thumbnails.set`. Long items post to YouTube only (`platsFor`).
+
 **40+ video types** in groups (`TOPICS`/`GROUPS` in `src/formats.js`) plus the owner's own types (`/api/topics`, saved in
 `data/custom-topics.json`), plan notes, and per-day own words (`myText`).
 

@@ -2,6 +2,7 @@
 // (views, likes, comments from the platforms, and what you did: approved, skipped, changed the idea, rewrote the
 // script) and turns that into short lessons and settings that the planner, the writers and the scheduler use.
 import { topicOf, STYLES } from "./formats.js";
+import { HOOKS, HOOK_NAMES as LIB_NAMES } from "./hooks.js";
 
 const MIN_EACH = 3; // at least this many videos with results for one value before it counts
 const MIN_ALL = 6; // and this many videos with results in all
@@ -16,7 +17,7 @@ export function hookKind(title = "") {
   if (/(story|গল্প|geschichte|when i|যখন)/.test(t)) return "story";
   return "statement";
 }
-export const HOOK_NAMES = { pov: "POV hooks", question: "question hooks", number: "hooks with a number", mistake: "\"mistake / never do this\" hooks", story: "story openings", statement: "plain statement hooks" };
+export const HOOK_NAMES = { ...Object.fromEntries(Object.entries(LIB_NAMES).map(([k, v]) => [k, `"${v}" hooks`])), pov: "POV hooks", question: "question hooks", number: "hooks with a number", mistake: "\"mistake / never do this\" hooks", story: "story openings", statement: "plain statement hooks" };
 
 const postedAt = (it) => Object.values(it.posts || {}).filter((p) => p.status === "posted" || p.status === "simulated").map((p) => p.at).filter(Boolean).sort()[0];
 const lenBucket = (s) => (!s ? "" : s < 20 ? "under 20 s" : s < 35 ? "20–35 s" : s < 50 ? "35–50 s" : "over 50 s");
@@ -32,7 +33,7 @@ export function rows(plans, tz = "Europe/Berlin") {
     const parts = Number.isNaN(+d) ? {} : Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", weekday: "long", hourCycle: "h23" }).formatToParts(d).map((p) => [p.type, p.value]));
     out.push({
       title: it.video?.title || it.title, views: Number(st.views) || 0, likes: Number(st.likes) || 0, comments: Number(st.comments) || 0,
-      topic: it.topic, group: topicOf(it.topic).group || "", style: it.style || "classic", hook: hookKind(it.video?.title || it.title),
+      topic: it.topic, group: topicOf(it.topic).group || "", style: it.style || "classic", hook: HOOKS[it.hook?.pattern] ? it.hook.pattern : hookKind(it.video?.title || it.title),
       hour: parts.hour !== undefined ? String(Number(parts.hour)) : "", weekday: parts.weekday || "", len: lenBucket(it.seconds), voice: it.voice ? "own" : pl.voice === "ai" ? "ai" : "none",
     });
   }

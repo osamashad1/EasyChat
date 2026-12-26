@@ -116,6 +116,10 @@ textarea{min-height:70px}
 .m-classic{align-items:center;justify-content:center;background:linear-gradient(160deg,#7c3aed,#db2777)}.m-classic i{width:70%;height:16px;background:#facc15;border:0}.m-classic b{width:50%;background:#fff}
 .m-mix{background:linear-gradient(90deg,#0f172a 50%,#7c3aed 50%)}
 .m-cartoon{align-items:center;justify-content:flex-end;background:linear-gradient(#f3dfb8 70%,#c8955a 70%)}.m-cartoon i{width:30px;height:30px;border-radius:50%;background:#d29a6c;border:3px solid #1d1a24}.m-cartoon b{width:40px;height:22px;background:#2f6bff;border-radius:8px 8px 0 0}.m-cartoon b+b,.m-cartoon b+b+b{display:none}
+.m-carousel,.m-image{align-items:center;justify-content:center;flex-direction:row;gap:4px;background:linear-gradient(160deg,#25105f,#3a1c8c)}.m-carousel i,.m-image i{width:44%;height:62%;border-radius:6px;background:#c6ff3d;border:0}.m-carousel b{width:22%;height:56%;border-radius:6px;background:#a58bff;opacity:.7}.m-carousel b+b+b,.m-image b{display:none}
+.slides{display:flex;gap:8px;overflow-x:auto;margin-top:8px;padding-bottom:4px}.slides img{height:180px;border-radius:8px;flex:none}
+.m-long{align-items:center;justify-content:center;background:linear-gradient(160deg,#1a0b2e,#3b0d0d)}.m-long i{width:70%;height:40%;border-radius:8px;background:#ff3d3d;border:0}.m-long b{display:none}
+.longbox .thumb{width:100%;border-radius:10px;margin:6px 0}.longbox ol{margin:6px 0 0 18px;padding:0;font-size:13px}.longbox ol b{color:var(--violet);margin-right:6px}
 .m-motion{align-items:center;justify-content:center;background:radial-gradient(circle at 30% 30%,#ff8a3d55,transparent 60%),linear-gradient(160deg,#070b1a,#2a0d55)}.m-motion i{width:56%;height:34px;border-radius:8px;background:linear-gradient(135deg,#7cf3ff,#c6ff3d);border:0}.m-motion b{width:60%;background:#ff8a3d}
 .spill{color:#475569}
 .dm{background:#fdf2f8;border:1px solid #fbcfe8;border-radius:10px;padding:8px;font-size:13px;color:#831843}.dmt{background:#fff;border-radius:8px;padding:6px;margin:4px 0;color:#111;word-break:break-word}.dmt[contenteditable=true]{outline:2px solid #db2777}
@@ -209,6 +213,8 @@ textarea{min-height:70px}
 #tp .tpf .meter{flex:1}
 #tp label{color:#c9c2e8;font-size:14px;display:flex;gap:8px;align-items:center}
 #tp.mirror .tpb{transform:scaleX(-1)}
+.hk{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--soft);margin-top:6px}.hk.on{outline:2px solid var(--violet)}
+.hk .sc{font:800 15px Inter;color:var(--violet);min-width:34px;text-align:right}.hk .grow{flex:1;min-width:0}
 .vedit{background:color-mix(in srgb,var(--green,#16a34a) 10%,var(--paper));border-radius:12px;padding:10px 12px;margin-top:8px}
 .recbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .meter{height:8px;flex:1;min-width:80px;background:var(--line);border-radius:6px;overflow:hidden}.meter div{height:100%;width:0;background:var(--green);transition:width .08s}
@@ -352,6 +358,27 @@ const ago = (iso) => { if (!iso) return ""; const s = (Date.now() - Date.parse(i
 const num = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n || 0));
 
 // ---------- overview ----------
+// The YouTube long video part of a day: titles, thumbnail, chapters, your recording, the Shorts cut from it.
+function longHtml(pl, it, canEdit, busy) {
+  const v = it.draft?.v;
+  if (!v) return `<div class="sec longbox"><h3>▶️ YouTube long video</h3><p class="note">Press <b>Write script</b> above: you get 3 titles, a thumbnail idea, a hook and 5-8 chapters to read out.</p></div>`;
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+  const shorts = pl.items.filter((x) => x.fromLong === it.n);
+  const words = [v.hook, ...v.chapters.map((c) => c.say), v.cta].join(" ").split(/\s+/).length;
+  return `<div class="sec longbox"><h3>▶️ YouTube long video <span class="note">about ${Math.max(1, Math.round(words / 140))} min to read</span></h3>
+    ${it.thumb ? `<img class="thumb" src="/pfiles/${pl.id}/${esc(it.thumb)}?v=${esc(it.qa?.seconds || "")}" alt="thumbnail"><a class="btn ghost small" href="/pfiles/${pl.id}/${esc(it.thumb)}" download>⬇ Thumbnail</a>` : `<div class="note">🖼 Thumbnail text: <b>${esc(v.thumb?.text || "")}</b> ${esc(v.thumb?.emoji || "")}</div>`}
+    <div class="note" style="margin-top:8px"><b>Title options</b> (the first is used):</div>
+    ${(v.titles || []).map((x, i) => `<div class="hk ${(it.video?.title || v.title) === x ? "on" : ""}"><div class="grow">${esc(x)}</div>${(it.video?.title || v.title) === x ? `<span class="ok">✓</span>` : canEdit ? `<button class="btn ghost small" data-ltitle="${esc(x)}">Use</button>` : ""}</div>`).join("")}
+    <div class="note" style="margin-top:8px"><b>Chapters</b>${it.chapters ? " (go into the description with their times)" : ""}:</div>
+    <ol>${v.chapters.map((c, i) => `<li>${it.chapters?.[i] ? `<b>${mmss(it.chapters[i].at)}</b>` : ""}${esc(c.title)}</li>`).join("")}</ol>
+    <div class="note" style="margin-top:10px">🎥 <b>Your camera recording</b>: read the script (📜 teleprompter below), upload the whole take. ReelDesk cleans the sound, keeps your last try of every sentence, cuts "umm" and long pauses, adds the title and chapter cards, makes the thumbnail from your face and cuts 3 Shorts.
+      No camera? Record only your voice in 🎙 My voiceover, or leave it: the AI voice reads it over designed slides.</div>
+    ${it.longRec ? `<div class="ok" style="margin-top:6px">✓ Your recording is used${it.longEdit ? ` · ${mmss(it.longEdit.before)} → ${mmss(it.longEdit.after)}${it.longEdit.retakes ? ` · ${it.longEdit.retakes} retakes removed` : ""}${it.longEdit.fillers ? ` · ${it.longEdit.fillers} “umm” cut` : ""}` : ""}</div>` : ""}
+    ${canEdit ? `<div class="recbar"><input type="file" accept="video/*" data-recfile style="flex:1"><button class="btn small" data-recgo ${busy ? "disabled" : ""}>⬆ Upload & edit</button>${it.longRec ? `<button class="btn ghost small" data-recdel>Remove</button>` : ""}</div><span class="note" data-recmsg></span>` : ""}
+    ${shorts.length ? `<div class="note" style="margin-top:10px"><b>✂️ Shorts cut from it</b> (posted on the next days): ${shorts.map((x) => `<a href="#" data-gotoday="${x.n}">Day ${x.n + 1}: ${esc(x.title)}</a>`).join(" · ")}</div>` : ""}
+  </div>`;
+}
+
 function learnedHtml(L) {
   const lines = [...(L?.ai || []).map((t) => ["🤖", t]), ...(L?.lessons || []).map((x) => [x.kind === "more" ? "📈" : x.kind === "less" ? "📉" : "✍️", x.text])];
   const f = L?.feedback || {};
@@ -558,7 +585,7 @@ async function panePlan() {
       <label for="p-notes" style="margin-top:12px">✍️ Anything you want the AI to know for this month? (optional)</label><textarea id="p-notes" maxlength="800" placeholder="e.g. Show my life in Duisburg. Talk like a friend. Every Friday a funny one. Mention my free WhatsApp group.">${esc(pick.notes || "")}</textarea>
       ${topics.immigration ? `<p class="note" style="margin-top:8px">⚖️ Rules & law videos are researched on official government sites only, and are <b>never posted until a person approves them</b>.</p>` : ""}</div>
     <div class="box"><h3><span class="n">2</span>Which style?</h3><p class="note">Like the reels you sent: a headline that stays on top, rows and boxes that pop up one by one, words captioned as they're spoken, and "Comment KEYWORD 👇" at the end.</p>
-      <div class="styles">${[["motion", "✨", "Motion graphics", "your footage in frames, counters, glow"], ["overlay", "🧾", "Headline + list", "table, pills, captions"], ["classic", "🎴", "Animated cards", "big text, motion, scenes"], ["cartoon", "🧕", "Cartoon story", "drawn characters, dialogue, newsfeed"], ["mix", "🔀", "Mix all", "changes day by day"]].map(([k, e, l, d]) => `<button class="stl ${pick.style === k ? "on" : ""}" data-style-pick="${k}"><span class="mock m-${k}"><i></i><b></b><b></b><b></b></span><span class="e">${e}</span>${l}<small>${d}</small></button>`).join("")}</div>
+      <div class="styles">${[["motion", "✨", "Motion graphics", "your footage in frames, counters, glow"], ["overlay", "🧾", "Headline + list", "table, pills, captions"], ["classic", "🎴", "Animated cards", "big text, motion, scenes"], ["cartoon", "🧕", "Cartoon story", "drawn characters, dialogue, newsfeed"], ["carousel", "🗂", "Carousel posts", "swipe slides for Instagram, Facebook, LinkedIn"], ["long", "▶️", "YouTube long videos", "8-15 min with chapters + 3 Shorts cut from each"], ["image", "🖼", "Image posts", "one strong picture a day"], ["mix", "🔀", "Mix all", "changes day by day"]].map(([k, e, l, d]) => `<button class="stl ${pick.style === k ? "on" : ""}" data-style-pick="${k}"><span class="mock m-${k}"><i></i><b></b><b></b><b></b></span><span class="e">${e}</span>${l}<small>${d}</small></button>`).join("")}</div>
       <label class="toggle" style="margin-top:10px"><input type="checkbox" id="p-dm" ${pick.dm ? "checked" : ""}><i></i>💬 When someone comments the keyword on Instagram, send them the promised link by private message</label></div>
     <div class="box"><h3><span class="n">3</span>When?</h3>
       <div class="r3"><div><label for="p-start">First day</label><input id="p-start" type="date" value="${new Date(Date.now() + 864e5).toISOString().slice(0, 10)}"></div>
@@ -676,22 +703,27 @@ async function renderDay() {
       <div>${it.file ? `<video src="/pfiles/${pl.id}/${esc(it.file)}?v=${esc((it.voice?.at || "") + (it.qa?.seconds || ""))}" poster="/pfiles/${pl.id}/${esc(it.file.replace(/\.mp4$/, ".jpg"))}" controls preload="metadata" playsinline></video>
           <div class="bar"><a class="btn ghost small" href="/pfiles/${pl.id}/${esc(it.file)}" download>⬇ Download</a>${it.state !== "posted" ? `<button class="btn ghost small" data-skip="${it.state === "skipped" ? 0 : 1}">${it.state === "skipped" ? "Undo skip" : "⏭ Skip this day"}</button>` : ""}</div>`
         : `<div class="empty">${busy ? "⏳ " + (STATE[it.state] || "") + "<br><span class='note'>this page updates by itself</span>" : `🎬<br>Not made yet.<br><span class="note">Press <b>Make all videos</b> in the plan, or read the script below and record your own voice first.</span>`}</div>`}
+        ${it.images?.length ? `<div class="note" style="margin-top:8px">${it.images.length > 1 ? `🗂 ${it.images.length} slides: posted as a carousel on Instagram and Facebook, as the swipe video above on YouTube` : "🖼 Posted as a picture on Instagram and Facebook"}</div><div class="slides">${it.images.map((f) => `<a href="/pfiles/${pl.id}/${esc(f)}" target="_blank" download><img src="/pfiles/${pl.id}/${esc(f)}?v=${esc(it.qa?.seconds || "")}" alt="slide" loading="lazy"></a>`).join("")}</div>` : ""}
         ${stats}${posts ? `<div class="posts" style="margin-top:8px">${posts}</div>` : ""}
       </div>
       <div>
         <div class="sec"><h3>${e} <span data-title style="flex:1">${esc(it.video?.title || it.title)}</span></h3>
-          <div class="note">${esc(st.topics?.[it.topic]?.label || it.topic)} · ${it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 Headline + list" : it.style === "motion" ? "✨ Motion graphics" : it.style === "cartoon" ? "🧕 Cartoon story" : "🎴 Animated cards"}${it.angle ? " · " + esc(it.angle) : ""}</div>
+          <div class="note">${esc(st.topics?.[it.topic]?.label || it.topic)} · ${it.clip ? "🎥 My clip" : it.style === "overlay" ? "🧾 Headline + list" : it.style === "motion" ? "✨ Motion graphics" : it.style === "cartoon" ? "🧕 Cartoon story" : it.style === "carousel" ? "🗂 Carousel post" : it.style === "image" ? "🖼 Image post" : it.style === "long" ? "▶️ YouTube long video" : it.fromLong !== undefined ? "✂️ Short from a long video" : "🎴 Animated cards"}${it.angle ? " · " + esc(it.angle) : ""}</div>
           ${it.sources?.length ? `<div class="note" style="margin-top:4px">📁 Uses your files: ${it.sources.map(esc).join(", ")}</div>` : ""}
           ${it.error ? `<div class="err">${esc(it.error)}</div>` : ""}
           <div class="bar">${canEdit ? `<button class="btn ghost small" data-edit>✏️ Change idea</button>` : ""}
-            ${canEdit && !it.clip && !vocab ? [["motion", "✨ Motion graphics"], ["cartoon", "🧕 Cartoon story"], ["overlay", "🧾 Headline + list"], ["classic", "🎴 Animated cards"]].filter(([k]) => k !== it.style).map(([k, l]) => `<button class="btn ghost small" data-restyle="${k}">🔁 ${l}</button>`).join("") : ""}
-            ${canEdit ? `<button class="btn ghost small" data-clip>🎥 Use my own clip instead</button>` : ""}</div></div>
+            ${canEdit && !it.clip && !vocab ? [["motion", "✨ Motion graphics"], ["cartoon", "🧕 Cartoon story"], ["overlay", "🧾 Headline + list"], ["classic", "🎴 Animated cards"], ["carousel", "🗂 Carousel"], ["image", "🖼 Image post"], ["long", "▶️ YouTube long"]].filter(([k]) => k !== it.style).map(([k, l]) => `<button class="btn ghost small" data-restyle="${k}">🔁 ${l}</button>`).join("") : ""}
+            ${canEdit && !["long", "carousel", "image"].includes(it.style) && it.fromLong === undefined ? `<button class="btn ghost small" data-clip>🎥 Use my own clip instead</button>` : ""}</div></div>
         ${it.state === "needs_review" ? `<div class="sec review"><b>${it.video?.has_numbers ? "🔢" : "⚖️"} Check before posting${it.video?.has_numbers ? " (money/tax/law numbers)" : ""}:</b> ${esc(it.video?.review_note || "Check every rule and number.")}${(it.video?.sources || []).map((x) => `<br>🔗 <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || x.url)}</a>`).join("")}</div>` : ""}
         ${it.qa ? `<div class="sec qa ${it.qa.ok ? "good" : ""}">${it.qa.ok ? `✅ Quality check passed (${esc(it.qa.seconds)} s, vertical, sound)` : `⚠️ <b>Quality check:</b> ${it.qa.issues.map(esc).join("; ")}`}${it.qa.fixed?.length ? ` · <span>🛠 ${it.qa.fixed.map(esc).join("; ")}</span>` : ""}</div>` : ""}
+        ${it.hooks?.length && !it.clip && !vocab ? `<div class="sec hooks"><h3>🪝 Hook <span class="note">${it.hooks.length} written, scored, best first</span></h3>
+          ${it.hooks.map((h) => { const used = it.hook?.text === h.text; return `<div class="hk ${used ? "on" : ""}"><div class="grow"><b>${esc(h.text)}</b><div class="note">${esc(st.hooks?.[h.pattern]?.[0] || h.pattern)}${h.why ? " · " + esc(h.why) : ""}</div></div><span class="sc" title="Score out of 10">${esc(h.total)}</span>${used ? `<span class="ok">✓ used</span>` : canEdit ? `<button class="btn ghost small" data-hook="${esc(h.text)}" ${busy ? "disabled" : ""}>Use</button>` : ""}</div>`; }).join("")}
+          ${it.hook?.pattern === "own" ? `<div class="hk on"><div class="grow"><b>${esc(it.hook.text)}</b><div class="note">your own hook</div></div><span class="ok">✓ used</span></div>` : ""}
+          ${canEdit ? `<div class="recbar"><input data-ownhook maxlength="120" placeholder="Or write your own hook…" style="flex:1"><button class="btn ghost small" data-ownhookgo ${busy ? "disabled" : ""}>Use mine</button></div>` : ""}</div>` : ""}
         ${it.clip || vocab || !canEdit ? "" : `<div class="sec"><h3>✍️ Write the words myself</h3><p class="note">Type or paste what the video should say. The AI keeps your words, splits them into scenes and builds the graphics around them.</p>
           <textarea data-mytext maxlength="4000" placeholder="জার্মানিতে প্রথম মাসে আমি তিনটা ভুল করেছিলাম…">${esc(it.myText || "")}</textarea>
           <div class="bar"><button class="btn ghost small" data-mytextgo>💾 Use my words</button>${it.myText ? `<span class="ok">✓ Uses your words</span>` : ""}</div></div>`}
-        ${it.clip ? "" : `<div class="sec" id="vosec"><h3>🎙 My voiceover</h3>
+        ${it.clip || ["carousel", "image"].includes(it.style) ? "" : `<div class="sec" id="vosec"><h3>🎙 My voiceover</h3>
           ${!script.length ? `<p class="note">Read the script out yourself instead of the AI voice. First let the AI write it:</p><div class="bar"><button class="btn" data-script ${busy ? "disabled" : ""}>📝 Show the script</button></div>`
           : `<p class="note">Read it in one go, calmly, phone close to your mouth. Small pauses between parts are fine. ReelDesk cuts your recording into the scenes, times the text and captions to your voice and makes the video again.${it.voice ? "" : " Keys: <span class='kbd'>R</span> start/stop."}</p>
             <div class="bar"><button class="btn ghost small" data-speak ${busy ? "disabled" : ""} title="Short spoken sentences, same meaning">✨ ${it.speak ? "Easier to say ✓ (again)" : "Make it easier to say (AI)"}</button><button class="btn small" data-tp ${busy ? "disabled" : ""}>📜 Teleprompter</button></div>
@@ -709,6 +741,7 @@ async function renderDay() {
         ${it.dm?.keyword ? `<div class="sec dm"><b>💬 Comment “${esc(it.dm.keyword)}”</b> → private message${it.dm.off ? " <i>(off)</i>" : ""}:<div class="dmt" data-dmtext>${esc(it.dm.text || "(write the message, e.g. your link)")}</div>
           <div class="note">${(it.dm.log || []).filter((x) => x.ok).length} sent${it.dm.checked ? ` · checked ${esc(ago(it.dm.checked))}` : ""}${it.dm.error ? ` · <span class="err">${esc(it.dm.error)}</span>` : ""}</div>
           <div class="bar"><button class="btn ghost small" data-dm>✏️ Edit message</button><button class="btn ghost small" data-dmoff="${it.dm.off ? 0 : 1}">${it.dm.off ? "Turn on" : "Turn off"}</button></div></div>` : ""}
+        ${it.style === "long" ? longHtml(pl, it, canEdit, busy) : ""}
         <div class="sec clipbox" ${it.clip ? "" : "hidden"}><b>🎥 Your own video</b> (talking head or screen recording, up to 5 min). The AI listens, adds the headline, pop-up boxes and word-by-word captions. Your sound stays.
           <label>What you say (optional: makes captions exact if speech-to-text isn't set up)</label><textarea data-cliptext placeholder="Don't start a company in Germany until you know these costs…">${esc(it.clipText || "")}</textarea>
           <input type="file" accept="video/*" data-clipfile><div class="bar"><button class="btn small" data-clipgo>⬆ Upload & edit</button><span class="note" data-clipmsg></span></div></div>
@@ -974,6 +1007,21 @@ document.addEventListener("click", async (e) => {
     if (t.closest("[data-addday]")) { const pl = await api("POST", `/api/plans/${pid}/items`, { title: "My own video" }); await loadPlans(); openDay(pid, pl.items.length - 1); const box = $("#dbody .clipbox"); if (box) { box.hidden = false; editing = true; box.scrollIntoView({ behavior: "smooth", block: "center" }); } return; }
     if (t.closest("[data-restyle]")) { await api("PUT", `/api/plans/${pid}/items/${n}`, { style: t.closest("[data-restyle]").dataset.restyle }); return loadPlans(); }
     if (t.closest("[data-clip]")) { const box = $("#dbody .clipbox"); box.hidden = !box.hidden; editing = !box.hidden; if (!box.hidden) box.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    if (t.closest("[data-recgo]")) {
+      const box = t.closest(".longbox"), f = box.querySelector("[data-recfile]").files[0], msg = box.querySelector("[data-recmsg]"), b = t.closest("[data-recgo]");
+      if (!f) { msg.textContent = "Choose your recording first."; return; }
+      b.disabled = true;
+      try {
+        await new Promise((ok, bad) => { const x = new XMLHttpRequest(); x.open("POST", `/api/plans/${pid}/items/${n}/recording`); x.setRequestHeader("content-type", f.type || "video/mp4");
+          x.upload.onprogress = (ev) => { if (ev.lengthComputable) msg.textContent = `Uploading ${Math.round((ev.loaded / ev.total) * 100)}%`; };
+          x.onload = () => (x.status < 300 ? ok() : bad(new Error((() => { try { return JSON.parse(x.responseText).error; } catch { return "Upload failed"; } })())));
+          x.onerror = () => bad(new Error("Upload failed: check the connection")); x.send(f); });
+      } catch (err) { b.disabled = false; msg.textContent = err.message; return; }
+      editing = false; return loadPlans();
+    }
+    if (t.closest("[data-recdel]")) { if (!confirm("Remove your recording? The video goes back to the AI voice version when you make it again.")) return; await api("DELETE", `/api/plans/${pid}/items/${n}/recording`); return loadPlans(); }
+    if (t.closest("[data-gotoday]")) { e.preventDefault(); return openDay(pid, Number(t.closest("[data-gotoday]").dataset.gotoday)); }
+    if (t.closest("[data-ltitle]")) { await api("PUT", `/api/plans/${pid}/items/${n}`, { videoTitle: t.closest("[data-ltitle]").dataset.ltitle }); return loadPlans(); }
     if (t.closest("[data-clipgo]")) {
       const box = $("#dbody .clipbox"), f = box.querySelector("[data-clipfile]").files[0], msg = box.querySelector("[data-clipmsg]"), b = t.closest("[data-clipgo]");
       if (!f) { msg.textContent = "Choose a video first."; return; }
@@ -994,6 +1042,8 @@ document.addEventListener("click", async (e) => {
       if (b.dataset.on) { editing = false; await api("PUT", `/api/plans/${pid}/items/${n}`, { dm: { text: tx.textContent.trim() } }); return loadPlans(); }
       editing = true; b.dataset.on = "1"; b.textContent = "💾 Save message"; tx.contentEditable = "true"; tx.focus(); return;
     }
+    if (t.closest("[data-hook]")) { await api("PUT", `/api/plans/${pid}/items/${n}`, { hook: t.closest("[data-hook]").dataset.hook }); await api("POST", `/api/plans/${pid}/items/${n}/script`); return loadPlans(); }
+    if (t.closest("[data-ownhookgo]")) { const v = $("#dbody [data-ownhook]").value.trim(); if (!v) return; editing = false; await api("PUT", `/api/plans/${pid}/items/${n}`, { hook: v }); await api("POST", `/api/plans/${pid}/items/${n}/script`); return loadPlans(); }
     if (t.closest("[data-mytextgo]")) { editing = false; await api("PUT", `/api/plans/${pid}/items/${n}`, { myText: $("#dbody [data-mytext]").value }); return loadPlans(); }
     if (t.closest("[data-skip]")) { await api("PUT", `/api/plans/${pid}/items/${n}`, { skip: t.closest("[data-skip]").dataset.skip === "1" }); return loadPlans(); }
     if (t.closest("[data-edit]")) {
@@ -1003,6 +1053,8 @@ document.addEventListener("click", async (e) => {
     }
   } catch (err) { alertIn(t, err.message); }
 });
+// typing in a box on the day panel: don't redraw it under your fingers
+document.addEventListener("focusin", (e) => { if (e.target.closest?.("[data-ownhook],[data-mytext]")) editing = true; });
 document.addEventListener("change", async (e) => {
   const at = e.target.closest("[data-autotime]");
   if (at) { try { await api("PUT", `/api/plans/${at.closest("[data-plan]").dataset.plan}`, { autoTime: at.checked }); loadPlans(); } catch (err) { at.checked = !at.checked; alertIn(at.parentElement, err.message); } return; }

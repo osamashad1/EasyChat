@@ -142,6 +142,14 @@ with one-click corrections. "Save as final" approves and locks the video (`it.fi
 - **🍌 Picture first** (`generateImage` in `src/genvideo.js`): every AI shot first gets a sharp still from Google's Nano Banana (via fal.ai or Replicate), which the video model (Kling, Veo, Seedance, Hailuo, Wan) then animates — the Higgsfield-style way to better shots. +$0.04 a shot, switch in Brand look.
 - **🔁 Self-improve** (`src/selfreview.js`): after a video is made, Claude watches 6 frames with the script, scores hook, text, design, on-topic and pace, writes fixes; the video is rewritten and remade with them until it reaches the target score (default 2 extra rounds, 8/10). The best version is kept, never a worse one. Score and rounds show in Final cut. Not used on videos voiced with your own recording.
 
+## Travel map reel from a Google Maps Timeline
+
+- `src/travelmap.js` reads every Timeline export: the phone export (iPhone list or Android `semanticSegments`) and Google Takeout (`Records.json`, Semantic Location History).
+- It works out km travelled, flights (marked, or any jump faster than a train), places, years and countries. Countries come offline from Natural Earth borders, with a ~30 km look-around for coastal cities.
+- The video: the route draws itself year by year while the camera follows it, flights as thin white arcs, then the totals and a question for comments.
+- 🔒 By default the home area (where most time was spent) is blurred and the route near it is not drawn.
+- `POST /api/clients/:id/travelmap` (raw JSON body, `?lang=en|bn&hideHome=1`) answers the stats at once and makes the video in the background. It lands in Quick videos as a final version that waits for your OK. The location file is not saved; `travelmap.json` keeps only the totals.
+
 ## The full harness
 
 - **Laptop and phone dashboard**: side menu (Overview, Autopilot, Google Drive sources, Word reels, Footage, Brand, Accounts & alerts, System check); each day opens in a panel with the video, the script and a recorder.

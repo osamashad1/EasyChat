@@ -406,6 +406,7 @@ function learnedHtml(L) {
 async function paneHome() {
   $("#pane").innerHTML = `<div class="ph"><div><h2>🏠 ${esc(cur.name)}</h2><div class="note">Everything ReelDesk is doing for this page.</div></div><div class="bar" style="margin:0"><button class="btn" data-go="plan">📅 Open the autopilot</button></div></div>${ideasBox()}${quickBox()}<div id="home"><p class="note">Loading…</p></div>`;
   quickWire(); ideasLoad(); mktLoad(); $("#mktGo").onclick = () => mktLoad(true);
+  $("#quick")?.insertAdjacentHTML("afterend", travelBox()); travelWire();
   $$("[data-go]").forEach((b) => (b.onclick = () => { tab = b.dataset.go; showClient(); }));
   const [r, h, act, L] = await Promise.all([api("GET", `/api/clients/${cur.id}/results`), api("GET", `/api/clients/${cur.id}/health`).catch(() => null), api("GET", `/api/clients/${cur.id}/activity`).catch(() => []), api("GET", `/api/clients/${cur.id}/learned`).catch(() => null)]);
   if (tab !== "home" || !$("#home")) return;
@@ -991,6 +992,50 @@ async function ideasLoad(make = false, fresh = false) {
       $("#ideaOpen").onclick = (e) => { e.preventDefault(); tab = "plan"; showClient(); };
       ideasLoad();
     } catch (e) { $("#ideaSt").textContent = e.message; $("#ideaGo").disabled = false; }
+  };
+}
+
+// ---------- 🌍 travel map reel (Google Maps Timeline) ----------
+function travelBox() {
+  return `<div class="quick" id="travel"><h3>🌍 Travel map reel <span class="note">from your Google Maps Timeline</span></h3>
+    <div class="note">"N years. X km. One video." Your route draws itself year by year, then the totals: km, countries, flights, times around the Earth.</div>
+    <details><summary class="note"><b>How to get your Timeline file</b></summary><div class="note">
+      <b>iPhone:</b> Google Maps → your picture → Your Timeline → ⋯ → Location and privacy settings → <i>Export Timeline data</i> → save the file.<br>
+      <b>Android:</b> Settings → Location → Location services → Timeline → <i>Export Timeline data</i>.<br>
+      The file is called <i>Timeline.json</i>. If it only contains <code>[]</code>, Timeline was off on that phone or your history is on another phone: export it there.</div></details>
+    <div class="r2" style="margin-top:8px"><div><label for="tv-file">Timeline file (.json)</label><input id="tv-file" type="file" accept=".json,application/json"></div>
+      <div><label for="tv-lang">Text on the video</label><select id="tv-lang"><option value="en">English</option><option value="bn">বাংলা</option></select></div></div>
+    <div class="seg"><label class="chip"><input type="checkbox" id="tv-home" checked> 🔒 Hide my home area (recommended)</label></div>
+    <div class="bar"><button class="btn" id="tv-go">🌍 Make my travel reel</button><span class="note">Your location file is read once and not kept.</span></div>
+    <div id="tv-out"></div></div>`;
+}
+function travelStatsHtml(d) {
+  const s = d.stats; if (!s) return "";
+  const st = d.state === "ready" ? `✅ Ready in Quick videos (waits for your OK: check the map before posting).${d.plan ? ` <a href="#" id="tv-open" data-open="${esc(d.plan)}:${Number(d.n) || 0}">▶ Watch it</a>` : ""}` : d.state === "failed" ? `<span class="err">${esc(d.error || "Failed")}</span>` : "🎬 Making the video… (1-3 min)";
+  return `<div class="mkt"><b>${esc(s.years)} years · ${Number(s.km).toLocaleString()} km · ${s.countries.length} countries · ${esc(s.flights)} flights · ${esc(s.aroundEarth)}× around the Earth</b>
+    <div class="note">${esc(s.from)} → ${esc(s.to)} · ${esc(s.places)} places · ${s.countries.map(esc).join(" · ")}</div><div class="note" style="margin-top:6px">${st}</div></div>`;
+}
+async function travelLoad(poll = false) {
+  const d = await api("GET", `/api/clients/${cur.id}/travelmap`).catch(() => ({}));
+  if ($("#tv-out")) $("#tv-out").innerHTML = travelStatsHtml(d);
+  const o = $("#tv-open"); if (o) o.onclick = (e) => { e.preventDefault(); const [pid, n] = o.dataset.open.split(":"); openDay(pid, Number(n)); };
+  if (poll && d.state === "making") setTimeout(() => travelLoad(true), 5000);
+}
+function travelWire() {
+  if (!$("#tv-go")) return;
+  travelLoad(true);
+  $("#tv-go").onclick = async () => {
+    const f = $("#tv-file").files[0], out = $("#tv-out");
+    if (!f) { out.innerHTML = `<p class="err">Choose your Timeline.json file first.</p>`; return; }
+    $("#tv-go").disabled = true; out.innerHTML = `<p class="note">Reading ${esc(f.name)} (${(f.size / 1e6).toFixed(1)} MB)…</p>`;
+    try {
+      const r = await fetch(`/api/clients/${cur.id}/travelmap?lang=${$("#tv-lang").value}&hideHome=${$("#tv-home").checked ? 1 : 0}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: f });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Error " + r.status);
+      out.innerHTML = travelStatsHtml({ ...d, state: "making" });
+      setTimeout(() => travelLoad(true), 1500);
+    } catch (e) { out.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+    $("#tv-go").disabled = false;
   };
 }
 

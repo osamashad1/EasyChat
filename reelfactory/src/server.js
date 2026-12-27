@@ -15,6 +15,7 @@ import { editFootage } from "./editor.js";
 import { guessTopic, guessTopicLocally } from "./topicguess.js";
 import { scanMarket, VIRAL_FORMATS } from "./trends.js";
 import { reviewVideo, improveLoop } from "./selfreview.js";
+import { parseTimeline, travelStats, renderTravelMap } from "./travelmap.js";
 import { topicStyle } from "./playbook.js";
 import { finalCheck, replaceAll } from "./finalcheck.js";
 import { aiShotsConfig, aiSpend, VIDEO_MODELS, AI_MODES, videoProvider } from "./genvideo.js";
@@ -56,7 +57,7 @@ const id = () => crypto.randomBytes(8).toString("hex");
 // Cover picture for a video (phones show it before playing). Never fails the job.
 const thumb = (mp4, at = 2.5) => run("ffmpeg", ["-loglevel", "error", "-y", "-ss", String(at), "-i", mp4, "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", mp4.replace(/\.mp4$/, ".jpg")]).catch(() => {});
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, motions = writeMotion, motionRender = renderMotion, footageAI = undefined, talk = editTalk, stt = speechToText, hear = listen, polish = speakable, teach = teachLessons, hooker = writeHooks, editor = editFootage, market = scanMarket, reviewer = reviewVideo, aiFetch = fetch, aiWait, review, carousels = writeCarousel, carouselRender = renderCarousel, longs = longvid.writeLong, longKit = longvid, dmReply = replyToComments, qa = checkVideo, health = systemCheck, statsFn = updatePlanStats, notifier = telegram, driveFetch = fetch, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, "../data"), token = process.env.ADMIN_TOKEN, render = renderReel, cards = writeCards, videos = writeVideo, planner = planMonth, publish = publishTo, overlays = writeOverlay, overlayRender = renderOverlay, motions = writeMotion, motionRender = renderMotion, footageAI = undefined, talk = editTalk, stt = speechToText, hear = listen, polish = speakable, teach = teachLessons, hooker = writeHooks, editor = editFootage, market = scanMarket, reviewer = reviewVideo, travelRender = renderTravelMap, aiFetch = fetch, aiWait, review, carousels = writeCarousel, carouselRender = renderCarousel, longs = longvid.writeLong, longKit = longvid, dmReply = replyToComments, qa = checkVideo, health = systemCheck, statsFn = updatePlanStats, notifier = telegram, driveFetch = fetch, publicUrl = process.env.PUBLIC_URL || "", postTz = process.env.POST_TZ || "Europe/Berlin" } = {}) {
   const app = express();
   app.set("trust proxy", "loopback, uniquelocal"); // behind Caddy/HTTPS proxy: real client IP and https flag
   app.disable("x-powered-by");
@@ -628,6 +629,56 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     const r = await quickAdd(c, req.body || {}, req.user.username);
     if (r.error) return res.status(r.status).json({ error: r.error });
     res.status(202).json({ plan: r.pl.id, n: r.it.n, item: r.it });
+  });
+
+  // ---------- 🌍 Travel map reel from a Google Maps Timeline export ----------
+  // The file is read, the stats are answered at once, the video is made in the background and lands in Quick videos,
+  // locked as final and waiting for your OK (a Timeline shows where you go). The location file itself is not kept.
+  const travelFile = (cid) => path.join(dataDir, "clients", cid, "travelmap.json");
+  app.get("/api/clients/:id/travelmap", async (req, res) => {
+    if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(404).json({ error: "not found" });
+    res.json(await readJson(travelFile(req.params.id), {}));
+  });
+  app.post("/api/clients/:id/travelmap", express.raw({ type: () => true, limit: "500mb" }), async (req, res) => {
+    const c = (await clients()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: "not found" });
+    let data;
+    try { data = JSON.parse(Buffer.isBuffer(req.body) ? req.body.toString("utf8") : JSON.stringify(req.body || null)); }
+    catch { return res.status(400).json({ error: "This is not a Timeline file (JSON). In Google Maps choose Export Timeline data, then upload the file it makes." }); }
+    const lang = req.query.lang === "bn" ? "bn" : "en", hideHome = req.query.hideHome !== "0";
+    let stats;
+    try { const parsed = parseTimeline(data); stats = travelStats(parsed, { hideHome }); stats.format = parsed.format; }
+    catch (e) { return res.status(400).json({ error: String(e.message || e) }); }
+    const { home, ...shown } = stats;
+    const title = lang === "bn" ? `${stats.years} বছর। ${stats.km.toLocaleString("en")} কিমি। একটা ভিডিও।` : `${stats.years} years. ${stats.km.toLocaleString("en")} km. One video.`;
+    const q = await quickAdd(c, { idea: title, topic: "europe_travel", style: "motion", later: true }, req.user.username);
+    if (q.error) return res.status(q.status).json({ error: q.error });
+    const { pl, it } = q;
+    Object.assign(it, { state: "making", travel: true, angle: `${stats.countries.length} countries · ${stats.flights} flights · ${stats.places} places` });
+    await savePlan(pl);
+    await writeJson(travelFile(c.id), { at: new Date().toISOString(), stats: shown, lang, hideHome, plan: pl.id, n: it.n, state: "making" });
+    res.status(202).json({ stats: shown, plan: pl.id, n: it.n });
+    planQueue = planQueue.then(async () => {
+      const P = await loadPlan(pl.id), I = P.items[it.n];
+      const name = `${String(I.n + 1).padStart(2, "0")}-travel-map`, file = path.join(planDir(P.id), `${name}.mp4`);
+      try {
+        await travelRender(data, file, { brand: c.brand, lang, hideHome });
+        data = null;
+        const T = lang === "bn" ? { cap: `${title}\n\n${stats.countries.length}টি দেশ · ${stats.flights}টি ফ্লাইট · পৃথিবী ${stats.aroundEarth} বার ঘোরা 🌍\n\nআপনার টাইমলাইন কত বছরের? 👇` }
+          : { cap: `${title}\n\n${stats.countries.length} countries · ${stats.flights} flights · ${stats.aroundEarth}× around the Earth 🌍\n\nHow many years of Timeline do you have? 👇` };
+        I.video = { title, caption: T.cap, hashtags: ["GoogleMaps", "Timeline", "Travel", "TravelReels", "DataVisualization"], sources: [], style: "travelmap", has_numbers: false,
+          review_note: "Check the map before you post: a Timeline shows where you go (your home area is hidden)." };
+        I.script = [title, `${stats.km.toLocaleString("en")} km · ${stats.countries.join(", ")}`];
+        await finishItem(P, I, file, name, "", null);
+        I.state = "needs_review"; I.final = { at: new Date().toISOString(), by: "travel map", score: null };
+        await writeJson(travelFile(c.id), { at: new Date().toISOString(), stats: shown, lang, hideHome, plan: P.id, n: I.n, state: "ready", file: I.file });
+        await log(c.id, `🌍 Travel map reel made: ${title}`, "make");
+      } catch (e) {
+        I.state = "failed"; I.error = String(e.message || e).slice(0, 300);
+        await writeJson(travelFile(c.id), { at: new Date().toISOString(), stats: shown, plan: P.id, n: I.n, state: "failed", error: I.error });
+      }
+      await savePlan(P);
+    }).catch(() => {});
   });
 
   // ---------- 💡 Ideas for you: the AI suggests, you tick and approve ----------
@@ -1390,6 +1441,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
 
   async function remakeOne(planId, n) {
     const pl = await loadPlan(planId), it = pl.items[n];
+    if (it.travel && !it.final) return; // a travel map is made only from its Timeline file
     if (it.final) { if (it.state === "making") { it.state = "ready"; await savePlan(pl); } return; } // a final video is never changed by itself
     const c = (await clients()).find((x) => x.id === pl.client);
     try {
@@ -1408,7 +1460,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
   async function makePlan(planId) {
     const pl = await loadPlan(planId);
     const c = (await clients()).find((x) => x.id === pl.client);
-    const todo = pl.items.filter((x) => (x.state === "idea" || x.state === "script" || (x.state === "failed" && (x.tries || 0) < 3)) && !x.clip);
+    const todo = pl.items.filter((x) => (x.state === "idea" || x.state === "script" || (x.state === "failed" && (x.tries || 0) < 3)) && !x.clip && !x.travel);
     for (const [k, it] of todo.entries()) {
       try {
         const t = topicOf(it.topic);
@@ -1661,7 +1713,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
       if (!pl) continue;
       const clipsBusy = pl.items.filter((it) => it.clip && ["writing", "making"].includes(it.state));
       if (pl.status === "making" || clipsBusy.length) {
-        for (const it of pl.items) if (!it.clip && (it.state === "writing" || it.state === "making")) it.state = "idea";
+        for (const it of pl.items) if (!it.clip && (it.state === "writing" || it.state === "making")) { if (it.travel) { it.state = "failed"; it.error = "The server restarted while making it: upload the Timeline file again"; } else it.state = "idea"; }
         if (pl.status === "making") pl.progress = "Carrying on after a restart";
         await savePlan(pl);
         if (pl.status === "making") planQueue = planQueue.then(() => makePlan(pl.id)).catch(() => {});

@@ -553,6 +553,24 @@
       const q = quickAdd(r[1], body_());
       return q.error ? json({ error: q.error }, 400) : json({ plan: q.pl.id, n: q.it.n, item: q.it }, 202);
     }
+    // 🌍 travel map reel (demo: the file is checked, then a sample made from made-up trips is shown)
+    if ((r = m(/^\/api\/clients\/([^/]+)\/travelmap$/))) {
+      S.travel ||= {};
+      if (method === "GET") return json(S.travel[r[1]] || {});
+      const txt = typeof body === "string" ? body : body && body.text ? await body.text() : "";
+      let data; try { data = JSON.parse(txt); } catch { return json({ error: "This is not a Timeline file (JSON). In Google Maps choose Export Timeline data, then upload the file it makes." }, 400); }
+      const n = Array.isArray(data) ? data.length : (data?.semanticSegments || data?.timelineObjects || data?.locations || []).length;
+      if (!n) return json({ error: "This Timeline file has no locations. Export it again from Google Maps (see the guide in ReelDesk)." }, 400);
+      const stats = { km: 49545, flights: 25, longest: 4844, countries: ["Bangladesh", "United Arab Emirates", "Germany", "Netherlands", "Belgium", "France", "Czechia", "Austria", "Italy", "Spain", "Portugal", "Switzerland", "Denmark", "Turkey"],
+        places: 24, years: 3.9, from: "2018-01-05", to: "2021-11-22", aroundEarth: 1.2, toMoon: 0.13, points: 460, demo: true };
+      const q = quickAdd(r[1], { idea: `${stats.years} years. 49,545 km. One video.`, topic: "europe_travel", style: "motion", later: true });
+      if (q.error) return json({ error: q.error }, 400);
+      delete q.it.clipAt; Object.assign(q.it, { state: "needs_review", travel: true, file: "travelmap.mp4", thumb: "travelmap.jpg", final: { at: new Date().toISOString(), by: "travel map" },
+        video: { title: q.it.title, style: "travelmap", has_numbers: false, review_note: "Check the map before you post: a Timeline shows where you go (your home area is hidden)." },
+        caption: `${q.it.title}\n\n14 countries · 25 flights · 1.2× around the Earth 🌍\n\nHow many years of Timeline do you have? 👇`, script: [q.it.title, "Demo: a sample made from made-up trips. Your own file makes your own map."] });
+      S.travel[r[1]] = { at: new Date().toISOString(), stats, plan: q.pl.id, n: q.it.n, state: "ready", demo: true };
+      save(); return json({ stats, plan: q.pl.id, n: q.it.n }, 202);
+    }
     // 🔥 market scan (demo: a fixed example of what a live scan returns)
     if ((r = m(/^\/api\/clients\/([^/]+)\/market$/))) {
       S.mkt ||= {};

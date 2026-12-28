@@ -649,7 +649,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
     let stats;
     try { const parsed = parseTimeline(data); stats = travelStats(parsed, { hideHome }); stats.format = parsed.format; }
     catch (e) { return res.status(400).json({ error: String(e.message || e) }); }
-    const { home, ...shown } = stats;
+    const { home, stops, ...shown } = stats; // no coordinates leave the server or get saved
     const title = lang === "bn" ? `${stats.years} বছর। ${stats.km.toLocaleString("en")} কিমি। একটা ভিডিও।` : `${stats.years} years. ${stats.km.toLocaleString("en")} km. One video.`;
     const q = await quickAdd(c, { idea: title, topic: "europe_travel", style: "motion", later: true }, req.user.username);
     if (q.error) return res.status(q.status).json({ error: q.error });
@@ -668,7 +668,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(here, ".
           : { cap: `${title}\n\n${stats.countries.length} countries · ${stats.flights} flights · ${stats.aroundEarth}× around the Earth 🌍\n\nHow many years of Timeline do you have? 👇` };
         I.video = { title, caption: T.cap, hashtags: ["GoogleMaps", "Timeline", "Travel", "TravelReels", "DataVisualization"], sources: [], style: "travelmap", has_numbers: false,
           review_note: "Check the map before you post: a Timeline shows where you go (your home area is hidden)." };
-        I.script = [title, `${stats.km.toLocaleString("en")} km · ${stats.countries.join(", ")}`];
+        if (stats.topCities?.length) I.video.caption = T.cap = T.cap.replace("\n\n", `\n\n📍 ${stats.topCities.slice(0, 6).join(" · ")}\n`);
+        I.script = [title, `${stats.km.toLocaleString("en")} km · ${stats.countries.join(", ")}`, ...(stats.topCities?.length ? [`📍 ${stats.topCities.join(" · ")}`] : [])];
         await finishItem(P, I, file, name, "", null);
         I.state = "needs_review"; I.final = { at: new Date().toISOString(), by: "travel map", score: null };
         await writeJson(travelFile(c.id), { at: new Date().toISOString(), stats: shown, lang, hideHome, plan: P.id, n: I.n, state: "ready", file: I.file });

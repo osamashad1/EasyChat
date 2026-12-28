@@ -146,6 +146,7 @@ with one-click corrections. "Save as final" approves and locks the video (`it.fi
 
 - `src/travelmap.js` reads every Timeline export: the phone export (iPhone list or Android `semanticSegments`) and Google Takeout (`Records.json`, Semantic Location History).
 - It works out km travelled, flights (marked, or any jump faster than a train), places, years and countries. Countries come offline from Natural Earth borders, with a ~30 km look-around for coastal cities.
+- City names come offline from GeoNames (every town over 1,000 people, `all-the-cities`). An airport or suburb counts as the big city next to it; a city of 100k+ you are inside stays itself. Arriving somewhere shows a "📍 City · Country" card; the most visited cities are named on the map; the counter shows km and cities; the end cards list your top cities.
 - The video: the route draws itself year by year while the camera follows it, flights as thin white arcs, then the totals and a question for comments.
 - 🔒 By default the home area (where most time was spent) is blurred and the route near it is not drawn.
 - `POST /api/clients/:id/travelmap` (raw JSON body, `?lang=en|bn&hideHome=1`) answers the stats at once and makes the video in the background. It lands in Quick videos as a final version that waits for your OK. The location file is not saved; `travelmap.json` keeps only the totals.

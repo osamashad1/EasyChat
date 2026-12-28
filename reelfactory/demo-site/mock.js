@@ -562,7 +562,7 @@
       const n = Array.isArray(data) ? data.length : (data?.semanticSegments || data?.timelineObjects || data?.locations || []).length;
       if (!n) return json({ error: "This Timeline file has no locations. Export it again from Google Maps (see the guide in ReelDesk)." }, 400);
       const stats = { km: 49545, flights: 25, longest: 4844, countries: ["Bangladesh", "United Arab Emirates", "Germany", "Netherlands", "Belgium", "France", "Czechia", "Austria", "Italy", "Spain", "Portugal", "Switzerland", "Denmark", "Turkey"],
-        places: 24, years: 3.9, from: "2018-01-05", to: "2021-11-22", aroundEarth: 1.2, toMoon: 0.13, points: 460, demo: true };
+        places: 24, cities: 24, topCities: ["Duisburg", "Dhaka", "Dubai", "Frankfurt am Main", "Cox's Bazar", "Rome", "Barcelona", "Istanbul"], years: 3.9, from: "2018-01-05", to: "2021-11-22", aroundEarth: 1.2, toMoon: 0.13, points: 460, demo: true };
       const q = quickAdd(r[1], { idea: `${stats.years} years. 49,545 km. One video.`, topic: "europe_travel", style: "motion", later: true });
       if (q.error) return json({ error: q.error }, 400);
       delete q.it.clipAt; Object.assign(q.it, { state: "needs_review", travel: true, file: "travelmap.mp4", thumb: "travelmap.jpg", final: { at: new Date().toISOString(), by: "travel map" },

@@ -105,6 +105,51 @@ export function countryOf(lat, lng) {
   return "";
 }
 
+// ---------- cities (offline, GeoNames: every town over 1,000 people) ----------
+let CITY = null;
+function cityIndex() {
+  if (CITY) return CITY;
+  CITY = new Map();
+  for (const c of require("all-the-cities")) {
+    const [lng, lat] = c.loc.coordinates, k = `${Math.floor(lat)},${Math.floor(lng)}`;
+    if (!CITY.has(k)) CITY.set(k, []);
+    CITY.get(k).push({ name: c.name, cc: c.country, pop: c.population || 0, lat, lng });
+  }
+  return CITY;
+}
+const REGION = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; } })();
+export const countryName = (cc) => { try { return (REGION && cc && REGION.of(cc)) || cc || ""; } catch { return cc || ""; } };
+// The city a spot belongs to: a city of 100k+ you are inside, else the big city nearby (airports and suburbs count as it).
+export function cityOf(lat, lng) {
+  const idx = cityIndex(), near = [];
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const c of idx.get(`${Math.floor(lat) + a},${Math.floor(lng) + b}`) || []) {
+    const d = km({ lat, lng }, c); if (d <= 45) near.push({ ...c, d });
+  }
+  if (!near.length) return null;
+  // a big city a little further away wins over a small town next door (airports, suburbs)
+  const score = (c) => (c.pop + 1000) / (1 + (c.d / 15) ** 2);
+  const inside = near.filter((c) => c.d <= 4 && c.pop >= 100000).sort((x, y) => y.pop - x.pop)[0];
+  const close = inside || near.sort((x, y) => score(y) - score(x))[0];
+  return { name: plainName(close.name), cc: close.cc, country: countryName(close.cc), lat: close.lat, lng: close.lng };
+}
+// "Cox’s Bāzār" → "Cox's Bazar" (keeps ü, é, ø: people know those)
+const plainName = (n) => n.normalize("NFD").replace(/[\u0304\u0306\u0307\u0323\u0331\u0325\u032E]/g, "").normalize("NFC").replace(/’/g, "'");
+// Stops: the cities you stayed in, in order (a new stop each time you arrive in another city).
+export function cityStops({ points, visits }) {
+  const src = visits.length ? visits : points.filter((p, i) => i % Math.max(1, Math.floor(points.length / 4000)) === 0);
+  const stops = [], memo = new Map();
+  for (const v of src) {
+    const k = `${v.lat.toFixed(2)},${v.lng.toFixed(2)}`;
+    if (!memo.has(k)) memo.set(k, cityOf(v.lat, v.lng));
+    const c = memo.get(k);
+    if (!c) continue;
+    const last = stops.at(-1);
+    if (last && last.name === c.name && last.cc === c.cc) { last.minutes += v.minutes || 1; continue; }
+    stops.push({ t: v.t, name: c.name, cc: c.cc, country: c.country, lat: c.lat, lng: c.lng, minutes: v.minutes || 1 });
+  }
+  return stops;
+}
+
 // ---------- the numbers ----------
 export function travelStats({ points, visits }, { hideHome = true } = {}) {
   if (points.length < 2) throw new Error("This Timeline file has no locations. Export it again from Google Maps (see the guide in ReelDesk).");
@@ -132,9 +177,13 @@ export function travelStats({ points, visits }, { hideHome = true } = {}) {
     const c = countryOf(p.lat, p.lng); seen.set(k, c);
     if (c && !order.includes(c)) order.push(c);
   }
+  const stops = cityStops({ points, visits }), byCity = new Map();
+  for (const st of stops) { const k = `${st.name}|${st.cc}`; const o = byCity.get(k) || { name: st.name, country: st.country, cc: st.cc, visits: 0, minutes: 0 }; o.visits++; o.minutes += st.minutes; byCity.set(k, o); }
+  const cities = [...byCity.values()];
+  const topCities = cities.slice().sort((a, b) => b.visits - a.visits || b.minutes - a.minutes).slice(0, 8).map((c) => c.name);
   const first = new Date(points[0].t), last = new Date(points.at(-1).t);
   const years = Math.max(1, Math.round(((last - first) / 3.15576e10) * 10) / 10);
-  return { km: Math.round(total), flights, longest: Math.round(longest.km), countries: order, places, years, from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10),
+  return { km: Math.round(total), flights, longest: Math.round(longest.km), countries: order, places, cities: cities.length, topCities, stops, years, from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10),
     aroundEarth: Number((total / 40075).toFixed(1)), toMoon: Number((total / 384400).toFixed(2)), home: hideHome ? home : null, points: points.length };
 }
 
@@ -151,14 +200,19 @@ export function simplify(points, max = 12000) {
 
 // ---------- the video ----------
 const TXT = {
-  en: { years: (y) => `${y} years.`, km: (k) => `${k.toLocaleString("en")} km.`, one: "One video.", kmL: "km travelled", ctr: "countries", pl: "places", fl: "flights", earth: (x) => `${x}× around the Earth`, moon: (x) => `${x}× the way to the Moon`, cta: "How many years of Timeline do you have? 👇", home: "home area hidden" },
-  bn: { years: (y) => `${y} বছর।`, km: (k) => `${k.toLocaleString("en")} কিমি।`, one: "একটা ভিডিও।", kmL: "কিমি ভ্রমণ", ctr: "দেশ", pl: "জায়গা", fl: "ফ্লাইট", earth: (x) => `পৃথিবী ${x} বার ঘোরা`, moon: (x) => `চাঁদের পথের ${x} গুণ`, cta: "আপনার টাইমলাইন কত বছরের? 👇", home: "বাসার এলাকা লুকানো" },
+  en: { cities: "cities", years: (y) => `${y} years.`, km: (k) => `${k.toLocaleString("en")} km.`, one: "One video.", kmL: "km travelled", ctr: "countries", pl: "places", fl: "flights", earth: (x) => `${x}× around the Earth`, moon: (x) => `${x}× the way to the Moon`, cta: "How many years of Timeline do you have? 👇", home: "home area hidden" },
+  bn: { cities: "শহর", years: (y) => `${y} বছর।`, km: (k) => `${k.toLocaleString("en")} কিমি।`, one: "একটা ভিডিও।", kmL: "কিমি ভ্রমণ", ctr: "দেশ", pl: "জায়গা", fl: "ফ্লাইট", earth: (x) => `পৃথিবী ${x} বার ঘোরা`, moon: (x) => `চাঁদের পথের ${x} গুণ`, cta: "আপনার টাইমলাইন কত বছরের? 👇", home: "বাসার এলাকা লুকানো" },
 };
 
 function page({ pts, stats, lang, brand, seconds, journey }) {
   const T = TXT[lang] || TXT.en, nm = (f) => pathToFileURL(path.join(MODS, f)).href;
   const land = require("world-atlas/land-50m.json"), borders = require("world-atlas/countries-110m.json");
-  const data = { pts: pts.map((p) => [Number(p.lng.toFixed(4)), Number(p.lat.toFixed(4)), Math.round(p.t / 1000), p.fly ? 1 : 0]), stats, seconds, journey, home: stats.home };
+  const { stops = [], ...st } = stats;
+  const top = new Set(stats.topCities || []), stay = new Map();
+  for (const c of stops) stay.set(c.name, (stay.get(c.name) || 0) + c.minutes);
+  const homeCity = [...stay.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+  const data = { pts: pts.map((p) => [Number(p.lng.toFixed(4)), Number(p.lat.toFixed(4)), Math.round(p.t / 1000), p.fly ? 1 : 0]), stats: st, seconds, journey, home: stats.home,
+    stops: stops.map((c) => [Number(c.lng.toFixed(3)), Number(c.lat.toFixed(3)), Math.round(c.t / 1000), c.name, c.country, top.has(c.name) ? 1 : 0, c.name === homeCity ? 1 : 0]) };
   const L = { years: T.years(stats.years), km: T.km(stats.km), one: T.one, kmL: T.kmL, ctr: T.ctr, pl: T.pl, fl: T.fl, earth: T.earth(stats.aroundEarth), moon: T.moon(stats.toMoon), cta: T.cta, home: T.home };
   const hl = brand?.accent || "#ffb020";
   return `<!doctype html><html><head><meta charset="utf-8"><style>${FONTS}
@@ -176,14 +230,20 @@ canvas{position:absolute;inset:0}
 #list{font:700 34px/1.35 Inter,NotoBn,sans-serif;color:#cfd6e6;margin-top:10px}
 #cta{bottom:118px;top:auto;font-size:50px;line-height:1.15;text-align:center}
 #brand{position:absolute;bottom:52px;left:0;right:0;text-align:center;font:800 34px Inter,sans-serif;color:rgba(255,255,255,.55);letter-spacing:3px}
+#tops{font:800 34px/1.35 Inter,NotoBn,sans-serif;color:${hl};margin-top:10px}
+#city{position:absolute;left:70px;bottom:250px;opacity:0;transform-origin:left bottom}
+#city .pin{display:inline-flex;align-items:center;gap:18px;background:rgba(8,11,20,.78);border:3px solid ${hl};border-radius:999px;padding:18px 38px 18px 26px;box-shadow:0 12px 40px rgba(0,0,0,.55)}
+#city .nm{font:900 78px/1 Inter,NotoBn,sans-serif;color:#fff;letter-spacing:-1px;max-width:820px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#city .co{display:block;font:700 34px Inter,NotoBn,sans-serif;color:#cfd6e6;margin:12px 0 0 30px}
 #homeNote{position:absolute;top:60px;right:60px;font:700 28px Inter,NotoBn,sans-serif;color:rgba(255,255,255,.5)}
 </style></head><body>
 <canvas id="cv" width="${W}" height="${H}"></canvas>
 <div class="t" id="hook"><div>${L.years}</div><div><b>${L.km}</b></div><div>${L.one}</div></div>
 <div class="t" id="yr"></div><div class="t" id="ct"></div>
+<div id="city"><div class="pin"><span style="font-size:64px">📍</span><span class="nm" id="cityN"></span></div><span class="co" id="cityC"></span></div>
 <div id="cards"><div class="c"><b id="cK">0</b><span>${L.kmL}</span></div><div class="c"><b>${stats.countries.length}</b><span>${L.ctr}</span></div>
-<div class="c"><b>${stats.places}</b><span>${L.pl}</span></div><div class="c"><b>${stats.flights}</b><span>${L.fl}</span></div>
-<div class="c wide"><b>🌍 ${L.earth}</b><div id="list">${stats.countries.slice(0, 14).join(" · ")}${stats.countries.length > 14 ? " …" : ""}</div></div></div>
+<div class="c"><b>${stats.cities || stats.places}</b><span>${stats.cities ? T.cities : L.pl}</span></div><div class="c"><b>${stats.flights}</b><span>${L.fl}</span></div>
+<div class="c wide"><b>🌍 ${L.earth}</b><div id="list">${stats.countries.slice(0, 14).join(" · ")}${stats.countries.length > 14 ? " …" : ""}</div>${(stats.topCities || []).length ? `<div id="tops">📍 ${stats.topCities.slice(0, 6).map((x) => x.replace(/[<&]/g, "")).join(" · ")}</div>` : ""}</div></div>
 <div class="t" id="cta">${L.cta}</div><div id="brand">${(brand?.name || "").replace(/[<&]/g, "")}</div>
 ${stats.home ? `<div id="homeNote">🔒 ${L.home}</div>` : ""}
 <script src="${nm("d3-array/dist/d3-array.min.js")}"></script><script src="${nm("d3-geo/dist/d3-geo.min.js")}"></script><script src="${nm("topojson-client/dist/topojson-client.min.js")}"></script>
@@ -202,7 +262,11 @@ function cam(f){if(f<=0)return [ALL[0],ALL[1],Math.min(300,ALL[2]*1.6)];const x=
   return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,(a[2]+(b[2]-a[2])*u)*1.5];}
 function proj(c,dy=0){const p=d3.geoMercator().rotate([-c[0],0]).center([0,c[1]]).translate([${W}/2,${H}/2+80-dy]);const s=Math.min(1e6,(${W}*0.62)/(c[2]*Math.PI/180));return p.scale(Math.max(150,s));}
 function lerpCam(a,b,u){return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,Math.exp(Math.log(a[2])+(Math.log(b[2])-Math.log(a[2]))*u)];}
-let lastCam=null;
+// when the head reaches each city (video seconds), and which arrivals get the big name card (no flicker)
+const easeInv=(y)=>y<.5?Math.sqrt(y/2):1-Math.sqrt(2*(1-y))/2;
+const idxAt=(ts)=>{let lo=0,hi=n-1;while(lo<hi){const m=(lo+hi)>>1;if(P[m][2]<ts)lo=m+1;else hi=m;}return lo;};
+const S=D.stops.map((s)=>({lng:s[0],lat:s[1],name:s[3],country:s[4],top:s[5],home:s[6],at:J0+easeInv(idxAt(s[2])/Math.max(1,n-1))*(J1-J0)}));
+const CARDS=[];for(const s of S){const last=CARDS.at(-1);if(last&&last.name===s.name)continue;if(last&&s.at-last.at<0.75){if((last.home&&!s.home)||(s.top&&!last.top&&!s.home))CARDS[CARDS.length-1]=s;continue;}if(s.home&&last&&!last.home&&s.at-last.at<1.1)continue;CARDS.push(s);}
 window.seek=(t)=>{
   const f=clamp((t-J0)/(J1-J0)), fe=ease(f);
   // camera: world → follow the route → world again at the end
@@ -226,12 +290,21 @@ window.seek=(t)=>{
   ctx.shadowBlur=0;
   // the head: where you are now
   if(t>=J0&&t<=J1+0.3){const h=pr(P[upto]);const pulse=10+6*Math.sin(t*9);ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(h[0],h[1],9,0,7);ctx.fill();ctx.strokeStyle=HL;ctx.lineWidth=4;ctx.beginPath();ctx.arc(h[0],h[1],pulse+8,0,7);ctx.stroke();}
+  // city dots and names (the most visited ones are named on the map)
+  ctx.textAlign="center";ctx.textBaseline="bottom";
+  const named=new Set(),boxes=[];ctx.font="800 30px Inter, sans-serif";
+  for(const s of S){if(s.at>t||(t<J0))break;const q=pr([s.lng,s.lat]);if(!q)continue;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(q[0],q[1],5,0,7);ctx.fill();
+    if(s.top&&!named.has(s.name)){named.add(s.name);const w=ctx.measureText(s.name).width+16,bx=[q[0]-w/2,q[1]-50,q[0]+w/2,q[1]-8];if(boxes.some((b)=>bx[0]<b[2]&&bx[2]>b[0]&&bx[1]<b[3]&&bx[3]>b[1]))continue;boxes.push(bx);const a=clamp((t-s.at)*3);ctx.globalAlpha=a;ctx.font="800 30px Inter, sans-serif";ctx.lineWidth=7;ctx.strokeStyle="rgba(5,7,13,.85)";ctx.strokeText(s.name,q[0],q[1]-14);ctx.fillStyle="#fff";ctx.fillText(s.name,q[0],q[1]-14);ctx.globalAlpha=1;}}
+  // the big name card for the city you just arrived in
+  const cityEl=document.getElementById("city");let cur=null;for(const s of CARDS){if(s.at<=t)cur=s;else break;}
+  if(cur&&t>J0+0.3&&t<J1+0.5){const k=clamp((t-cur.at)*5);cityEl.style.opacity=Math.min(1,0.25+k)*(t>J1?clamp((J1+0.5-t)*2):1);cityEl.style.transform="scale("+(0.86+0.14*(1-Math.pow(1-k,3)))+")";
+    document.getElementById("cityN").textContent=cur.name;document.getElementById("cityC").textContent=cur.country;}else cityEl.style.opacity=0;
   // texts
   const hook=document.getElementById("hook");hook.style.opacity=t<J0+0.4?1:Math.max(0,1-(t-J0-0.4)*3);
   [...hook.children].forEach((d,i)=>{const u=clamp((t-0.25-i*0.55)*3);d.style.opacity=u;d.style.transform="translateY("+(30-30*u)+"px)";});
   const yr=document.getElementById("yr"),ct=document.getElementById("ct"),inJ=t>J0+0.5&&t<J1+0.4;
   yr.style.opacity=ct.style.opacity=inJ?1:0;
-  if(inJ){const d=new Date(P[upto][2]*1000);yr.textContent=d.getUTCFullYear();ct.textContent=Math.round(D.stats.km*fe).toLocaleString("en")+" "+${JSON.stringify(lang === "bn" ? "কিমি" : "km")};}
+  if(inJ){const d=new Date(P[upto][2]*1000);yr.textContent=d.getUTCFullYear();ct.textContent=Math.round(D.stats.km*fe).toLocaleString("en")+" "+${JSON.stringify(lang === "bn" ? "কিমি" : "km")}+(S.length?" · "+new Set(S.filter((s)=>s.at<=t).map((s)=>s.name)).size+" "+(new Set(S.filter((s)=>s.at<=t).map((s)=>s.name)).size===1?${JSON.stringify(lang === "bn" ? "শহর" : "city")}:${JSON.stringify(T.cities)}):"");}
   const cards=document.getElementById("cards"),u=clamp((t-J1-1.2)*2.5);cards.style.opacity=u;cards.style.transform="translateY("+(60-60*u)+"px)";
   document.getElementById("cK").textContent=Math.round(D.stats.km*ease(clamp((t-J1-1.2)/1.4))).toLocaleString("en");
   document.getElementById("cta").style.opacity=clamp((t-END+2.6)*3);

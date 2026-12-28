@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 
 process.env.REEL_DEMO = "1";
 const run = promisify(execFile);
-const { parseTimeline, travelStats, toLatLng, countryOf, simplify, km } = await import("../src/travelmap.js");
+const { parseTimeline, travelStats, toLatLng, countryOf, simplify, km, cityOf, cityStops } = await import("../src/travelmap.js");
 const { createApp } = await import("../src/server.js");
 
 let dir;
@@ -61,6 +61,22 @@ test("stats: km, flights, countries (coastal cities too), years; home is the pla
   assert.throws(() => travelStats(parseTimeline([])), /no locations/);
 });
 
+test("city names: airports count as their city, neighbours stay apart, stops in order", () => {
+  const at = (a, b) => cityOf(a, b)?.name;
+  assert.equal(at(25.2532, 55.3657), "Dubai");
+  assert.equal(at(50.0379, 8.5622), "Frankfurt am Main");
+  assert.equal(at(23.8433, 90.3978), "Dhaka");
+  assert.equal(at(51.4344, 6.7623), "Duisburg");
+  assert.equal(at(51.4271, 6.8825), "Mülheim");
+  assert.equal(at(21.4272, 92.0058), "Cox's Bazar");
+  assert.equal(cityOf(30, -40), null);
+  assert.equal(cityOf(55.6761, 12.5683).country, "Denmark");
+  const st = cityStops(parseTimeline(ios));
+  assert.deepEqual(st.map((x) => x.name), ["Dhaka", "Duisburg", "Copenhagen"]);
+  const s = travelStats(parseTimeline(ios));
+  assert.equal(s.cities, 3); assert.ok(s.topCities.includes("Copenhagen"));
+});
+
 test("simplify keeps flights and caps the drawing size", () => {
   const pts = Array.from({ length: 50000 }, (_, i) => ({ t: i, lat: 50 + i * 1e-4, lng: 7, fly: i % 9000 === 0 }));
   const s = simplify(pts, 2000);
@@ -88,6 +104,7 @@ test("upload route: stats at once, video made in the background, file not kept, 
     assert.equal(ok.status, 202);
     const d = await ok.json();
     assert.equal(d.stats.countries.length, 4); assert.equal(d.stats.home, undefined, "home spot never sent back");
+    assert.equal(d.stats.stops, undefined, "city stops (with coordinates) never sent back"); assert.equal(d.stats.cities, 3);
     let st = {};
     for (let i = 0; i < 50 && st.state !== "ready"; i++) { await new Promise((z) => setTimeout(z, 100)); st = await (await fetch(`${base}/api/clients/${c.id}/travelmap`, { headers: { cookie: ck } })).json(); }
     assert.equal(st.state, "ready", JSON.stringify(st));
@@ -96,6 +113,7 @@ test("upload route: stats at once, video made in the background, file not kept, 
     const it = pl.items[d.n];
     assert.equal(it.state, "needs_review"); assert.ok(it.final && it.travel && it.file);
     assert.match(it.title, /বছর/);
+    assert.match(it.video.caption, /📍 .*Copenhagen/);
     const files = await fs.readdir(path.join(dir, "srv"), { recursive: true });
     assert.ok(!files.some((f) => /timeline/i.test(f) && f.endsWith(".json") && !f.endsWith("travelmap.json")), "the location file is not kept");
     const saved = await fs.readFile(path.join(dir, "srv", "clients", c.id, "travelmap.json"), "utf8");

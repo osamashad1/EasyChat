@@ -169,6 +169,6 @@ Tick the ideas you like (click a headline to change its words, pick Reel / Foota
 ## 🌍 Your travel map reel ("N years. X km. One video.")
 1. In Google Maps on your phone: your picture → **Your Timeline** → ⋯ → **Location and privacy settings** → **Export Timeline data**. On Android: Settings → Location → Location services → Timeline → Export Timeline data.
 2. In ReelDesk open **Overview** → **🌍 Travel map reel**, choose the file and press **Make my travel reel**.
-3. You see your numbers at once. The video is ready in 1-3 minutes under Quick videos. Watch it and check the map before you post. Your home area is hidden unless you untick 🔒.
+3. You see your numbers at once (km, countries, cities, flights). The video names each city as you arrive there. The video is ready in 1-3 minutes under Quick videos. Watch it and check the map before you post. Your home area is hidden unless you untick 🔒.
 - If the file only contains `[]`, Timeline was off on that phone, or your history lives on another phone. Export it from the phone that has it.
 
